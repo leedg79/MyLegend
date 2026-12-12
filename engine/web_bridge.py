@@ -16,7 +16,7 @@ import secrets
 import sqlite3
 from contextlib import closing
 from dataclasses import asdict
-from datetime import date
+from datetime import date, timedelta
 
 import server
 import career_market as cm
@@ -74,6 +74,9 @@ def _view(d):
     v['staff_world'] = staff_world.public(d, c)
     v['people_info'] = people_info(c, d)
     v['hero_areas'] = npc_market.hero_areas(c.attributes)
+    st = d.get('npc_market') or {}
+    v['npc_transfers'] = dict(rev=st.get('rev', 0), rounds=st.get('rounds', [])[-1:], count=len(st.get('events', [])),
+                              recent=npc_market.recent(d, 25) if st.get('events') else [])
     return v
 
 
@@ -128,6 +131,32 @@ def _discovery_with_request(*args, **kwargs):
 
 cm.selection = _selection_with_promise
 cm.discovery_probability = _discovery_with_request
+
+# 이적시장이 돌기 시작하면 경기 선발·선수단 비교·구단 화면이 현재 소속을 쓰도록 roster를 바꿔 끼운다.
+_original_roster = cm.roster
+
+
+def _roster_now(club):
+    if npc_market.has_moves(_state):
+        return npc_market.roster_rows(_state, club)
+    return _original_roster(club)
+
+
+cm.roster = _roster_now
+comp_mod.roster = _roster_now
+
+# 인물 목록(social.catalogue)은 고정 시드로 매번 같은 결과를 만든다. 한 번 만들어 두고 복사본을 돌려준다(속도).
+import social as _social
+import life_world as _life_world
+_catalogue_base = _social.catalogue()
+
+
+def _catalogue_cached():
+    return {k: dict(v) for k, v in _catalogue_base.items()}
+
+
+_social.catalogue = _catalogue_cached
+_life_world.catalogue = _catalogue_cached
 
 
 # ---------------------------------------------------------------- people categories
@@ -264,6 +293,7 @@ def comp_leagues():
 def boot(save_text):
     """Make the given save current (None = no career loaded)."""
     global _state, _text
+    npc_market.reset()
     if save_text:
         _state = json.loads(save_text)
         _text = save_text
@@ -300,10 +330,12 @@ def get(path):
             return 200, _dump(club(path[5:]))
         if path.startswith('player/'):
             pid = path[7:]
-            card = npc_market.card(pid, years_passed=_years_passed(_state))
+            card = npc_market.card(pid, years_passed=_years_passed(_state), d=_state)
             return 200, _dump(card or player(pid))
         if path == 'market':
-            return 200, _dump(npc_market.market_list(years_passed=_years_passed(_state)))
+            return 200, _dump(npc_market.market_list(years_passed=_years_passed(_state), d=_state))
+        if path == 'transfers':
+            return 200, _dump(npc_market.recent(_need_state(), 3000))
         if path == 'tactics':
             return 200, _dump(tactics())
         return 404, _dump({'error': 'Not found'})
@@ -325,6 +357,11 @@ def post(path, body_text):
             c = WeeklyCareer(**d['career'])
             staff_world.act(d, c, body, scouting_view(d, c))
             d['career'] = asdict(c)
+        elif path == 'advance':
+            d = _need_state()
+            before = date.fromisoformat(d['career']['social']['day'])
+            npc_market.advance(d, before, before + timedelta(days=7))
+            d = server.mutate(d, path, body)
         else:
             d = server.mutate(_need_state(), path, body)
             if 'profile' in _state and 'profile' not in d:
@@ -414,8 +451,10 @@ def club(club_id):
     info = cm.clubs().get(club_id)
     if not info:
         raise ValueError('구단 정보 없음')
-    rows = server.roster_view(server.DB, club_id)
-    roster = [{k: r[k] for k in ('id', 'name', 'nation', 'start_age', 'tier', 'positions')} for r in rows]
+    rows = cm.roster(club_id)
+    order = {'first': 0, 'reserve': 1, 'youth': 2}
+    roster = [dict(id=r[0], name=r[1], nation=r[2], start_age=r[3] + _years_passed(_state), tier=r[4], positions=r[5]) for r in rows]
+    roster.sort(key=lambda r: (order.get(r['tier'], 3), r['id']))
     return dict(id=club_id, name=info['name'], league=info['league'], roster=roster)
 
 

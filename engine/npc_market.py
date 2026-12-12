@@ -16,26 +16,173 @@ import transfer_world as tw
 from scouting import ScoutReport, observe, grade, AREAS
 from engine import FIELDS
 
-_world = None
-_world_seed = None
 _db_cache = {}
 
+# ---------------------------------------------------------------- world state (stage 2)
+# The base world is rebuilt from the DB with the same seed; the save keeps only what changed:
+# per-player dynamic fields, club finances, completed transfers. RNG is reseeded per round so
+# the result does not depend on when the app was reloaded.
+DYNAMIC = ('club', 'tier', 'value', 'salary', 'years', 'last_fee', 'sale', 'request', 'appearances',
+           'signed_ovr', 'signed_value', 'dissatisfaction', 'last_renewal')
+WINDOW_MONTHS = (7, 8, 1)          # 여름(7·8월), 겨울(1월) 이적 기간
+_cache = {'key': None, 'world': None, 'base': None}
 
-def world(seed=44):
-    global _world, _world_seed
-    if _world is None or _world_seed != seed:
-        _world = tw.World(seed=seed)
-        _world_seed = seed
-    return _world
+
+def state(d):
+    return d.setdefault('npc_market', dict(seed=44, rev=0, rounds=[], season=None, players={}, clubs={}, events=[]))
+
+
+def _snapshot(w):
+    return {pid: tuple(getattr(p, f) for f in DYNAMIC) for pid, p in w.players.items()}
+
+
+def world(seed=44, d=None):
+    """World for the given save (or the untouched 2018 world when d is None)."""
+    st = state(d) if d is not None else None
+    key = (seed, id(d), st['rev']) if st else (seed, None, -1)
+    if _cache['key'] == key and _cache['world'] is not None:
+        return _cache['world']
+    w = tw.World(seed=seed)
+    base = _snapshot(w)
+    if st:
+        _apply(w, st)
+    _cache.update(key=key, world=w, base=base)
+    return w
 
 
 def reset():
-    global _world
-    _world = None
+    _cache.update(key=None, world=None, base=None)
+
+
+def _apply(w, st):
+    for pid, vals in st['players'].items():
+        p = w.players.get(pid)
+        if not p:
+            continue
+        old = p.club
+        for f, v in zip(DYNAMIC, vals):
+            setattr(p, f, v)
+        if p.club != old:
+            w.rosters[old].discard(pid)
+            w.rosters[p.club].add(pid)
+    for cid, (cash, budget, reserve) in st['clubs'].items():
+        if cid in w.clubs:
+            fin = w.clubs[cid].finance
+            fin.cash, fin.transfer_budget, fin.reserve = cash, budget, reserve
+
+
+def _store(w, d):
+    st = state(d)
+    base = _cache['base']
+    st['players'] = {pid: list(cur) for pid, cur in ((pid, tuple(getattr(p, f) for f in DYNAMIC)) for pid, p in w.players.items()) if cur != base[pid]}
+    st['clubs'] = {cid: [round(c.finance.cash, 2), round(c.finance.transfer_budget, 2), round(c.finance.reserve, 2)] for cid, c in w.clubs.items()}
+    st['rev'] += 1
+    _cache['key'] = (st['seed'], id(d), st['rev'])
+
+
+def _month_index(day):
+    return (day.year - 2018) * 12 + (day.month - 7)
+
+
+def _run_round(w, day):
+    """One window month for all clubs (same steps as transfer_world.World.run)."""
+    from random import Random
+    w.month = _month_index(day)
+    w.rng = Random(f'{w.seed}:{w.month}')
+    before = len(w.events)
+    w.review_renewals()
+    order = list(w.clubs)
+    w.rng.shuffle(order)
+    for ident in order:
+        c = w.clubs[ident]
+        for role in list(c.demand):
+            candidates = list(dict.fromkeys(c.shortlist.get(role, []) + w.search(c, role, 3)))
+            for pid in candidates:
+                p = w.players[pid]
+                if p.club != c.id and w.deal(c, p, role):
+                    del c.demand[role]
+                    break
+        for _, role, pid, kind in w.strategic_candidates(c):
+            if w.deal(c, w.players[pid], role, kind):
+                break
+    w.report_cache.clear()
+    return w.events[before:]
+
+
+def advance(d, old_day, new_day):
+    """Run transfer rounds for every window month entered between old_day (exclusive) and new_day."""
+    from datetime import date as _date
+    st = state(d)
+    months = []
+    y, m = old_day.year, old_day.month
+    while (y, m) < (new_day.year, new_day.month):
+        m += 1
+        if m > 12:
+            y, m = y + 1, 1
+        months.append((y, m))
+    if old_day == _date(2018, 7, 1) and not st['rounds']:
+        months.insert(0, (2018, 7))
+    todo = [(y, m) for y, m in months if m in WINDOW_MONTHS and f'{y}-{m:02d}' not in st['rounds']]
+    if not todo:
+        return []
+    w = world(st['seed'], d)
+    new_events = []
+    for y, m in todo:
+        day = _date(y, m, 1)
+        season = y if m >= 7 else y - 1
+        if st['season'] != season:
+            if st['season'] is not None:
+                w.settle_year()
+            w.moved = set()
+            w.assess()
+            w.shortlist()
+            st['season'] = season
+        for e in _run_round(w, day):
+            ev = dict(date=day.isoformat(), player=e['player'], name=e['name'], source=e['source'], destination=e['destination'],
+                      role=e['role'], fee=round(e['fee']), kind=e['kind'], weekly_wage=round(e['weekly_wage']))
+            st['events'].append(ev)
+            new_events.append(ev)
+        st['rounds'].append(f'{y}-{m:02d}')
+    _store(w, d)
+    return new_events
+
+
+_roster_cache = {}
+
+
+def roster_rows(d, club_id):
+    """Current squad in the same shape as career_market.roster (id,name,nation,start_age,tier,positions,attrs)."""
+    key = (id(d), state(d)['rev'], club_id)
+    if key in _roster_cache:
+        return _roster_cache[key]
+    if len(_roster_cache) > 600:
+        _roster_cache.clear()
+    w = world(state(d)['seed'], d)
+    ids = sorted(w.rosters.get(club_id, ()))
+    extra = _db_extra(ids)
+    rows = []
+    for pid in ids:
+        p = w.players[pid]
+        rows.append((pid, p.name, p.nation, p.age, p.tier, extra[pid].get('positions') or ','.join(p.roles),
+                     bytes(int(w.attrs[pid][f]) for f in FIELDS)))
+    _roster_cache[key] = rows
+    return rows
+
+
+def recent(d, n=30):
+    import career_market as cm
+    names = {k: c['name'] for k, c in cm.clubs().items()}
+    ev = state(d)['events'][-n:]
+    return [dict(e, source_name=names.get(e['source']), destination_name=names.get(e['destination'])) for e in reversed(ev)]
+
+
+def has_moves(d):
+    return bool(d and d.get('npc_market', {}).get('events'))
+
 
 
 def _db_extra(ids):
-    """Static facts from the DB: height, weight, foot, birth date, first club."""
+    """Static facts from the DB: positions, height, weight, foot, birth date, first club."""
     missing = [i for i in ids if i not in _db_cache]
     if missing:
         with closing(sqlite3.connect(server.DB)) as db:
@@ -50,8 +197,8 @@ def _db_extra(ids):
     return {i: _db_cache.get(i, {}) for i in ids}
 
 
-def market_list(seed=44, years_passed=0):
-    w = world(seed)
+def market_list(seed=44, years_passed=0, d=None):
+    w = world(seed, d)
     out = []
     for p in w.players.values():
         club = w.clubs.get(p.club)
@@ -69,30 +216,26 @@ def _report(pid, role, age, attrs):
     return pub
 
 
-def card(pid, seed=44, years_passed=0):
+def card(pid, seed=44, years_passed=0, d=None):
     """Public card of an NPC player. No true OVR/PA."""
-    w = world(seed)
+    w = world(seed, d)
     p = w.players.get(pid)
-    extra = _db_extra([pid])[pid]
     if p is None:
         return None
+    extra = _db_extra([pid])[pid]
     club = w.clubs.get(p.club)
-    report = _report(pid, p.roles[0], p.age, w.attrs[pid])
-    history = [dict(month=e['month'], source=e['source'], destination=e['destination'], fee=e['fee'])
-               for e in w.events if e.get('player') == pid]
     names = {k: c.name for k, c in w.clubs.items()}
+    events = state(d)['events'] if d is not None else []
+    history = [dict(when=e['date'], source=e['source'], destination=e['destination'], fee=e['fee'],
+                    source_name=names.get(e['source']), destination_name=names.get(e['destination'])) for e in events if e['player'] == pid]
     return dict(id=pid, name=p.name, age=p.age + years_passed, nation=p.nation, club_id=p.club, club=club.name if club else None,
                 league=club.league if club else None, tier=p.tier, roles=list(p.roles), positions=extra.get('exact') or extra.get('positions'),
                 height=extra.get('height'), weight=extra.get('weight'), foot=extra.get('foot'), birth=extra.get('birth'),
                 original_club=names.get(extra.get('original_club'), extra.get('original_club')),
                 value=round(p.value), weekly_wage=round(p.salary / 52), years=round(p.years, 1), last_fee=round(p.last_fee),
-                report=report, history=[dict(h, source_name=names.get(h['source']), destination_name=names.get(h['destination'])) for h in history])
+                report=_report(pid, p.roles[0], p.age, w.attrs[pid]), history=history)
 
 
 def hero_areas(attributes):
     """The hero sees his own true values: area means on the same 0-100 scale."""
     return {k: round(mean(attributes[f] for f in fields), 1) for k, fields in AREAS.items()}
-
-
-def grade_of(x):
-    return grade(x)

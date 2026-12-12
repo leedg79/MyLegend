@@ -198,6 +198,7 @@ function snapshot(d) {
     renewal: !!d.career_market.renewal, sponsor: !!d.career_market.sponsor,
     inbox: new Set(d.social_world.inbox.map(e => e.id)), missions: new Set(d.social_world.missions.map(m => m.title)),
     rewards: d.reward_growth.history.length, media: d.media_world.batches.length, bond: !!d.skill_progress.pending,
+    transfers: d.npc_transfers?.count || 0,
   };
 }
 function popup(html, cls = '') {
@@ -253,10 +254,19 @@ function notifications(before) {
   if (data.skill_progress.pending && !before.bond) out.push(['인연', '새로운 인연 이벤트가 생겼습니다.']);
   data.reward_growth.history.slice(before.rewards).forEach(e => out.push(['보상', `${e.type} · ${e.success === false ? '실패' : '달성'}${e.tp != null ? ` · ${e.tp} TP` : e.rp != null ? ` · ${e.rp} RP` : ''}`]));
   if (data.media_world.batches.length > before.media) out.push(['언론', '새 기사가 나왔습니다. 일상 > 언론·SNS']);
+  const moved = (data.npc_transfers?.count || 0) - before.transfers;
+  if (moved > 0) {
+    const fresh = (data.npc_transfers.recent || []).slice(0, Math.min(moved, 25));
+    const top = fresh.slice().sort((a, b) => b.fee - a.fee)[0];
+    out.push(['이적시장', `이적 ${moved}건 성사${top ? ` · 최고액 ${top.name} → ${top.destination_name} ${euro(top.fee)}` : ''}`]);
+    const club = data.career_market.club_id;
+    fresh.filter(e => e.source === club || e.destination === club).forEach(e =>
+      out.push(['우리 구단', `${e.name}: ${e.source_name} → ${e.destination_name} (${euro(e.fee)})`]));
+  }
   return out;
 }
 // 알림은 한 창에 모아서 보여준다(주간 진행마다 여러 번 터치하지 않도록). 중요 알림은 위쪽에 강조.
-const IMPORTANT = ['콜업', '이적 제안', '계약', '스폰서', '성장'];
+const IMPORTANT = ['콜업', '이적 제안', '계약', '스폰서', '성장', '우리 구단'];
 async function showNotifications(list) {
   if (!list.length) return;
   const sorted = list.slice().sort((a, b) => IMPORTANT.includes(b[0]) - IMPORTANT.includes(a[0]));
@@ -324,14 +334,18 @@ function marketRows() {
   return rows;
 }
 function setMarket(k, val) { marketView[k] = val; marketView.limit = 150; render(); }
+let transfersList = null, transfersRev = -1;
 function marketScreen() {
+  const rev = data.npc_transfers?.rev ?? 0;
+  if (market && market.rev !== rev && !marketLoading) { market = null; playerCache.clear(); }
+  if (marketView.mode === 'moves') return movesScreen(rev);
   if (!market) {
     if (!marketLoading) {
       marketLoading = true;
       api('market').then(m => {
         const colIndex = Object.fromEntries(m.columns.map((c, i) => [c, i]));
         const nations = [...new Set(m.rows.map(r => r[colIndex.nation]))].filter(Boolean).sort();
-        market = { ...m, colIndex, nations, week: data.week };
+        market = { ...m, colIndex, nations, rev };
         marketLoading = false;
         render();
       }).catch(e => { marketLoading = false; alert(e.message); });
@@ -350,11 +364,25 @@ function marketScreen() {
       <input class="age" type="number" placeholder="나이≥" value="${esc(v.ageMin)}" onchange="setMarket('ageMin',this.value)"><input class="age" type="number" placeholder="≤" value="${esc(v.ageMax)}" onchange="setMarket('ageMax',this.value)">
       <select onchange="setMarket('sort',this.value)">${opt(['value', 'wage', 'age', 'years', 'name'], v.sort, k => ({ value: '시장가치순', wage: '주급순', age: '나이순', years: '계약 남은 기간', name: '이름순' })[k])}</select>
       <span class="muted small">${rows.length.toLocaleString()}명</span>
+      <button class="mini" onclick="setMarket('mode','moves')">최근 이적 기록</button>
     </div>
     <div class="market-list scroll"><table class="compact"><thead><tr><th>#</th><th></th><th>선수</th><th>나이</th><th>국적</th><th>구단</th><th>포지션</th><th>시장가치</th><th>주급</th><th>계약</th></tr></thead><tbody>
       ${rows.slice(0, v.limit).map((r, i) => `<tr><td class="muted">${i + 1}</td><td>${portrait(r[C.id], 'face-thumb no-face-edit', r[C.name])}</td><td>${playerLink(r[C.id], r[C.name])}</td><td>${r[C.age]}</td><td>${esc(r[C.nation])}</td><td>${clubLink(r[C.club], r[C.club_id])}</td><td>${esc(ROLE_KO[r[C.role]] || r[C.role])}</td><td class="gold">${euro(r[C.value])}</td><td>${euro(r[C.weekly_wage])}</td><td>${r[C.years]}년</td></tr>`).join('')}
     </tbody></table>${rows.length > v.limit ? `<div class="actions"><button onclick="marketView.limit+=150;render()">더 보기 (${(rows.length - v.limit).toLocaleString()}명 남음)</button></div>` : ''}</div>
     <p class="muted small">시장가치·주급·계약은 엔진 이적시장 모듈의 잠정 산정값입니다.</p></div>`;
+}
+
+function movesScreen(rev) {
+  if (transfersRev !== rev) {
+    if (transfersRev !== -2) { transfersRev = -2; api('transfers').then(t => { transfersList = t; transfersRev = rev; render(); }).catch(e => { transfersRev = -1; alert(e.message); }); }
+    return '<p class="muted">이적 기록 불러오는 중…</p>';
+  }
+  const list = transfersList || [];
+  return `<div class="market">
+    <div class="market-filters"><button class="mini" onclick="setMarket('mode','')">‹ 선수 목록</button><b>최근 이적 기록</b><span class="muted small">${list.length.toLocaleString()}건 · 2018년 7월 이후</span></div>
+    <div class="market-list scroll"><table class="compact"><thead><tr><th>날짜</th><th></th><th>선수</th><th>포지션</th><th>이전 구단</th><th>이후 구단</th><th>이적료</th><th>주급</th></tr></thead><tbody>
+      ${list.slice(0, marketView.limit).map(e => `<tr><td class="muted">${esc(e.date.slice(0, 7))}</td><td>${portrait(e.player, 'face-thumb no-face-edit', e.name)}</td><td>${playerLink(e.player, e.name)}</td><td>${esc(ROLE_KO[e.role] || e.role)}</td><td>${clubLink(e.source_name, e.source)}</td><td>${clubLink(e.destination_name, e.destination)}</td><td class="gold">${euro(e.fee)}</td><td>${euro(e.weekly_wage)}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">아직 이적 기록이 없습니다.</td></tr>'}
+    </tbody></table>${list.length > marketView.limit ? `<div class="actions"><button onclick="marketView.limit+=150;render()">더 보기</button></div>` : ''}</div></div>`;
 }
 
 // 축구 탭에 전술판·이적시장 추가

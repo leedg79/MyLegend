@@ -301,3 +301,4 @@ tr.hl td { color: var(--gold); }
 .popup.notes-pop { text-align: left; max-width: min(460px, 92vw); }
 .feed.notes li { font-size: 13px; }
 .feed.notes li.imp { color: var(--gold); font-weight: 600; }
+button.mini { min-height: 30px; padding: 2px 10px; font-size: 12px; background: #233142; border: 1px solid var(--line); }
