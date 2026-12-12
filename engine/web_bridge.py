@@ -79,6 +79,10 @@ def _view(d):
     v['people_info'] = people_info(c, d)
     v['hero_areas'] = npc_market.hero_areas(c.attributes)
     _talk_view(d, c, v)
+    v['ovr_hist'] = d.get('profile', {}).get('ovr_hist', [])
+    v['ovr_exact'] = _ovr_float(c)
+    v['skill_labels'] = _skill_progress.CATALOGUE
+    v['leaders'] = _leaders_view(d, c)
     st = d.get('npc_market') or {}
     v['npc_transfers'] = dict(rev=st.get('rev', 0), rounds=st.get('rounds', [])[-1:], count=len(st.get('events', [])),
                               recent=npc_market.recent(d, 25) if st.get('events') else [])
@@ -165,6 +169,50 @@ def _talk_followup(d, body):
     d['talk_rich'] = dict(pending=None, last=dict(person=pend['person'], name=pend['name'], user=said, text=line, delta=delta))
 
 
+def _player_name(pid, club):
+    if pid == (_state or {}).get('profile', {}).get('hero_id'):
+        return WeeklyCareer(**_state['career']).name
+    for row in cm.roster(club) if club else []:
+        if row[0] == pid:
+            return row[1]
+    if pid not in _NAME_CACHE:
+        with closing(sqlite3.connect(server.DB)) as db:
+            r = db.execute('select name from player where id=?', (pid,)).fetchone()
+        _NAME_CACHE[pid] = r[0] if r else pid
+    return _NAME_CACHE[pid]
+
+
+_NAME_CACHE = {}
+
+
+def _leaders_view(d, c):
+    hl = _hero_league(d, c)
+    if not hl:
+        return None
+    code = hl[0]
+    seasons = [k for k, comps in ps.state(d)['seasons'].items() if code in comps]
+    if not seasons:
+        return dict(code=code, season=None, goals=[], assists=[], dribbles=[])
+    season = max(seasons, key=int)
+    ps.ctx['hero_id'] = _profile(d)['hero_id']
+    out = ps.leaders(d, season, code, 5)
+    names = {k: x['name'] for k, x in cm.clubs().items()}
+    for key in ('goals', 'assists', 'dribbles'):
+        for r in out[key]:
+            r['name'] = _player_name(r['id'], r['club'])
+            r['club_name'] = names.get(r['club'], r['club'])
+    out.update(code=code, season=int(season))
+    return out
+
+
+def _career_rows(d, pid):
+    names = {k: x['name'] for k, x in cm.clubs().items()}
+    rows = ps.career(d, pid)
+    for r in rows:
+        r['club_name'] = names.get(r['club'], r['club'])
+    return rows
+
+
 def _years_passed(d):
     return max(0, date.fromisoformat(d['career']['social']['day']).year - 2018) if d else 0
 
@@ -233,6 +281,65 @@ def _roster_now(club):
 
 cm.roster = _roster_now
 comp_mod.roster = _roster_now
+
+import player_stats as ps
+import skill_progress as _skill_progress
+ps.install()
+
+
+def _progress_poster():
+    try:
+        import js
+        from pyodide.ffi import to_js
+    except ImportError:
+        return None
+
+    def post(done, total):
+        js.postMessage(to_js({'type': 'matchprogress', 'done': done, 'total': total}, dict_converter=js.Object.fromEntries))
+    return post
+
+
+def _hero_league(d, c):
+    tier = cm.market_state(d, c)['tier']
+    league = cm.clubs().get(c.social_club_id, {}).get('league')
+    if not league:
+        return None
+    return (league if tier == 2 else f"{league} : {'U19' if tier == 0 else 'RES'}", tier)
+
+
+def _ovr_float(c):
+    role = c.position or SHAPES['433'][c.slot][1]
+    return round(comp_mod.role_score(c.attributes, role), 2)
+
+
+def _ovr_mark(d):
+    c = WeeklyCareer(**d['career'])
+    hist = d['profile'].setdefault('ovr_hist', [])
+    point = [c.week, c.social_state().date.isoformat(), _ovr_float(c)]
+    if hist and hist[-1][0] == point[0]:
+        hist[-1] = point
+    else:
+        hist.append(point)
+
+
+def _advance_with_stats(d, body):
+    c = WeeklyCareer(**d['career'])
+    before = date.fromisoformat(d['career']['social']['day'])
+    end = before + timedelta(days=7)
+    rev = (d.get('npc_market') or {}).get('rev', 0)
+    if rev != ps.ctx['rev']:
+        comp_mod.lineups.cache_clear()
+    ps.ctx.update(d=d, hero_id=_profile(d)['hero_id'], hero_league=_hero_league(d, c), rev=rev,
+                  progress=_progress_poster(), done=0)
+    ps.ctx['total'] = ps.engine_count(d, str(end)) + 1
+    try:
+        npc_market.advance(d, before, end)
+        d = server.mutate(d, 'advance', body)
+    finally:
+        ps.ctx['d'] = None
+    ps.fold_old(d, comp_mod.year_for(date.fromisoformat(d['career']['social']['day'])))
+    _ovr_mark(d)
+    return d
 
 # 인물 목록(social.catalogue)은 고정 시드로 매번 같은 결과를 만든다. 한 번 만들어 두고 복사본을 돌려준다(속도).
 import social as _social
@@ -369,6 +476,7 @@ def new_career_state(body):
     d['profile'] = dict(hero_id=hero_id, nation=nation, birthday=birthday, height=height, weight=weight,
                         foot_right=foot_r, foot_left=foot_l, pos1=pos1, pos2=pos2,
                         start_club=club_id, schema=23)
+    _ovr_mark(d)
     return d
 
 
@@ -419,8 +527,10 @@ def get(path):
             return 200, _dump(club(path[5:]))
         if path.startswith('player/'):
             pid = path[7:]
-            card = npc_market.card(pid, years_passed=_years_passed(_state), d=_state)
-            return 200, _dump(card or player(pid))
+            card = npc_market.card(pid, years_passed=_years_passed(_state), d=_state) or player(pid)
+            if _state is not None and isinstance(card, dict):
+                card['career'] = _career_rows(_state, pid)
+            return 200, _dump(card)
         if path == 'market':
             return 200, _dump(npc_market.market_list(years_passed=_years_passed(_state), d=_state))
         if path == 'transfers':
@@ -457,9 +567,7 @@ def post(path, body_text):
         elif path == 'advance':
             d = _need_state()
             d.pop('talk_rich', None)
-            before = date.fromisoformat(d['career']['social']['day'])
-            npc_market.advance(d, before, before + timedelta(days=7))
-            d = server.mutate(d, path, body)
+            d = _advance_with_stats(d, body)
         else:
             d = server.mutate(_need_state(), path, body)
             if 'profile' in _state and 'profile' not in d:

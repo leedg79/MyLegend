@@ -149,6 +149,31 @@ function lastResult() {
   return `<div class="fx"><span class="fx-date">${esc(m.date.slice(5))}</span><span class="fx-comp">${clubLink(m.opponent)}</span><b>${m.score.join(' : ')}</b></div>
     <p class="muted">평점 ${fmt(m.stats.rating_sum)} · ${fmt(m.stats.goals)}골 ${fmt(m.stats.assists)}도움 · ${fmt(m.minutes)}분</p>`;
 }
+const MISSION_STATUS = { offered: '제안 받음', active: '진행 중', complete: '완료' };
+const MISSION_METRIC = {
+  sessions: n => `팀 훈련 ${n}회 참여 — 주간 진행 때 실시한 팀 훈련 횟수만큼 올라갑니다(훈련 설정에서 주 최대 5회).`,
+  appearances: n => `경기 ${n}회 출전 — 소속 팀 경기에 출전한 횟수만큼 올라갑니다.`,
+};
+function missionItem(m) {
+  return `<li class="tap" onclick="missionInfo('${m.id}')"><span class="tag">미션</span>${esc(m.title)} <small class="muted">${m.status === 'active' ? `${m.progress}/${m.target}` : MISSION_STATUS[m.status] || ''}</small><span class="info-dot">!</span></li>`;
+}
+function missionInfo(id) {
+  const m = data.social_world.missions.find(x => x.id === id);
+  if (!m) return;
+  const who = data.relationships.find(r => r.id === m.person);
+  const left = m.deadline - data.week;
+  const skill = m.skill ? (data.skill_labels?.[m.skill] || m.skill) : null;
+  const cond = (MISSION_METRIC[m.metric] || (n => `${esc(m.description)} (${n})`))(m.target);
+  dialog(`<h2>${esc(m.title)} <small class="muted">${MISSION_STATUS[m.status] || ''}</small></h2>
+    <p class="muted small">${who ? '제안한 사람: ' + esc(who.name) + ' · ' : ''}${esc(m.description)}</p>
+    <table class="compact wrap"><tbody>
+      <tr><th>달성 조건</th><td>${cond}</td></tr>
+      <tr><th>진행</th><td>${m.progress} / ${m.target}${m.status === 'offered' ? ' (수락한 뒤부터 셉니다)' : ''}</td></tr>
+      <tr><th>기한</th><td>${m.deadline + 1}주차까지 · ${left >= 0 ? left + '주 남음' : '지남'}${m.status === 'offered' ? ' (기한이 지나면 제안도 사라집니다)' : ''}</td></tr>
+      <tr><th>보상</th><td>SP +${m.reward}${skill ? ` · 특성 ‘${esc(skill)}’ 해금` : ''}</td></tr>
+    </tbody></table>
+    ${m.status === 'offered' ? `<div class="actions">${btn('수락', `$('modal').close();action('social_mission',{id:'${m.id}',accept:true})`, 'primary')}${btn('거절', `$('modal').close();action('social_mission',{id:'${m.id}',accept:false})`)}</div>` : ''}`);
+}
 function weekPlan() {
   const plan = getTrainingPlan();
   const names = plan.types.slice(0, plan.sessions).map(t => sessionNames[t]);
@@ -159,33 +184,77 @@ function lifeHighlights() {
   const nm = id => personLink(id, data.relationships.find(r => r.id === id)?.name || id);
   for (const a of w.appointments) items.push(`<li><span class="tag">약속</span>${nm(a.person)} · ${esc(w.people[a.person]?.topics.find(t => t.id === a.topic)?.label || '만남')} · ${a.week === data.week ? '<b>이번 주</b>' : (a.week - data.week) + '주 후'}</li>`);
   for (const e of w.inbox) items.push(`<li><span class="tag">연락</span>${nm(e.person)} · ${({ text: '안부 문자', call: '통화 요청', meet: '만남 제안' })[e.kind] || e.kind}</li>`);
-  for (const m of w.missions) items.push(`<li><span class="tag">미션</span>${esc(m.title)}</li>`);
+  for (const m of w.missions) items.push(missionItem(m));
   if (data.skill_progress.pending) items.push(`<li><span class="tag">인연</span>새 인연 이벤트 제안</li>`);
   if (l.arrears > 0) items.push(`<li><span class="tag warn">미납</span>생활비 €${fmt(l.arrears)}</li>`);
   if (l.stress >= 70) items.push(`<li><span class="tag warn">스트레스</span>${l.stress} — 휴식이 필요합니다</li>`);
   return items.length ? `<ul class="feed">${items.join('')}</ul>` : '<p class="muted">특별한 일정 없음</p>';
 }
 function home() {
-  const p = data.player.points, l = data.life_world;
-  return `<div class="dash">
-    <section class="panel col">${heroProfile()}<h3>기록</h3>${careerCard()}</section>
-    <section class="panel col">
-      <h2>다음 경기 ${clubLink(data.club, data.career_market.club_id)}</h2>${homeFixtures()}
-      <h3>지난 경기</h3>${lastResult()}
-      <h3>이번 주 훈련</h3>${weekPlan()}
-      <div class="actions">${btn('훈련 설정', "jump('축구','훈련')")}${btn('주간 진행', 'advance()', 'primary')}</div>
-    </section>
-    <section class="panel col">
-      <h2>개인 일상</h2>${lifeHighlights()}
-      <h3>상태</h3>
-      <div class="chips"><span>행복 <b>${l.happiness}</b></span><span>스트레스 <b>${l.stress}</b></span><span>TP <b>${p.TP}</b></span><span>RP <b>${p.RP}</b></span><span>SP <b>${p.SP}</b></span><span>현금 <b>${currency(data.assets.cash)}</b></span></div>
-      <div class="actions">${btn('인간관계', "jump('일상','인간관계')")}${btn('자산', "jump('자산')")}</div>
-    </section></div>`;
+  const l = data.life_world;
+  return `<div class="dash home6">
+    <section class="panel col h-prof">${heroProfile()}<h3>기록</h3>${careerCard()}<h3>지난 경기</h3>${lastResult()}
+      <div class="chips small-chips"><span>행복 <b>${fmt(l.happiness)}</b></span><span>스트레스 <b>${fmt(l.stress)}</b></span><span>현금 <b>${currency(data.assets.cash)}</b></span></div></section>
+    <section class="panel col h-next"><h2>다음 경기</h2>${nextMatchCard()}</section>
+    <section class="panel col h-ovr"><h2>OVR 변화</h2>${ovrChart()}</section>
+    <section class="panel col h-table"><h2>${esc(compName(data.competitions.league))} 순위</h2>${homeTable()}</section>
+    <section class="panel col h-lead"><h2>개인 순위</h2>${leadersBox()}</section>
+    <section class="panel col h-week"><h2>이번 주</h2>${weekPlan()}${lifeHighlights()}</section></div>`;
+}
+const clubIdOf = name => clubIndex?.get(name);
+function nextMatchCard() {
+  const list = data.competitions.next;
+  const f = list[0];
+  if (!f) return '<p class="muted">예정된 경기 없음</p>';
+  const side = (name, label) => `<div class="nm-team">${clubLogo(clubIdOf(name), 'logo-match', name)}<div class="nm-name">${clubLink(name, clubIdOf(name))}</div><small class="muted">${label}</small></div>`;
+  const more = list.slice(1, 3).map(g => { const home = g.home === data.club, opp = home ? g.away : g.home;
+    return `<div class="fx"><span class="fx-date">${esc(g.date.slice(5))}</span><span class="fx-opp">${home ? '홈' : '원정'} · ${clubLink(opp, clubIdOf(opp))}</span></div>`; }).join('');
+  return `<div class="nm-meta">${esc(f.date.slice(5).replace('-', '/'))} · ${esc(compName(f.competition))}</div>
+    <div class="nm">${side(f.home, '홈')}<div class="nm-vs">VS</div>${side(f.away, '원정')}</div>${more}`;
+}
+function ovrChart() {
+  const h = (data.ovr_hist || []).slice(-30);
+  const now = data.ovr_exact ?? data.player.ovr;
+  const prev = h.length > 1 ? h[h.length - 2][2] : null;
+  const first = h.length ? h[0][2] : null;
+  const d1 = prev == null ? null : now - prev, dAll = first == null ? null : now - first;
+  const sign = v => v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}`;
+  const head = `<div class="ovr-head"><b>${now.toFixed(2)}</b><span>지난주 대비 <em class="${d1 > 0 ? 'up' : d1 < 0 ? 'down' : ''}">${sign(d1)}</em></span><span>기록 시작 대비 <em class="${dAll > 0 ? 'up' : dAll < 0 ? 'down' : ''}">${sign(dAll)}</em></span></div>`;
+  if (h.length < 2) return head + '<p class="muted small">주간 진행을 하면 주차별 OVR이 쌓입니다.</p>';
+  const W = 300, H = 92, ys = h.map(x => x[2]), lo = Math.min(...ys), hi = Math.max(...ys), span = Math.max(.5, hi - lo);
+  const X = i => 6 + i * (W - 12) / (h.length - 1), Y = v => H - 14 - (v - lo) / span * (H - 26);
+  const pts = h.map((x, i) => `${X(i).toFixed(1)},${Y(x[2]).toFixed(1)}`).join(' ');
+  const lastI = h.length - 1;
+  return head + `<div class="ovr-wrap"><svg class="ovr-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    <line x1="0" x2="${W}" y1="${Y(lo)}" y2="${Y(lo)}" class="ovr-grid"/><line x1="0" x2="${W}" y1="${Y(hi)}" y2="${Y(hi)}" class="ovr-grid"/>
+    <polyline points="${pts}" class="ovr-line"/>${h.map((x, i) => `<line x1="${X(i)}" y1="${Y(x[2])}" x2="${X(i)}" y2="${Y(x[2])}" class="ovr-dot${i === lastI ? ' last' : ''}"/>`).join('')}</svg>
+    <span class="ovr-lbl" style="top:${(Y(hi) / H * 100).toFixed(1)}%">${hi.toFixed(2)}</span><span class="ovr-lbl" style="top:${(Y(lo) / H * 100).toFixed(1)}%">${lo.toFixed(2)}</span></div>
+    <div class="ovr-axis"><span>${h[0][0] + 1}주차</span><span>${h[lastI][0] + 1}주차</span></div>`;
+}
+function homeTable() {
+  const t = data.competitions.tables[data.competitions.league] || [];
+  if (!t.length) return '<p class="muted">순위표 없음</p>';
+  const i = Math.max(0, t.findIndex(r => r.team === data.club));
+  const from = Math.max(0, Math.min(t.length - 5, i - 2));
+  return `<table class="compact mini"><thead><tr><th>#</th><th>구단</th><th>경기</th><th>득실</th><th>승점</th></tr></thead><tbody>${t.slice(from, from + 5).map((r, k) =>
+    `<tr class="${r.team === data.club ? 'hl' : ''}"><td>${from + k + 1}</td><td class="ell">${clubLink(r.team, clubIdOf(r.team))}</td><td>${r.P}</td><td>${r.GD > 0 ? '+' : ''}${r.GD}</td><td><b>${r.Pts}</b></td></tr>`).join('')}</tbody></table>`;
+}
+let leaderTab = 'goals';
+function setLeaderTab(k) { leaderTab = k; render(); }
+function leadersBox() {
+  const L = data.leaders;
+  const tabsHtml = `<div class="seg mini-seg">${[['goals', '골'], ['assists', '도움'], ['dribbles', '드리블']].map(([k, label]) => btn(label, `setLeaderTab('${k}')`, leaderTab === k ? 'active' : '')).join('')}</div>`;
+  if (!L || !L[leaderTab]?.length) return tabsHtml + '<p class="muted small">아직 기록이 없습니다.</p>';
+  const me = L[leaderTab + '_hero'];
+  return tabsHtml + `<table class="compact mini"><tbody>${L[leaderTab].slice(0, 3).map((r, i) =>
+    `<tr class="${r.id === heroId() ? 'hl' : ''}"><td>${i + 1}</td><td class="ell">${r.id === heroId() ? esc(r.name) : playerLink(r.id, r.name)} <small class="muted">${esc(r.club_name)}</small></td><td><b>${r.value}</b></td></tr>`).join('')}
+    <tr class="hl"><td>${me ? me.rank : '—'}</td><td>나</td><td><b>${me ? me.value : 0}</b></td></tr></tbody></table>`;
 }
 
 // ---------------------------------------------------------------- 능력치 (한 화면)
 function attributes() {
-  const p = data.player;
+  const p = data.player, pf = data.profile || {}, sc = data.scouting?.club || {};
+  const pos = [pf.pos1, pf.pos2 && pf.pos2 !== pf.pos1 ? pf.pos2 : null].filter(Boolean).join(' / ') || p.role;
   const cols = Object.entries(p.groups).map(([g, rows]) => `<section class="panel col attrs"><h2>${g}</h2>${rows.map(r => {
     const start = Math.max(0, Math.min(100, r.season_start));
     const growth = Math.max(0, Math.min(100 - start, r.base - r.season_start));
@@ -193,9 +262,16 @@ function attributes() {
       <span class="abar"><i class="seg-start" style="width:${start}%"></i><i class="seg-grow" style="width:${growth}%"></i></span>
       <b class="aval">${r.effective}</b></div>`;
   }).join('')}</section>`).join('');
-  return `<div class="attr-head"><span>OVR <b>${p.ovr}</b></span><span>TP <b>${p.points.TP}</b></span>
-    <span class="legend"><i class="seg-start"></i>시즌 시작 <i class="seg-grow"></i>이번 시즌 성장</span><span class="muted">능력치를 누르면 TP 투자</span></div>
-    <div class="dash three">${cols}</div>`;
+  const card = `<section class="panel col attr-hero">
+    <div class="ah-top">${portrait(heroId(), 'ah-face', p.name)}<div class="hero-info">
+      <div class="hero-name">${esc(p.name)}</div>
+      <div class="hero-ovr"><b>${p.ovr}</b><small>OVR ${data.ovr_exact != null ? data.ovr_exact.toFixed(2) : ''}</small></div>
+      <div class="kv"><span>TP</span><b class="gold">${p.points.TP}</b></div>
+      <div class="kv"><span>포지션</span>${esc(pos)}</div>
+      <div class="kv"><span>나이</span>${p.age}세${pf.nation ? ' · ' + esc(pf.nation) : ''}</div></div></div>
+    <div class="radar-box">${radar(data.hero_areas || {}, sc.areas || {}, 150)}</div>
+    <p class="muted tiny"><span class="legend"><i class="seg-start"></i>시즌 시작 <i class="seg-grow"></i>성장</span> · 능력치를 누르면 TP 투자</p></section>`;
+  return `<div class="dash four">${card}${cols}</div>`;
 }
 function tpPopup(key) {
   const r = Object.values(data.player.groups).flat().find(x => x.key === key);
@@ -390,7 +466,7 @@ function relations() {
       <span class="li-actions">${btn(e.kind === 'call' ? '받기' : '수락', `incoming('${e.id}','${e.kind}')`)}${btn('거절', `action('social_inbox',{id:'${e.id}',decision:'decline'})`)}</span></li>`).join('');
   const appts = w.appointments.map(a => `<li><span class="tag">약속</span>${nm(a.person)} · ${esc(w.people[a.person]?.topics.find(t => t.id === a.topic)?.label)} · ${a.week === data.week ? '이번 주' : (a.week - data.week) + '주 후'}
       ${a.week === data.week ? `<span class="li-actions">${btn('만나기', `meeting('${a.id}')`)}</span>` : ''}</li>`).join('');
-  const missions = w.missions.map(m => `<li><span class="tag">미션</span>${esc(m.title)} · ${esc(m.progress ?? '')}</li>`).join('');
+  const missions = w.missions.map(missionItem).join('');
   return `<div class="dash">
     <section class="panel col wide"><h2>인간관계 <small class="muted">거리 친밀도 · 크기 존중도 · 선명도 신뢰도</small></h2>
       <div class="cat-legend">${Object.entries(CAT_COLOR).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join('')}</div>

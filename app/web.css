@@ -318,3 +318,63 @@ button.mini { min-height: 30px; padding: 2px 10px; font-size: 12px; background: 
 .reloadbtn { width: 34px; min-width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 50%; font-size: 17px; line-height: 1; flex: none; }
 .title-reload { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); opacity: .75; }
 .row-actions { display: flex; gap: 8px; } .row-actions button { flex: 1; }
+
+/* ---- V29 홈 6칸 */
+.dash.home6 { grid-template-columns: 1.05fr 1fr 1fr; grid-template-rows: repeat(20, minmax(0, 1fr)); }
+.home6 .h-prof { grid-row: 1 / 21; }
+.home6 .h-next { grid-column: 2; grid-row: 1 / 10; }
+.home6 .h-ovr { grid-column: 2; grid-row: 10 / 21; }
+.home6 .h-table { grid-column: 3; grid-row: 1 / 8; }
+.home6 .h-lead { grid-column: 3; grid-row: 8 / 15; }
+.home6 .h-week { grid-column: 3; grid-row: 15 / 21; }
+.home6 .panel h2 { font-size: 12.5px; margin: 0 0 2px; padding-bottom: 1px; }
+.home6 .h-table h2, .home6 .h-lead h2 { border: none; }
+.home6 .h-table, .home6 .h-lead, .home6 .h-week { padding-top: 5px; padding-bottom: 4px; }
+.small-chips { margin-top: 6px; } .small-chips span { font-size: 11px; padding: 2px 6px; }
+.nm-meta { text-align: center; font-size: 12px; color: var(--muted); }
+.nm { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 2px 0 4px; }
+.nm-team { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.nm-name { font-size: 12px; font-weight: 700; line-height: 1.25; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nm-vs { color: var(--gold); font-weight: 800; font-size: 15px; }
+.logo-match { width: 54px; height: 62px; margin: 0 0 3px; }
+.ovr-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
+.ovr-head b { font-size: 20px; color: var(--gold); }
+.ovr-head em { font-style: normal; font-weight: 700; color: var(--text, #e6edf5); }
+.ovr-head em.up { color: #7ccf8a; } .ovr-head em.down { color: #e57b6f; }
+.ovr-wrap { position: relative; flex: 1; min-height: 50px; margin-top: 2px; }
+.ovr-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ovr-lbl { position: absolute; right: 2px; transform: translateY(-115%); font-size: 10px; color: #8494a5; }
+.ovr-axis { display: flex; justify-content: space-between; font-size: 10px; color: #8494a5; }
+.ovr-line { fill: none; stroke: var(--gold); stroke-width: 1.8; vector-effect: non-scaling-stroke; }
+.ovr-dot { stroke: var(--gold); stroke-width: 4; stroke-linecap: round; vector-effect: non-scaling-stroke; } .ovr-dot.last { stroke-width: 7; } .ovr-grid { stroke: #34465a; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.ovr-t { fill: #8494a5; font-size: 9px; }
+table.mini td, table.mini th { padding: 1px 4px; font-size: 11.5px; line-height: 1.35; }
+td.ell { max-width: 0; width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-seg { display: flex; gap: 4px; margin-bottom: 3px; }
+.mini-seg button { flex: 1; min-height: 22px; height: 22px; padding: 0 4px; font-size: 11px; }
+.mini-seg button.active { background: var(--gold); color: #17130a; border-color: var(--gold); }
+.home6 .h-week .feed li { font-size: 12px; padding: 2px 0; }
+.home6 .h-week p { margin: 0 0 2px; font-size: 12px; }
+li.tap { cursor: pointer; }
+.info-dot { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: var(--gold); color: #17130a; font-size: 11px; font-weight: 800; margin-left: 6px; vertical-align: 1px; }
+/* ---- V29 선수 탭: 왼쪽 열 */
+.dash.four { grid-template-columns: 1.05fr repeat(3, minmax(0, 1fr)); }
+.attr-hero { align-items: stretch; }
+.ah-top { display: flex; gap: 8px; }
+.ah-face { width: 62px; height: 76px; object-fit: cover; border-radius: 4px; border: 1px solid var(--gold2); background: #293747; flex: none; }
+.attr-hero .hero-name { font-size: 15px; }
+.attr-hero .hero-ovr b { font-size: 20px; }
+.attr-hero .kv { font-size: 12px; }
+.attr-hero .radar-box { flex: 1; min-height: 0; align-items: center; }
+.attr-hero .radar6 { max-height: 100%; width: auto; }
+p.tiny { font-size: 10.5px; margin: 0; }
+.dash.four .attrs .alabel { min-width: 0; width: 4.6em; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board .bp.tap { cursor: pointer; }
+
+.attr-hero .legend i { display: inline-block; width: 10px; height: 7px; margin: 0 2px 0 4px; vertical-align: 1px; }
+@media (max-height: 440px) {
+  table.mini td, table.mini th { font-size: 11px; line-height: 1.25; padding: 0 3px; }
+  .home6 .h-table thead { display: none; }
+  .mini-seg button { min-height: 20px; height: 20px; }
+}
+table.wrap td, table.wrap th { white-space: normal; } table.wrap th { white-space: nowrap; vertical-align: top; }

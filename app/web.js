@@ -17,11 +17,12 @@
   const hooks = { progress() {}, ready() {}, fatal() {}, needDb() {} };
 
   function startWorker() {
-    worker = new Worker('app/worker.mjs?v=f4231b8464', { type: 'module' });
+    worker = new Worker('app/worker.mjs?v=13acfc47e4', { type: 'module' });
     worker.onmessage = ev => {
       const m = ev.data;
       if (m.type === 'reply') { const w = waiting.get(m.id); waiting.delete(m.id); w && w(m); }
       else if (m.type === 'progress') hooks.progress(m.msg);
+      else if (m.type === 'matchprogress') window.dispatchEvent(new CustomEvent('legend-matchprogress', { detail: m }));
       else if (m.type === 'ready') { ready = true; hooks.ready(); }
       else if (m.type === 'fatal') hooks.fatal(m.msg);
       else if (m.type === 'need-db') hooks.needDb();
@@ -299,7 +300,8 @@
     const packExtra = new Map();
     if (!pooled.size) {
       const man = extra.get('manifest.csv');
-      const npc = man && /(^|,)appearance(,|$)/.test((await man.blob.text()).split(/\r?\n/)[0]);
+      const head = man ? (await man.blob.text()).replace(/^\uFEFF/, '').split(/\r?\n/)[0].split(',') : [];
+      const npc = ['job', 'path', 'appearance'].every(k => head.includes(k));  // 인간관계 NPC 팩 manifest
       for (const [name, v] of extra) packExtra.set(npc && name === 'manifest.csv' ? NPC_MANIFEST : npc && name === 'README.txt' ? NPC_README : name, v.blob);
     }
     const dup = [...cust.keys()].filter(k => customs.has(k)).length;

@@ -102,8 +102,8 @@ function playerSheet(id) {
       <div class="sheet-col">
         <h3>스카우팅 리포트 <small class="muted">공개 관찰 ${rep.observations ?? 0}회</small></h3>
         <div class="chips"><span>현재 <b>${esc(rep.current || 'N/A')}</b></span><span>장래 <b>${rep.future ? esc(rep.future.join(' ~ ')) : 'N/A'}</b></span></div>
-        <table class="compact"><tbody>${AREA_KEYS.map(k => `<tr><th>${AREA_KO[k]}</th><td>${esc(rep.areas?.[k] || '—')}</td></tr>`).join('')}</tbody></table>
         ${rep.opinions?.length ? `<p class="muted small">평가: ${rep.opinions.map(esc).join(', ')}</p>` : ''}
+        <h3>커리어 기록</h3>${careerTable(p.career)}
         <h3>계약 · 가치</h3>
         <div class="chips"><span>시장가치 <b>${euro(p.value)}</b></span><span>기본 주급 <b>${euro(p.weekly_wage)}</b></span><span>계약 <b>${p.years ?? '—'}년 남음</b></span></div>
         <div class="kv"><span>이전 구단</span>${p.original_club ? clubLink(p.original_club) : '—'}</div>
@@ -113,6 +113,14 @@ function playerSheet(id) {
         <p class="muted small">시장가치·주급·계약은 게임 내 잠정 산정값입니다. 실제 능력치와 잠재력은 공개되지 않습니다.</p>
       </div></div>`,
   };
+}
+const seasonLabel = s => `${s}/${String((s + 1) % 100).padStart(2, '0')}`;
+function careerTable(rows) {
+  if (!rows?.length) return '<p class="muted small">2018/19 시즌부터 기록됩니다. 아직 출전 기록 없음</p>';
+  const tot = rows.reduce((t, r) => (t.apps += r.apps, t.goals += r.goals, t.assists += r.assists, t), { apps: 0, goals: 0, assists: 0 });
+  return `<table class="compact"><thead><tr><th>시즌</th><th>구단</th><th>출전</th><th>골</th><th>도움</th><th>평점</th></tr></thead><tbody>${rows.map(r =>
+    `<tr><td>${seasonLabel(r.season)}</td><td class="ell">${clubLink(r.club_name, r.club)}</td><td>${r.apps}</td><td>${r.goals}</td><td>${r.assists}</td><td>${r.rating != null ? r.rating.toFixed(2) : '—'}</td></tr>`).join('')}
+    ${rows.length > 1 ? `<tr class="hl"><td>통산</td><td></td><td>${tot.apps}</td><td>${tot.goals}</td><td>${tot.assists}</td><td></td></tr>` : ''}</tbody></table>`;
 }
 function heroSheet() {
   const p = data.player, pf = data.profile || {}, sc = data.scouting?.club || {}, a = data.assets || {};
@@ -216,9 +224,11 @@ function popup(html, cls = '') {
 function progressPopup() {
   const el = document.createElement('div');
   el.className = 'popup-wrap in busy';
-  el.innerHTML = `<div class="popup"><div class="spinner"></div><p>진행 중…</p></div>`;
+  el.innerHTML = `<div class="popup"><div class="spinner"></div><p>진행 중…</p><p class="muted small prog-n"></p></div>`;
   document.body.appendChild(el);
-  return () => el.remove();
+  const on = ev => { const { done, total } = ev.detail; el.querySelector('.prog-n').textContent = `경기 계산 ${Math.min(done, total)} / ${total}`; };
+  window.addEventListener('legend-matchprogress', on);
+  return () => { window.removeEventListener('legend-matchprogress', on); el.remove(); };
 }
 function weekResultHtml(before) {
   const club = data.club;
@@ -317,7 +327,7 @@ function tacticsScreen() {
   return `<div class="dash">
     <section class="panel col wide"><h2>${clubLogo(t.club, 'logo-xs', data.club)}${esc(data.club)} · ${esc(TIER[t.tier])} <small class="muted">${f}</small></h2>
       <div class="board">${t.slots.map(s => { const [x, y] = SLOT_XY[s.position] || [50, 50];
-        return `<div class="bp ${s.hero ? 'me' : ''}" style="left:${x}%;top:${y}%">${s.id ? portrait(s.id, 'bp-face no-face-edit', s.name) : ''}<b>${esc(s.position)}</b><span>${s.id ? (s.hero ? esc(s.name) : playerLink(s.id, s.name.split(' ').slice(-1)[0])) : esc(s.name)}</span></div>`; }).join('')}
+        return `<div class="bp ${s.hero ? 'me' : ''}${s.id ? ' tap' : ''}" style="left:${x}%;top:${y}%"${s.id ? ` onclick="openPlayer('${esc(s.hero ? heroId() : s.id)}')"` : ''}>${s.id ? portrait(s.id, 'bp-face no-face-edit', s.name) : ''}<b>${esc(s.position)}</b><span>${esc(s.hero ? s.name : s.name.split(' ').slice(-1)[0])}</span></div>`; }).join('')}
         <div class="board-dir">공격 방향 ▶</div></div></section>
     <section class="panel col"><h2>선발 명단</h2><div class="scroll"><table class="compact"><tbody>${t.slots.map(s => `<tr class="${s.hero ? 'hl' : ''}"><td class="gold">${esc(s.position)}</td><td>${s.id ? (s.hero ? esc(s.name) + ' <span class="tag">나</span>' : playerLink(s.id, s.name)) : esc(s.name)}</td></tr>`).join('')}</tbody></table>
       <p class="muted small">${esc(t.note)}</p></div></section></div>`;

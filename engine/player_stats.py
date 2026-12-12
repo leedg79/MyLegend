@@ -1,0 +1,260 @@
+"""Per-player match records for the whole world (V29 web build).
+
+- Top five leagues (first team) and the league the hero currently plays in: every fixture is played with
+  the V44 match engine (same engine as the hero's matches), so player records come from the engine.
+- Every other first-team fixture keeps the quick result model; goals, assists, dribbles and ratings are
+  distributed to the starting XI by role and attributes, calibrated to the engine's per-role averages
+  (ENG1 sample of 150 engine matches, 2026-12-13).
+- Hero matches: the other 21 players' engine stats are kept too.
+Approved by the user 2026-12-13 (top five leagues + hero league on the match engine).
+
+Storage: d['pstats'] = {'seasons': {'2018': {'ESP1': {pid: [apps, minutes, goals, assists, dribbles, rating*10, club]}}}}
+Seasons older than the previous one are folded into a single '_all' bucket per season.
+"""
+from functools import lru_cache
+from random import Random
+
+import competitions as comp
+from competitions import role_score, strength, seed, FIELDS
+from tactics import SHAPES, BASE_GROUP
+
+TOP5 = {'ENG1', 'ESP1', 'GER1', 'ITA1', 'FRA1'}
+FORMATION = '433'
+APPS, MINS, GOALS, ASSISTS, DRIB, RATING, CLUB = range(7)
+
+# per-player per-match averages from the engine (goals share per player, assists, successful dribbles)
+GOAL_W = {'ST': .343, 'WG': .184, 'AM': .12, 'CM': .073, 'CB': .036, 'DM': .032, 'FB': .02, 'WM': .15, 'WB': .03, 'GK': 0}
+ASSIST_W = {'WG': .34, 'AM': .28, 'ST': .23, 'CM': .21, 'DM': .12, 'FB': .10, 'WM': .3, 'WB': .12, 'CB': .03, 'GK': .005}
+DRIB_W = {'WG': 2.81, 'AM': 1.5, 'CM': .79, 'ST': .72, 'FB': .26, 'DM': .24, 'WM': 1.8, 'WB': .5, 'CB': .03, 'GK': 0}
+ASSIST_RATIO = .64
+
+ctx = dict(d=None, hero_id=None, hero_league=None, rev=0, progress=None, done=0, total=0)
+_orig_simulate = comp.simulate
+_orig_fixture = comp.simulate_fixture
+_last = {}
+
+
+def state(d):
+    return d.setdefault('pstats', {'seasons': {}})
+
+
+@lru_cache(maxsize=4096)
+def _lineup(club, tier, formation, rev):
+    """Same selection rule as competitions.lineups, with player ids kept."""
+    pool = [(ident, positions.split(','), dict(zip(FIELDS, attrs))) for ident, _, _, _, t, positions, attrs in comp.roster(club)
+            if t == ('youth', 'reserve', 'first')[tier]]
+    selected = []
+    for position, role, _ in SHAPES[formation]:
+        taken = {x[0] for x in selected}
+        available = [p for p in pool if p[0] not in taken and any(k in p[1] for k in (position, role, BASE_GROUP.get(role, role)))]
+        if not available:
+            return None
+        best = max(available, key=lambda p: role_score(p[2], role))
+        selected.append((best[0], role, best[2]))
+    return tuple(selected)
+
+
+def lineup(club, tier, formation=FORMATION):
+    return _lineup(club, tier, formation, ctx['rev'])
+
+
+def _season(f):
+    return f['id'].split(':', 1)[0]
+
+
+def _add(f, pid, club, apps=1, mins=90, goals=0, assists=0, drib=0, rating=0.0):
+    seasons = state(ctx['d'])['seasons']
+    comp_rows = seasons.setdefault(_season(f), {}).setdefault(f['competition'], {})
+    row = comp_rows.get(pid)
+    if row is None:
+        row = comp_rows[pid] = [0, 0, 0, 0, 0, 0, club]
+    row[APPS] += apps
+    row[MINS] += int(round(mins))
+    row[GOALS] += goals
+    row[ASSISTS] += assists
+    row[DRIB] += drib
+    row[RATING] += int(round(rating * 10))
+    row[CLUB] = club
+
+
+def _record_engine(f, side_clubs, sides, players):
+    for (club, ids), team in zip(zip(side_clubs, sides), players):
+        for pid, p in zip(ids, team):
+            if pid is None:
+                continue
+            st = p.stats
+            if not st.get('appearances'):
+                continue
+            _add(f, pid, club, st.get('appearances', 1), st.get('minutes', 90), st.get('goals', 0), st.get('assists', 0),
+                 st.get('dribble_success', 0), st.get('rating_sum', 0))
+
+
+def _capture(*args, **kwargs):
+    result = _orig_simulate(*args, **kwargs)
+    _last['r'] = result
+    return result
+
+
+def _hero_league(f):
+    return ctx['hero_league'] and f['competition'] == ctx['hero_league'][0] and f['tier'] == ctx['hero_league'][1]
+
+
+def is_engine(f):
+    return (f['tier'] == 2 and f['competition'] in TOP5) or _hero_league(f)
+
+
+def _engine_fixture(f):
+    h, a, tier = f['home'], f['away'], f['tier']
+    q = (strength(h), strength(a))
+    if tier < 2:
+        q = tuple(max(35, v - (25 if tier == 0 else 13)) for v in q)
+    lh, la = lineup(h, tier), lineup(a, tier)
+    if not (lh and la):
+        return False
+    totals, players = _orig_simulate(seed=seed(f['id']), quality=q, hero=None,
+                                     fixed_rosters=(tuple(x[2] for x in lh), tuple(x[2] for x in la)))
+    f['score'] = [totals[0]['goals'], totals[1]['goals']]
+    f['engine'] = 1
+    _record_engine(f, (h, a), ([x[0] for x in lh], [x[0] for x in la]), players)
+    return True
+
+
+def _pick(rng, items, weights):
+    total = sum(weights)
+    if total <= 0:
+        return None
+    x = rng.random() * total
+    for it, w in zip(items, weights):
+        x -= w
+        if x <= 0:
+            return it
+    return items[-1]
+
+
+def _estimate(f):
+    if f.get('score') is None:
+        return
+    rng = Random(seed('est', f['id']))
+    for side, club in ((0, f['home']), (1, f['away'])):
+        xi = lineup(club, f['tier'])
+        if not xi:
+            continue
+        mine, theirs = f['score'][side], f['score'][1 - side]
+        goals, assists = {}, {}
+        for _ in range(mine):
+            scorer = _pick(rng, xi, [GOAL_W.get(r, .05) * (at['shooting'] / 65) ** 2 for _, r, at in xi])
+            if scorer is None:
+                continue
+            goals[scorer[0]] = goals.get(scorer[0], 0) + 1
+            if rng.random() < ASSIST_RATIO:
+                others = [x for x in xi if x[0] != scorer[0]]
+                helper = _pick(rng, others, [ASSIST_W.get(r, .1) * ((at['vision'] + at['kick']) / 130) ** 2 for _, r, at in others])
+                if helper:
+                    assists[helper[0]] = assists.get(helper[0], 0) + 1
+        result = .25 if mine > theirs else -.25 if mine < theirs else 0
+        for pid, role, at in xi:
+            lam = DRIB_W.get(role, .3) * (at['dribble'] / 65) ** 2
+            drib = int(lam) + (rng.random() < lam - int(lam))
+            g, a = goals.get(pid, 0), assists.get(pid, 0)
+            clean = .3 if theirs == 0 and role in ('GK', 'CB', 'FB', 'DM', 'WB') else 0
+            rating = max(4.5, min(9.8, 6.75 + .7 * g + .35 * a + result + clean + rng.uniform(-.45, .45)))
+            _add(f, pid, club, 1, 90, g, a, drib, rating)
+
+
+def simulate_fixture(f, c=None, tier=2, item_effects=None):
+    if ctx['d'] is None:
+        return _orig_fixture(f, c, tier, item_effects)
+    if c is not None:
+        _last.pop('r', None)
+        rec = _orig_fixture(f, c, tier, item_effects)
+        _tick()
+        r = _last.get('r')
+        if r and f.get('roster_source') == 'initial_db':
+            side = int(c.social_club_id == f['away'])
+            mine_club, opp_club = (f['away'], f['home']) if side else (f['home'], f['away'])
+            formation = '4231' if c.position == 'AM' else '433'
+            lm, lo = lineup(mine_club, tier, formation), lineup(opp_club, tier, formation)
+            if lm and lo:
+                ids = [x[0] for x in lm]
+                ids[c.slot] = ctx['hero_id']
+                _record_engine(f, (mine_club, opp_club), (ids, [x[0] for x in lo]), r[1])
+        return rec
+    if is_engine(f) and _engine_fixture(f):
+        _tick()
+        return None
+    rec = _orig_fixture(f, None, tier, item_effects)
+    if f['tier'] == 2:
+        _estimate(f)
+    return rec
+
+
+def _tick():
+    ctx['done'] += 1
+    if ctx['progress'] and ctx['done'] % 4 == 0:
+        try:
+            ctx['progress'](ctx['done'], ctx['total'])
+        except Exception:
+            pass
+
+
+def install():
+    comp.simulate = _capture
+    comp.simulate_fixture = simulate_fixture
+
+
+def engine_count(d, until):
+    """How many engine fixtures the coming advance will play (for the progress bar)."""
+    w = comp.state(d)
+    return sum(1 for s in w['seasons'].values() for f in s['fixtures']
+               if f['score'] is None and f['date'] <= until and is_engine(f))
+
+
+def fold_old(d, current_season):
+    seasons = state(d)['seasons']
+    for key in list(seasons):
+        if int(key) >= current_season - 1 or '_all' in seasons[key]:
+            continue
+        total = {}
+        for rows in seasons[key].values():
+            for pid, r in rows.items():
+                t = total.get(pid)
+                if t is None:
+                    total[pid] = list(r)
+                else:
+                    for i in range(6):
+                        t[i] += r[i]
+                    t[CLUB] = r[CLUB]
+        seasons[key] = {'_all': total}
+
+
+# ---------------------------------------------------------------- views
+
+def career(d, pid):
+    """Per season, per club totals over all competitions, newest first."""
+    out = []
+    for key, comps in sorted(state(d)['seasons'].items(), reverse=True):
+        by_club = {}
+        for code, rows in comps.items():
+            r = rows.get(pid)
+            if not r:
+                continue
+            t = by_club.setdefault(r[CLUB], [0] * 6)
+            for i in range(6):
+                t[i] += r[i]
+        for club, t in by_club.items():
+            out.append(dict(season=int(key), club=club, apps=t[APPS], minutes=t[MINS], goals=t[GOALS], assists=t[ASSISTS],
+                            dribbles=t[DRIB], rating=round(t[RATING] / 10 / t[APPS], 2) if t[APPS] else None))
+    return out
+
+
+def leaders(d, season, code, n=5):
+    rows = state(d)['seasons'].get(str(season), {}).get(code, {})
+    out = {}
+    for key, idx in (('goals', GOALS), ('assists', ASSISTS), ('dribbles', DRIB)):
+        top = sorted(((r[idx], r[APPS], pid, r[CLUB]) for pid, r in rows.items() if r[idx] > 0), key=lambda x: (-x[0], x[1]))[:n]
+        out[key] = [dict(id=pid, club=club, value=v, apps=apps) for v, apps, pid, club in top]
+        hero = rows.get(ctx['hero_id'])
+        if hero:
+            rank = 1 + sum(1 for r in rows.values() if r[idx] > hero[idx])
+            out[key + '_hero'] = dict(rank=rank, value=hero[idx])
+    return out
