@@ -27,6 +27,11 @@ from scouting_bridge import refresh as refresh_scouting, public_view as scouting
 from social import SocialState, LANG
 from weekly import WeeklyCareer
 import staff_world
+import npc_market
+from engine import FIELDS as FIELDS_ORDER
+import competitions as comp_mod
+from tactics import SHAPES, BASE_GROUP
+from scouting import role_score, AREAS
 
 _state = None
 _text = None
@@ -67,8 +72,37 @@ def _view(d):
     v['profile'] = _profile(d)
     c = WeeklyCareer(**d['career'])
     v['staff_world'] = staff_world.public(d, c)
-    v['people_info'] = people_info(c)
+    v['people_info'] = people_info(c, d)
+    v['hero_areas'] = npc_market.hero_areas(c.attributes)
     return v
+
+
+def _years_passed(d):
+    return max(0, date.fromisoformat(d['career']['social']['day']).year - 2018) if d else 0
+
+
+def tactics():
+    """Formation and starting XI the engine uses for the hero's club matches."""
+    d = _need_state()
+    c = WeeklyCareer(**d['career'])
+    formation = '4231' if c.position == 'AM' else '433'
+    tier = cm.market_state(d, c)['tier']
+    pool = [(ident, name, positions.split(','), dict(zip(FIELDS_ORDER, attrs)))
+            for ident, name, _, _, t, positions, attrs in cm.roster(c.social_club_id) if t == ('youth', 'reserve', 'first')[tier]]
+    slots, used = [], set()
+    for i, (position, role, lane) in enumerate(SHAPES[formation]):
+        if i == c.slot:
+            slots.append(dict(position=position, role=role, lane=lane, id=_profile(d)['hero_id'], name=c.name, hero=True))
+            continue
+        cand = [x for x in pool if x[0] not in used and any(k in x[2] for k in (position, role, BASE_GROUP.get(role, role)))]
+        if not cand:
+            slots.append(dict(position=position, role=role, lane=lane, id=None, name='(생성 선수)', hero=False))
+            continue
+        best = max(cand, key=lambda x: role_score_attrs(x[3], role))
+        used.add(best[0])
+        slots.append(dict(position=position, role=role, lane=lane, id=best[0], name=best[1], hero=False))
+    return dict(formation=formation, tier=('youth', 'reserve', 'first')[tier], club=c.social_club_id, slots=slots,
+                note='엔진 규칙: 주인공이 AM이면 4-2-3-1, 그 외 4-3-3. 선발은 해당 단계 선수 중 역할 점수 순. 구단별 감독 전술은 아직 없음.')
 
 
 # ---------------------------------------------------------------- engine hooks for staff interactions
@@ -117,8 +151,22 @@ def _family_title(p, hero_age):
     return '남동생' if male else '여동생'
 
 
-def people_info(c):
+MOOD_LABEL = [('화남', 'anger', 25), ('서운함', 'hurt', 25), ('기분 좋음', 'positive', 25)]
+
+
+def _mood(m):
+    e = (m or {}).get('emotion') or {}
+    label = '평온'
+    top = max(((lbl, e.get(k, 0)) for lbl, k, _ in MOOD_LABEL), key=lambda x: x[1], default=('평온', 0))
+    if top[1] >= 15:
+        label = top[0]
+    return dict(label=label, anger=round(e.get('anger', 0), 1), hurt=round(e.get('hurt', 0), 1),
+                positive=round(e.get('positive', 0), 1), offenses=e.get('offenses', 0))
+
+
+def people_info(c, d=None):
     s = c.social_state()
+    mem = (d or {}).get('social_world', {}).get('people', {})
     names = {k: x['name'] for k, x in cm.clubs().items()}
     out = {}
     for ident, rel in s.relationships.items():
@@ -137,7 +185,8 @@ def people_info(c):
             title, sub = p['job'], GROUP_TITLE.get(group, '')
         stage = '업무 관계' if group == 'CLUB' else ('' if group == 'FAM' else rel.get('status', ''))
         out[ident] = dict(category=category, title=title, sub=sub, stage=stage, age=p.get('age'), sex=p.get('sex'),
-                          club=ident.split(':')[1] if group == 'CLUB' else None)
+                          club=ident.split(':')[1] if group == 'CLUB' else None, mood=_mood(mem.get(ident)),
+                          mbti=p.get('mbti'), group=group)
     return out
 
 
@@ -250,7 +299,13 @@ def get(path):
         if path.startswith('club/'):
             return 200, _dump(club(path[5:]))
         if path.startswith('player/'):
-            return 200, _dump(player(path[7:]))
+            pid = path[7:]
+            card = npc_market.card(pid, years_passed=_years_passed(_state))
+            return 200, _dump(card or player(pid))
+        if path == 'market':
+            return 200, _dump(npc_market.market_list(years_passed=_years_passed(_state)))
+        if path == 'tactics':
+            return 200, _dump(tactics())
         return 404, _dump({'error': 'Not found'})
     except Exception as e:
         return 400, _dump({'error': str(e)})
@@ -379,3 +434,8 @@ def player(player_id):
         year = date.fromisoformat(_state['career']['social']['day']).year
         out['age_now'] = out['start_age'] + max(0, year - 2018)
     return out
+
+
+def role_score_attrs(attrs, role):
+    """Same ranking the engine uses to pick starters (competitions.lineups)."""
+    return comp_mod.role_score(attrs, role)
