@@ -1,0 +1,257 @@
+"""Chronological competition bridge. V44 remains read-only.
+Generated fixtures, not historical draws. NPC scores use V44 season.play.
+Cup draws and split leagues are advanced only from completed results.
+"""
+from datetime import date, timedelta
+from collections import defaultdict
+from random import Random
+from hashlib import sha256
+from functools import lru_cache
+from season import Fixture, round_robin, standings, play
+from calendar32 import slots, closest, evenly
+from career_market import clubs, roster
+from engine import FIELDS
+from tactics import SHAPES, BASE_GROUP
+from role_growth import score as role_score
+from social import START
+from engine import simulate
+from tactics import Tactic
+
+D=timedelta(days=1)
+LEAGUES=tuple(sorted({c['league'] for c in clubs().values()}))
+NAMES={'UCL':'챔피언스리그','UEL':'유로파리그','UECL':'콘퍼런스리그','ACL':'아시아 챔피언스리그','ENG1':'잉글랜드 1부','ESP1':'스페인 1부','KOR1':'K리그1'}
+def seed(*args): return int.from_bytes(sha256(repr(args).encode()).digest()[:8],'big')
+def name(t):
+    from national_calendar import country_name
+    return clubs().get(t,{}).get('name',country_name(t))
+def year_for(day): return day.year if day.month>=7 else day.year-1
+def initial_members():
+    return {k:sorted((c['id'] for c in clubs().values() if c['league']==k),key=lambda t:(-clubs()[t]['rep'],t)) for k in LEAGUES}
+def strength(t): return clubs().get(t,{}).get('rep',65)
+def state(d): return d.setdefault('competitions',{'seasons':{},'last_day':START.isoformat(),'hero_matches':[]})
+def add(s,code,day,h,a,stage='league',neutral=False,tier=2):
+    f={'id':f'{s["year"]}:{code}:{day}:{h}:{a}:{tier}','competition':code,'date':str(day),'home':h,'away':a,'stage':stage,'neutral':neutral,'tier':tier,'score':None}
+    s['fixtures'].append(f);return f
+def round_dates(s,code,teams,days,stage='league',rounds=None,tier=2):
+    for day,pairs in zip(days,rounds if rounds is not None else round_robin(teams)):
+        for h,a in pairs:add(s,code,day,h,a,stage,tier=tier)
+def rows(s,code,tier=2,stage=None): return [f for f in s['fixtures'] if f['competition']==code and f['tier']==tier and (stage is None or f['stage']==stage)]
+def ranking(s,code,teams,tier=2,stage=None):
+    result=standings(teams,[Fixture(code,date.fromisoformat(f['date']),f['home'],f['away'],score=tuple(f['score']) if f['score'] is not None else None) for f in rows(s,code,tier,stage) if f['home'] in teams and f['away'] in teams])
+    split=s['splits'].get(code,{})
+    if stage is None and split.get('groups'):
+        group=split['groups'][0];result=[r for r in result if r['team'] in group]+[r for r in result if r['team'] not in group]
+    return result
+def draw(s,code,teams,days,two=False):
+    teams=list(teams);Random(seed(s['year'],code)).shuffle(teams)
+    s['cups'][code]={'days':[str(x) for x in days],'two':two,'teams':teams,'index':0,'stage':0,'winner':None,'ties':[]}
+    next_round(s,code)
+def next_round(s,code):
+    c=s['cups'][code];ts=c['teams'];i=c['index'];stage=str(len(ts));double=c['two'] and len(ts)>2
+    if len(ts)==1:c['winner']=ts[0];return
+    c['ties']=[]
+    for h,a in zip(ts[::2],ts[1::2]):
+        fs=[add(s,code,c['days'][i],h,a,stage,len(ts)==2)]
+        if double:fs.append(add(s,code,c['days'][i+1],a,h,stage))
+        c['ties'].append([f['id'] for f in fs])
+    c['index']+=1+int(double);c['stage']+=1
+
+def cwc_dates(y):return slots(date(y,6,1),date(y,7,20))[:3]
+
+def build(y,members,previous=None):
+    s={'year':y,'members':members,'fixtures':[],'cups':{},'groups':{},'splits':{},'finished':False}
+    eu=slots(date(y,8,1),date(y+1,5,31));kr=slots(date(y+1,3,1),date(y+1,11,30)) # Korean season follows calendar year; initial KOR 2018 added separately below.
+    windows=[]
+    for yy,m in [(y,9),(y,11),(y+1,3),(y+1,9),(y+1,11)]:
+        a=date(yy,m,1);ds=slots(a,a+14*D)[:4];windows.append((ds[0],ds[-1]))
+    allowed=lambda ds:[d for d in ds if not any(a<=d<=b for a,b in windows)]
+    pool=set(allowed(eu))
+    def reserve(spec,pool):return sorted(closest(pool,date(y+(m<8),m,day),(2,3)) for m,day in spec)
+    cont=reserve([(8,22),(9,20),(10,4),(10,25),(11,22),(12,6),(12,20),(1,17),(2,14),(2,28),(3,21),(4,4),(4,18),(5,2),(5,16)],pool)
+    dom=reserve([(8,8),(9,27),(11,29),(1,10),(2,7),(4,25)],pool)
+    sec=reserve([(8,29),(10,11),(12,13),(1,24),(3,28)],pool)
+    # Continental qualification uses previous league ranks when available, first season DB reputation otherwise.
+    entrants=[t for k in LEAGUES if k.endswith('1') and k!='KOR1' for t in members[k][:4]]
+    Random(seed(y,'continental')).shuffle(entrants)
+    for j,code in enumerate(['UCL','UEL']+(['UECL'] if y>=2021 else [])):
+        ts=entrants[j*12:(j+1)*12];ts+= [f'{code}-external-{i}' for i in range(32-len(ts))];groups=[ts[i:i+4] for i in range(0,32,4)]
+        s['groups'][code]={'groups':groups,'days':[str(x) for x in cont[6:]],'done':False}
+        for g in groups:round_dates(s,code,g,cont[:6],'group')
+    for n in ('ENG','ESP','GER','ITA','FRA','NED','POR','SCO','TUR'):
+        ts=members[n+'1']+members.get(n+'2',[]);ts+= [f'{n}-lower-{i}' for i in range(64-len(ts))];draw(s,n+'CUP',ts,dom)
+        if n in ('ENG','FRA','POR','SCO') and not(n=='FRA' and y>=2020):draw(s,n+'LC',ts[:32],sec)
+    # Supercups use globally reserved slot, no collision with league/cup fixtures.
+    scday=min(pool,key=lambda d:abs((d-date(y,8,1)).days));pool.remove(scday)
+    for n in ('ENG','ESP','GER','ITA','FRA','NED','POR','TUR'):
+        ts=members[n+'1'];a=ts[0];b=previous['cups'].get(n+'CUP',{}).get('winner') if previous else None
+        if not b or b==a:b=ts[1]
+        draw(s,n+'SC',[a,b],[scday])
+    # Reserve a distinct UEFA supercup day.
+    ud=min(pool,key=lambda d:abs((d-date(y,8,15)).days));pool.remove(ud)
+    a=previous['cups'].get('UCL',{}).get('winner') if previous else None;b=previous['cups'].get('UEL',{}).get('winner') if previous else None
+    draw(s,'UEFASC',[a or 'UCL-external-0',b or 'UEL-external-0'],[ud])
+    for k in LEAGUES:
+        if k=='KOR1':continue
+        ts=members[k];split=k=='SCO1';rr=round_robin(ts);rr=rr+rr[:11] if split else rr
+        days=evenly(sorted(pool),38 if split else len(rr),(5,6))
+        round_dates(s,k,ts,days,rounds=rr)
+        if split:s['splits'][k]={'days':[str(x) for x in days[33:]],'done':False}
+    # KOR seasons use the starting calendar year, with July start treated as midseason in 2018.
+    kr=slots(date(y,3,1),date(y,11,30));kp=set(kr)
+    kw=[(slots(date(y,m,1),date(y,m,15))[0],slots(date(y,m,1),date(y,m,15))[3]) for m in (3,9,11)]
+    kp={d for d in kp if not any(a<=d<=b for a,b in kw)}
+    kp.difference_update(cwc_dates(y))
+    kd=sorted(closest(kp,date(y,m,22),(2,3)) for m in (3,4,6,8,10));ad=sorted(closest(kp,date(y,m,15),(2,3)) for m in range(3,12))
+    ts=members['KOR1'];draw(s,'KORCUP',ts+[f'KOR-lower-{i}' for i in range(20)],kd);draw(s,'ACL',ts[:4]+[f'ACL-ext-{i}' for i in range(12)],ad,True)
+    days=evenly(sorted(kp),38,(5,6));rr=round_robin(ts);round_dates(s,'KOR1',ts,days,rounds=rr+rr[:11]);s['splits']['KOR1']={'days':[str(x) for x in days[33:]],'done':False}
+    return s
+
+def advance_brackets(s):
+    byid={f['id']:f for f in s['fixtures']}
+    for code,g in s['groups'].items():
+        fs=rows(s,code,stage='group')
+        if not g['done'] and all(f['score'] is not None for f in fs):
+            ranks=[ranking(s,code,group,stage='group') for group in g['groups']]
+            ts=[r['team'] for rank in ranks for r in rank[:2]]
+            power=1<<(len(ts)-1).bit_length()
+            thirds=sorted((rank[2] for rank in ranks),key=lambda r:(r['Pts'],r['GF'],r['GD']),reverse=True)
+            ts.extend(r['team'] for r in thirds[:power-len(ts)])
+            g['done']=True;draw(s,code,ts,g['days'],g.get('two',True))
+    for code,c in list(s['cups'].items()):
+        if c['winner'] or not c['ties']:continue
+        if not all(byid.get(i,{}).get('score') is not None for tie in c['ties'] for i in tie):continue
+        winners=[]
+        for tie in c['ties']:
+            f=byid[tie[0]];h,a=f['home'],f['away'];x,z=f['score']
+            if len(tie)==2:u,v=byid[tie[1]]['score'];x+=v;z+=u
+            w=h if x>z else a if z>x else Random(seed(*tie)).choice([h,a])
+            if x==z:byid[tie[-1]]['penalties']=w
+            winners.append(w)
+        c['teams']=winners;next_round(s,code)
+    for k,g in s['splits'].items():
+        if not g['done'] and all(f['score'] is not None for f in rows(s,k,stage='league')):
+            ts=[r['team'] for r in ranking(s,k,s['members'][k])];g['done']=True;g['groups']=[ts[:6],ts[6:]]
+            for group in g['groups']:round_dates(s,k,group,g['days'],'split',round_robin(group)[:5])
+
+def next_members(s):
+    m={k:[r['team'] for r in ranking(s,k,ts)] for k,ts in s['members'].items()}
+    for n in ('ENG','ESP','GER','ITA','FRA'):
+        a,b=n+'1',n+'2';nmove=2 if n=='GER' else 3;m[a],m[b]=m[a][:-nmove]+m[b][:nmove],m[b][nmove:]+m[a][-nmove:]
+    return m
+
+
+@lru_cache(maxsize=2048)
+def lineups(club,tier,formation):
+    if club not in clubs():return None
+    pool=[(ident,positions.split(','),dict(zip(FIELDS,attrs))) for ident,_,_,_,t,positions,attrs in roster(club) if t==('youth','reserve','first')[tier]]
+    selected=[]
+    for position,role,_ in SHAPES[formation]:
+        available=[p for p in pool if p[0] not in {x[0] for x in selected} and any(k in p[1] for k in (position,role,BASE_GROUP.get(role,role)))]
+        if not available:return None
+        selected.append(max(available,key=lambda p:role_score(p[2],role)))
+    return tuple(p[2] for p in selected)
+
+def simulate_fixture(f,c=None,tier=2,item_effects=None):
+    h,a=f['home'],f['away'];key=seed(f['id']);q=(strength(h),strength(a))
+    if c is None:
+        z=Fixture(f['competition'],date.fromisoformat(f['date']),h,a,neutral=f['neutral']);play(z,{h:q[0],a:q[1]},key);f['score']=list(z.score);return None
+    side=int(c.social_club_id==a);q= q if not side else q[::-1]
+    if tier<2:q=tuple(max(35,v-(25 if tier==0 else 13)) for v in q)
+    tactics=(Tactic(formation='4231'),Tactic(formation='4231')) if c.position=='AM' else None
+    formation='4231' if c.position=='AM' else '433'
+    actual=(lineups(a if side else h,tier,formation),lineups(h if side else a,tier,formation))
+    totals,players=simulate(seed=key,quality=q,hero=c.slot,hero_profile={k:v+(item_effects or {}).get(k,0) for k,v in c.attributes.items()},tactics=tactics,fixed_rosters=actual if all(actual) else None)
+    f['roster_source']='initial_db' if all(actual) else 'generated_fallback'
+    score=[t['goals'] for t in totals];f['score']=score[::-1] if side else score
+    return dict(date=f['date'],season=int(f['id'].split(':',1)[0]),competition=f['competition'],opponent=name(h if side else a),club=c.social_club_id,tier=tier,score=score,stats=dict(players[0][c.slot].stats),minutes=players[0][c.slot].stats.get('minutes',0))
+
+def split_calendar(s,korean=False):
+    def kor(code):return code in ('KOR1','KORCUP','ACL') or code.startswith('KOR1:')
+    keep=lambda code:kor(code)==korean
+    s['fixtures']=[f for f in s['fixtures'] if keep(f['competition'])]
+    for k in ('cups','groups','splits'):s[k]={code:v for code,v in s[k].items() if keep(code)}
+    s['members']={code:v for code,v in s['members'].items() if keep(code)}
+    # Development teams have their own generated league only; no first-team cups or standings contamination.
+    for code,teams in s['members'].items():
+        days=sorted({f['date'] for f in rows(s,code,stage='league')})
+        rr=round_robin(teams)
+        for tier in (0,1):
+            label=code+(' : U19' if tier==0 else ' : RES')
+            round_dates(s,label,teams,evenly([date.fromisoformat(x) for x in days],len(rr),(5,6)),rounds=rr,tier=tier)
+    return s
+
+def ensure(d,day):
+    w=state(d);y=year_for(day);ky=day.year
+    for key,yr,korean in [(f'E{y}',y,False),(f'K{ky}',ky,True)]:
+        if key in w['seasons']:continue
+        prev=w['seasons'].get(f'E{yr-1}') if not korean else None
+        m=initial_members()
+        if prev:
+            # Previous European season finished by June; add KOR key only for the template builder.
+            old=dict(prev,members=dict(prev['members'],KOR1=m['KOR1']))
+            m=next_members(old)
+        w['seasons'][key]=split_calendar(build(yr,m,prev),korean)
+    nk=f'N{ky}'
+    if nk not in w['seasons']:
+        from national_calendar import build_national
+        w['seasons'][nk]=build_national(ky)
+    return w
+
+def advance(d,c,tier,selected,end,item_effects=None):
+    if 'competitions' not in d:state(d)['last_day']=str(c.social_state().date)
+    w=state(d);start=date.fromisoformat(w['last_day']);records=[]
+    if end<start:raise ValueError('calendar cannot run backward')
+    # Older saves without competition state are backfilled as NPC results, never invented hero stats.
+    ensure(d,start)
+    def resolve(until):
+        while True:
+            for key,s in list(w['seasons'].items()):
+                if not key.startswith('E') or 'CWC' in s['cups']:continue
+                acl=w['seasons'].get(f"K{s['year']}",{}).get('cups',{}).get('ACL',{}).get('winner')
+                ucl=s['cups'].get('UCL',{}).get('winner')
+                if acl and ucl:draw(s,'CWC',[ucl,acl]+[f'CWC-{r}' for r in ('SA','AF','NA','OC','HOST','EXTRA')],cwc_dates(s['year']+1))
+            pending=[(s,f) for s in w['seasons'].values() for f in s['fixtures'] if f['score'] is None and f['date']<=str(until)]
+            if not pending:break
+            first=min(f['date'] for s,f in pending)
+            affected={}
+            for s,f in sorted(((s,f) for s,f in pending if f['date']==first),key=lambda p:p[1]['id']):
+                hero=selected and f['tier']==tier and c.social_club_id in (f['home'],f['away']) and str(start)<f['date']
+                rec=simulate_fixture(f,c if hero else None,tier,item_effects)
+                if rec:records.append(rec);w['hero_matches'].append(dict(rec,fixture_id=f['id']))
+                affected[id(s)]=s
+            for s in affected.values():advance_brackets(s)
+    cursor=start+D
+    while cursor<=end:
+        if cursor.day==1 and cursor.month in (1,7):
+            resolve(cursor-D);ensure(d,cursor)
+        cursor+=D
+    resolve(end)
+    w['last_day']=str(end)
+    return sorted(records,key=lambda r:r['date'])
+
+def public(d,c):
+    today=c.social_state().date
+    if 'competitions' not in d:state(d)['last_day']=str(today)
+    w=state(d);club=c.social_club_id
+    if f'E{year_for(today)}' not in w['seasons'] or f'K{today.year}' not in w['seasons'] or f'N{today.year}' not in w['seasons']:advance(d,c,0,False,today)
+    ensure(d,today)
+    # Display only current European/Korean season; prior seasons remain in saved world.
+    s=w['seasons'][f'K{today.year}' if clubs()[club]['league']=='KOR1' else f'E{year_for(today)}']
+    k=next((k for k,ts in s['members'].items() if club in ts),clubs()[club]['league'])
+    tier=d.get('career_market',{}).get('tier',0);code=k if tier==2 else k+(' : U19' if tier==0 else ' : RES')
+    def display(f):return dict(f,home=name(f['home']),away=name(f['away']),penalties=name(f['penalties']) if f.get('penalties') else None)
+    fs=sorted((f for f in s['fixtures'] if club in (f['home'],f['away']) and f['tier']==tier),key=lambda f:f['date'])
+    tables={}
+    for season_key in (f'E{year_for(today)}',f'K{today.year}'):
+        ss=w['seasons'][season_key]
+        for league,ts in ss['members'].items():tables[league]=[dict(r,team=name(r['team'])) for r in ranking(ss,league,ts)]
+    tables[code]=[dict(r,team=name(r['team'])) for r in ranking(s,code,s['members'][k],tier)]
+    visible=[w['seasons'][f'E{year_for(today)}'],w['seasons'][f'K{today.year}'],w['seasons'][f'N{today.year}']]
+    cups={cc:{'remaining':len(v['teams']),'winner':name(v['winner']) if v['winner'] else None} for ss in visible for cc,v in ss['cups'].items()}
+    for ss in visible:
+        for cc,g in ss['groups'].items():
+            if not g['done']:cups[cc]={'remaining':sum(map(len,g['groups'])),'winner':None}
+    national=visible[-1]
+    details={cc:[display(f) for f in sorted(rows(ss,cc),key=lambda f:f['date'])] for ss in visible for cc in (set(ss['cups'])|set(ss['groups']))}
+    details.update({cc:[display(f) for f in rows(national,cc)] for cc in ('A','UNL') if rows(national,cc)})
+    return dict(league=code,tables=tables,cups=cups,cup_details=details,national_events=national.get('events',[]),fixtures=[display(f) for f in fs],next=[display(f) for f in fs if f['score'] is None and f['date']>str(today)][:5],recent=[display(f) for f in fs if f['score'] is not None][-5:],note='생성 일정 · 1군 및 별도 유소년/리저브 리그 · NPC 간이 결과')

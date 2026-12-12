@@ -1,0 +1,106 @@
+ACT|Sophia Laurent|FR|F|18|S|INFJ|42|배우
+ACT|Elena Romero|ES|F|16|S|ENFP|25|신인 배우
+ACT|한서윤|KR|F|17|S|ISFJ|32|신인 배우
+ACT|Luca Moretti|IT|M|21|S|ENFJ|55|배우
+ACT|Oliver Bennett|EN|M|19|S|INFP|38|배우
+MOD|Isabella Costa|PT|F|19|S|ISFP|45|모델
+MOD|Emma Schneider|DE|F|17|S|ISTP|22|신인 모델
+MOD|미즈키 아오이|JP|F|18|S|INFP|35|모델
+MOD|Nicolas Durand|FR|M|22|S|ESTP|48|모델
+MOD|Liam Campbell|SC|M|20|S|ENTP|30|모델
+SNG|Emily Wilson|EN|F|18|S|ENFP|58|팝 가수
+SNG|강유나|KR|F|16|S|ESFP|40|아이돌
+SNG|Lucía Navarro|ES|F|19|S|INFP|35|싱어송라이터
+SNG|Leon Weber|DE|M|20|S|ISFP|45|가수
+SNG|Matteo Ricci|IT|M|21|S|ENFJ|52|가수
+SPM|James Reid|SC|M|20|S|ISTJ|55|수영
+SPM|Alexander Wolf|DE|M|21|A|INTJ|62|테니스
+SPM|윤태준|KR|M|19|A|ISTP|38|양궁
+SPM|Gabriel Moreau|FR|M|22|A|ESTP|65|농구
+SPM|Emir Demir|TR|M|18|B|ESTJ|30|육상
+SPF|Sara de Jong|NL|F|18|S|ISTP|48|테니스
+SPF|Chloé Martin|FR|F|17|A|INFJ|42|피겨스케이팅
+SPF|이수아|KR|F|16|A|ISFJ|35|리듬체조
+SPF|나카무라 유이|JP|F|19|A|ISTJ|52|배드민턴
+SPF|Marta Silva|PT|F|20|B|ENFP|38|수영
+WFC|Valentina Russo|IT|F|17|S|ENFJ|28|여자축구 AM
+WFC|Amelia Clarke|EN|F|16|A|ESFP|18|여자축구 RW
+WFC|Linda Hoffmann|DE|F|18|A|INTJ|32|여자축구 CM
+WFC|최하린|KR|F|14|A|ENFP|8|유소년 여자축구 ST
+WFC|Eva van Dijk|NL|F|20|B|ISTJ|38|여자축구 CB
+FRD|김지훈|KR|M|16|A|ENTP|0|스포츠 기자
+FRD|Alice Brown|EN|F|16|S|INFJ|0|의사
+FRD|Mia García|ES|F|15|A|ENFP|0|패션 디자이너
+FRD|Sophie Müller|DE|F|17|A|INTJ|0|변호사
+FRD|Thomas Leroy|FR|M|16|B|ENFP|0|기업인
+FRD|유이치 사토|JP|M|17|B|ISTP|0|사진작가
+FRD|Anna Rossi|IT|F|15|A|ISFJ|0|교사
+FRD|Noah Jansen|NL|M|16|C|INTP|0|개발자
+CIV|정하은|KR|F|16|S|INFP|0|건축가
+CIV|하야시 리나|JP|F|15|A|ISFP|0|일러스트레이터
+CIV|Charlotte Taylor|EN|F|17|A|ESFJ|0|승무원
+CIV|Marie Dubois|FR|F|18|A|ENFP|0|디자이너
+CIV|Carmen Torres|ES|F|19|A|ISFP|0|수의사
+CIV|Leyla Kaya|TR|F|16|A|INFJ|0|통역사
+CIV|Giulia Conti|IT|F|21|B|ISTJ|0|은행원
+CIV|Beatriz Santos|PT|F|18|A|ENFJ|0|작가
+CIV|Hanna Fischer|DE|F|17|B|INTP|0|연구원
+CIV|Jack Miller|SC|M|19|B|ESTP|0|자동차 정비사
+CIV|David Smit|NL|M|20|C|ISTJ|0|회사원
+CIV|Adam Roberts|EN|M|22|D|ISFJ|0|요리사
+AGT|Daniel Morgan|EN|M|42|A|ENTJ|60|빅클럽 이적
+AGT|Marco Bellini|IT|M|38|B|ESTP|50|계약 협상
+AGT|Víctor Martínez|ES|M|45|C|ESTJ|45|스페인 시장
+AGT|Katharina Braun|DE|F|34|S|INTJ|35|유망주 육성
+AGT|Antoine Perret|FR|M|40|B|ENTP|55|광고·스폰서
+AGT|Miguel Pereira|PT|M|48|C|ENTJ|75|국제 이적
+AGT|Robin Bakker|NL|M|36|B|ENFJ|30|선수 발굴
+AGT|박현우|KR|M|37|B|ESFJ|35|아시아·유럽 진출
+AGT|다나카 켄|JP|M|39|C|ISTJ|30|장기계약
+AGT|David Fraser|SC|M|50|C|ISTP|25|중소구단 이적
+MED|Grace Harris|EN|F|23|S|ENTP|35|스포츠 아나운서
+MED|Laura Sánchez|ES|F|24|A|ENFJ|25|스포츠 기자
+MED|Camille Lefèvre|FR|F|25|A|INFJ|30|방송 진행자
+MED|Nina Berger|DE|F|26|B|INTJ|25|축구 전문기자
+MED|오지은|KR|F|24|A|ESFJ|30|스포츠 아나운서
+MED|Riccardo Marini|IT|M|35|B|ENTP|55|이적시장 기자
+MED|Thomas Walker|EN|M|41|C|ESTJ|60|축구 해설위원
+MED|João Lopes|PT|M|29|B|ENFP|35|스포츠 방송인
+MED|Femke Pieters|NL|F|22|A|ESFP|20|스포츠 리포터
+MED|Murat Aslan|TR|M|38|C|ISTJ|35|스포츠 기자
+LAW|Claire Bernard|FR|F|28|S|INTJ|20|스포츠 계약
+LAW|Victoria Scott|EN|F|30|A|ENTJ|25|국제법
+LAW|Luís Mendes|PT|M|36|B|ISTJ|30|세무·자산관리
+LAW|한지석|KR|M|39|B|INTJ|25|법률 자문
+LAW|Alberto Pérez|ES|M|42|C|ESTJ|40|투자관리
+LAW|Julia Krüger|DE|F|31|A|INTP|20|금융·회계
+BIZ|Adrian King|EN|M|45|A|ENTJ|75|스포츠 브랜드
+BIZ|Carlo Bianchi|IT|M|52|B|ESTJ|80|자동차
+BIZ|Cecilia Ruiz|ES|F|29|S|ENFJ|45|패션 브랜드
+BIZ|Béatrice Legrand|FR|F|34|A|ENTJ|55|명품·화장품
+BIZ|Heinrich Schmidt|DE|M|55|C|ISTJ|85|제조업
+BIZ|이정우|KR|M|43|B|ENTP|60|IT·엔터테인먼트
+BIZ|히로시 모리|JP|M|48|C|INTJ|65|전자제품
+BIZ|Ali Yılmaz|TR|M|50|C|ESTP|50|호텔·관광
+DOC|Clara Weber|DE|F|25|S|ESFJ|15|재활 트레이닝
+DOC|Rebecca Jones|EN|F|29|A|ISFJ|20|스포츠 의학
+DOC|Paolo Ferrari|IT|M|40|B|ISTP|35|정형외과
+DOC|Ana Morales|ES|F|27|A|ENFJ|15|영양관리
+DOC|서민준|KR|M|32|A|ISTJ|20|체력관리
+DOC|Erik Broeks|NL|M|35|B|INTP|25|운동생리학
+FAM|정훈|KR|M|44|B|ISTJ|0|회사원
+FAM|윤서희|KR|F|42|A|ESFJ|0|교사
+FAM|지민|KR|F|19|A|ENFJ|0|약사
+FAM|수빈|KR|F|13|B|ENFP|0|디자이너
+FAM|영호|KR|M|68|C|ISFJ|0|은퇴
+TUT|Eleanor Hughes|EN|F|27|A|ENFJ|0|영어
+TUT|Rory MacLeod|SC|M|31|B|INTP|0|영어
+TUT|Inés Martín|ES|F|25|A|ESFJ|0|스페인어
+TUT|Lena Fischer|DE|F|26|B|ISTJ|0|독일어
+TUT|Giovanni Riva|IT|M|32|C|ENFP|0|이탈리아어
+TUT|Élodie Petit|FR|F|28|A|INFJ|0|프랑스어
+TUT|Sanne Visser|NL|F|24|B|ENFP|0|네덜란드어
+TUT|Tiago Alves|PT|M|29|B|ISFJ|0|포르투갈어
+TUT|Deniz Kaya|TR|F|27|B|ENTP|0|튀르키예어
+TUT|김나영|KR|F|26|A|ISFJ|0|한국어
+TUT|사토 유키|JP|F|25|A|INFJ|0|일본어

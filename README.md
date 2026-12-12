@@ -1,0 +1,49 @@
+# LEGEND
+
+축구선수 성장 RPG. 파이썬 V44 엔진을 브라우저 안(Pyodide)에서 그대로 돌리므로 서버 없이 GitHub Pages에서 실행된다.
+
+- 실행 주소: https://leedg79.github.io/MyLegend/
+- 아이폰: Safari로 열고 **공유 → 홈 화면에 추가** 후 홈 화면 아이콘으로 실행(데이터 보존에 필요)
+- 처음 실행할 때 엔진·실행기 약 13MB를 내려받는다. 이후에는 브라우저 캐시를 쓴다.
+- **선수 DB(world_real.sqlite)는 이 저장소에 없다.** 처음 실행하면 `LEGEND-worlddb.zip`(또는 world_real.sqlite)을 기기에서 한 번 불러온다. DB는 기기 내부 IndexedDB(`legend-db/worlddb`)에만 저장된다.
+
+## 저장 위치
+
+| 데이터 | 위치 | 백업 |
+|---|---|---|
+| 커리어 진행 | 기기 내부 IndexedDB (`legend-db/save`) | 시스템 > 설정 > 저장 파일 내보내기 / 불러오기 |
+| 선수 DB | 기기 내부 IndexedDB (`legend-db/worlddb`) | 원본 파일 보관, 시스템 > 설정 > 선수 DB 다시 불러오기 |
+| 얼굴 사진 | 기기 내부 IndexedDB (`legend-db/faces`) | 시스템 > 설정 > 페이스팩 내보내기 / 불러오기 |
+
+얼굴 사진은 저장소에 올라가지 않는다. 게임 화면에서 얼굴을 누르면 사진을 바꿀 수 있고, 바꾼 사진은 즉시 얼굴 DB에 저장된다.
+페이스팩 zip 구조는 기존과 같다: `LEGEND-facepack/portraits/<선수ID>.webp|png|jpg` (+ manifest.csv 등은 그대로 보관했다가 내보낼 때 다시 넣음).
+
+## 폴더 구조
+
+- `index.html`, `integration.js`, `style.css`, `integration.css` — 게임 화면(legend-v04 통합 UI)
+- `app/web.js` — 엔진 워커 연결, 얼굴 DB 불러오기·수정·내보내기
+- `app/worker.mjs` — Pyodide로 엔진 실행, 세이브 저장
+- `app/engine.zip` — `engine/` 폴더를 묶은 실행용 파일 (직접 고치지 말 것)
+- `engine/` — 파이썬 엔진 원본(server.py, V44 engine) + `web_bridge.py`(server.py의 HTTP 부분 대체). DB는 제외(.gitignore)
+- `vendor/` — Pyodide 314.0.8, fflate (같은 주소에서 받도록 포함)
+
+## 엔진을 고친 뒤
+
+```
+python tools/build_engine.py   # engine/ → app/engine.zip 다시 만들기
+git add -A && git commit -m "..." && git push
+```
+
+`app/engine-version.txt`가 바뀌므로 기기에서도 새 엔진을 받는다.
+
+## PC에서 시험
+
+```
+python -m http.server 8000
+```
+
+엔진을 PC 파이썬으로 직접 돌릴 때는 `engine/v44/world_real.sqlite`에 DB를 넣는다(커밋되지 않음).
+
+브라우저에서 http://localhost:8000 (파일을 더블클릭해서 여는 방식은 동작하지 않음)
+
+이전 파일: `LEGEND-v04.html`(단일 HTML 데모), `ui-preview.html`(UI 미리보기)
