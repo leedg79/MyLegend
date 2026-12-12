@@ -23,9 +23,10 @@ import career_market as cm
 import competitions as comp
 from economy import state as economy_state, save as economy_save
 from role_growth import profile as role_profile
-from scouting_bridge import refresh as refresh_scouting
+from scouting_bridge import refresh as refresh_scouting, public_view as scouting_view
 from social import SocialState, LANG
 from weekly import WeeklyCareer
+import staff_world
 
 _state = None
 _text = None
@@ -64,7 +65,80 @@ def _profile(d):
 def _view(d):
     v = server.view(d)
     v['profile'] = _profile(d)
+    c = WeeklyCareer(**d['career'])
+    v['staff_world'] = staff_world.public(d, c)
+    v['people_info'] = people_info(c)
     return v
+
+
+# ---------------------------------------------------------------- engine hooks for staff interactions
+# 출전 약속(감독)은 선발 판정을, 이적 요청은 타 구단 탐색 확률을 바꾼다. 원본 모듈은 그대로 두고 감싼다.
+_original_selection = cm.selection
+_original_discovery = cm.discovery_probability
+
+
+def _selection_with_promise(d, c):
+    tier, selected = _original_selection(d, c)
+    if not selected and staff_world.promise_active(d, c) and not c.social_state().injured:
+        selected = True
+        cm.market_state(d, c)['selected'] = True
+    return tier, selected
+
+
+def _discovery_with_request(*args, **kwargs):
+    p = _original_discovery(*args, **kwargs)
+    if _state is not None and staff_world.request_active(_state, WeeklyCareer(**_state['career'])):
+        p *= 2
+    return p
+
+
+cm.selection = _selection_with_promise
+cm.discovery_probability = _discovery_with_request
+
+
+# ---------------------------------------------------------------- people categories
+GROUP_CATEGORY = {
+    'FAM': '가족', 'FRD': '친구', 'CLUB': '구단',
+    'AGT': '전문가', 'DOC': '전문가', 'LAW': '전문가', 'TUT': '전문가', 'MED': '전문가', 'BIZ': '전문가',
+    'ACT': '지인', 'MOD': '지인', 'SNG': '지인', 'SPM': '지인', 'SPF': '지인', 'WFC': '지인', 'CIV': '지인',
+}
+GROUP_TITLE = {'AGT': '에이전트', 'LAW': '법률', 'TUT': '언어 교사', 'DOC': '의료·재활', 'MED': '미디어', 'BIZ': '사업',
+               'ACT': '배우', 'MOD': '모델', 'SNG': '가수', 'SPM': '스포츠 선수', 'SPF': '스포츠 선수', 'WFC': '여자축구 선수'}
+
+
+def _family_title(p, hero_age):
+    diff, male = p['age'] - hero_age, p.get('sex') == 'M'
+    if diff >= 40:
+        return '할아버지' if male else '할머니'
+    if diff >= 18:
+        return '아버지' if male else '어머니'
+    if diff > 0:
+        return '형' if male else '누나'
+    return '남동생' if male else '여동생'
+
+
+def people_info(c):
+    s = c.social_state()
+    names = {k: x['name'] for k, x in cm.clubs().items()}
+    out = {}
+    for ident, rel in s.relationships.items():
+        try:
+            p = s.profile(ident)
+        except KeyError:
+            continue
+        group = p.get('group', '')
+        category = GROUP_CATEGORY.get(group, '지인')
+        if group == 'FAM':
+            title, sub = _family_title(p, s.age), p['job']
+        elif group == 'CLUB':
+            club_id = ident.split(':')[1]
+            title, sub = p['job'], names.get(club_id, '')
+        else:
+            title, sub = p['job'], GROUP_TITLE.get(group, '')
+        stage = '업무 관계' if group == 'CLUB' else ('' if group == 'FAM' else rel.get('status', ''))
+        out[ident] = dict(category=category, title=title, sub=sub, stage=stage, age=p.get('age'), sex=p.get('sex'),
+                          club=ident.split(':')[1] if group == 'CLUB' else None)
+    return out
 
 
 def options():
@@ -191,6 +265,11 @@ def post(path, body_text):
         body = json.loads(body_text or '{}')
         if path == 'new':
             d = new_career_state(body)
+        elif path == 'staff':
+            d = _need_state()
+            c = WeeklyCareer(**d['career'])
+            staff_world.act(d, c, body, scouting_view(d, c))
+            d['career'] = asdict(c)
         else:
             d = server.mutate(_need_state(), path, body)
             if 'profile' in _state and 'profile' not in d:
@@ -230,7 +309,8 @@ def summary():
     v = _view(_need_state())
     p = v['player']
     return _dump(dict(name=p['name'], ovr=p['ovr'], age=p['age'], position=_profile(_state).get('pos1') or p['role'],
-                      club=v['club'], date=v['date'], season=v['season'], hero_id=_profile(_state)['hero_id']))
+                      club=v['club'], club_id=v['career_market']['club_id'], date=v['date'], season=v['season'],
+                      hero_id=_profile(_state)['hero_id']))
 
 
 def retire():

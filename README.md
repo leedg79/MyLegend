@@ -28,6 +28,14 @@
 - 얼굴 DB: 원본/사용자 사진/백업 분리, 768px WebP 저장, 원본 복원
 - 엔진 계산식은 V22(V44) 그대로. 새 선수 생성만 web_bridge.py에서 server.fresh() 순서를 따라 구성
 
+## V24 변경
+
+- 구단 선수단에 주인공 표시(현재 단계 그룹, '나' 표시)
+- 인물 구분 정리: 가족(호칭: 아버지·어머니·누나 등) / 구단(소속+직책) / 친구 / 전문가 / 지인, 버블 색 범례
+- 구단 인물 업무 메뉴(`engine/staff_world.py`): 감독 면담·출전 요구·콜업 요구·이적 요청, 단장·구단주 재계약·이적, 코치 개인 지도·약점 분석, 의료진 점검·재활. 잠정 수치
+- 구단 로고 DB: `LEGEND-logopack/logos/{club_id}.png|webp|jpg|svg`, 설정에서 불러오기·내보내기, 구단 화면 큰 로고 눌러 변경
+- 얼굴 ID의 `:`는 파일 이름에서 `_`로 (구단 인물: `CLUB_club-xxxx_2`)
+
 ## 폴더 구조
 
 - `index.html`, `integration.js`, `style.css`, `integration.css` — 게임 화면(legend-v04 통합 UI)

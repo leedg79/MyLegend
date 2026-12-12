@@ -29,7 +29,7 @@ async function loadClubIndex() {
 function clubLink(name, id) {
   const cid = id || clubIndex?.get(name);
   if (!cid) return esc(name);
-  return `<a class="lk" onclick="openClub('${esc(cid)}')">${esc(name)}</a>`;
+  return `<a class="lk club" onclick="openClub('${esc(cid)}')">${clubLogo(cid, 'logo-xs', name)}${esc(name)}</a>`;
 }
 function personLink(id, name) {
   return `<a class="lk" onclick="openPerson('${esc(id)}')">${esc(name)}</a>`;
@@ -213,16 +213,23 @@ function clubScreen(id) {
   const row = table[rank];
   const mine = id === data.career_market.club_id;
   const fixtures = mine ? data.competitions.next.slice(0, 6) : [];
-  const groups = ['first', 'reserve', 'youth'].map(t => [t, c.roster.filter(r => r.tier === t)]).filter(([, rs]) => rs.length);
+  const heroTier = { '1군': 'first', '리저브': 'reserve', '유소년': 'youth' }[data.career_market.tier];
+  const groups = ['first', 'reserve', 'youth'].map(t => [t, c.roster.filter(r => r.tier === t)]).filter(([t, rs]) => rs.length || (mine && t === heroTier));
+  const heroRow = () => {
+    const pf = data.profile || {};
+    const pos = [...new Set([pf.pos1, pf.pos2].filter(Boolean))].join(',') || data.player.role;
+    return `<tr class="hl"><td>${portrait(heroId(), 'face-thumb', data.player.name)}</td><td><a class="lk" onclick="jump('선수','능력치')">${esc(data.player.name)}</a> <span class="tag">나</span></td><td>${data.player.age}</td><td>${esc(pf.nation || '—')}</td><td>${esc(pos)}</td></tr>`;
+  };
+  const rosterRows = (t, rs) => (mine && t === heroTier ? heroRow() : '') + rs.map(r => `<tr><td>${portrait(r.id, 'face-thumb', r.name)}</td><td>${playerLink(r.id, r.name)}</td><td>${r.start_age}</td><td>${esc(r.nation)}</td><td>${esc(r.positions)}</td></tr>`).join('');
   return `<div class="dash">
-    <section class="panel col"><h2>${esc(c.name)}</h2>
+    <section class="panel col"><div class="club-head">${clubLogo(id, 'logo-lg logo-edit', c.name)}<h2>${esc(c.name)}</h2></div>
       <div class="kv"><span>리그</span>${esc(compName(c.league))}</div>
       <div class="kv"><span>순위</span>${rank >= 0 ? `${rank + 1}위 · ${row.P}경기 ${row.W}승 ${row.D}무 ${row.L}패 · 승점 ${row.Pts}` : '—'}</div>
       ${mine ? `<h3>다음 경기</h3>${fixtures.map(f => `<div class="fx"><span class="fx-date">${esc(f.date.slice(5))}</span><span class="fx-comp">${esc(compName(f.competition))}</span><span>${clubLink(f.home)} - ${clubLink(f.away)}</span></div>`).join('') || '<p class="muted">없음</p>'}` : ''}
       <h3>리그 순위</h3><div class="scroll">${miniTable(table, c.name)}</div>
     </section>
-    <section class="panel col wide"><h2>선수단 <small>${c.roster.length}명 · 2018 등록 기준</small></h2><div class="scroll">
-      ${groups.map(([t, rs]) => `<h3>${TIER[t]}</h3>${table2(['', '이름', '나이', '국적', '포지션'], rs.map(r => [portrait(r.id, 'face-thumb', r.name), playerLink(r.id, r.name), r.start_age, esc(r.nation), esc(r.positions)]))}`).join('')}
+    <section class="panel col wide"><h2>선수단 <small>${c.roster.length + (mine ? 1 : 0)}명 · 2018 등록 기준${mine ? ' · 주인공 포함' : ''}</small></h2><div class="scroll">
+      ${groups.map(([t, rs]) => `<h3>${TIER[t]}</h3><table class="compact"><thead><tr><th></th><th>이름</th><th>나이</th><th>국적</th><th>포지션</th></tr></thead><tbody>${rosterRows(t, rs)}</tbody></table>`).join('')}
     </div></section></div>`;
 }
 function miniTable(rows, highlight) {
@@ -247,20 +254,46 @@ function playerScreen(id) {
     <section class="panel col wide"><h2>스카우팅</h2><p class="muted">다른 선수의 실제 능력치와 잠재력은 공개되지 않습니다. 관찰 기반 평가와 공개 경기 기록은 이후 버전에서 연결됩니다.</p></section>
   </div>`;
 }
+function personTitle(id) {
+  const pi = data.people_info?.[id];
+  if (!pi) return '';
+  if (pi.category === '구단') return `${pi.club ? clubLink(pi.sub, pi.club) : esc(pi.sub)} ${esc(pi.title)}`;
+  return [pi.title, pi.sub].filter(Boolean).map(esc).join(' · ');
+}
+function staffAction(id, kind) {
+  const before = JSON.stringify(data.staff_world?.last ?? null);
+  action('staff', { id, kind }).then(() => {
+    const last = data.staff_world?.last;
+    if (!last || JSON.stringify(last) === before) return;
+    const title = last.label.split(' (')[0];
+    if (last && last.person === id && last.week === data.week) dialog(`<h2>${esc(title)}${last.outcome !== title ? ' · ' + esc(last.outcome) : ''}</h2><p class="quote">“${esc(last.text)}”</p><p class="muted">— ${esc(last.name)}</p>`);
+  });
+}
+function staffPanel(id) {
+  const menu = data.staff_world?.menus?.[id];
+  if (!menu) return '';
+  return `<section class="panel col"><h2>업무</h2><div class="actions col-actions">${menu.items.map(x =>
+    `<button ${x.wait ? 'disabled' : ''} onclick="staffAction('${esc(id)}','${x.kind}')">${esc(x.label)}${x.wait ? ` · ${x.wait}주 후` : ''}</button>`).join('')}</div>
+    ${data.staff_world.promise ? `<p class="muted small">출전 약속: ${data.staff_world.promise.until + 1}주차까지</p>` : ''}</section>`;
+}
 function personScreen(id) {
   const i = data.relationships.findIndex(r => r.id === id);
-  const r = data.relationships[i], p = data.social_world.people[id];
+  const r = data.relationships[i], p = data.social_world.people[id], pi = data.people_info?.[id] || {};
   if (!r || !p) return `<section class="panel"><h2>${esc(id)}</h2><p class="muted">아직 연락처에 없는 인물입니다.</p></section>`;
+  const work = staffPanel(id);
   return `<div class="dash">
     <section class="panel col"><div class="hero">${portrait(r.id, 'hero-face', r.name)}<div class="hero-info">
       <div class="hero-name">${esc(r.name)}</div>
-      <div class="kv"><span>직업</span>${esc(r.job)}</div><div class="kv"><span>관계</span>${esc(r.status)}</div></div></div>
-      <div class="chips"><span>친밀도 <b>${r.intimacy}</b></span><span>신뢰도 <b>${r.trust}</b></span><span>존중도 <b>${r.respect}</b></span><span>갈등도 <b>${r.conflict}</b></span></div>
+      <div class="kv"><span>구분</span>${esc(pi.category || '—')}</div>
+      <div class="kv"><span>${pi.category === '가족' ? '관계' : '직책'}</span>${personTitle(id)}</div>
+      ${pi.stage ? `<div class="kv"><span>단계</span>${esc(pi.stage)}</div>` : ''}
+      ${pi.age ? `<div class="kv"><span>나이</span>${pi.age}세</div>` : ''}</div></div>
+      <div class="chips"><span>친밀도 <b>${Math.round(r.intimacy)}</b></span><span>신뢰도 <b>${Math.round(r.trust)}</b></span><span>존중도 <b>${Math.round(r.respect ?? 0)}</b></span><span>갈등도 <b>${Math.round(r.conflict ?? 0)}</b></span></div>
     </section>
     <section class="panel col"><h2>연락</h2><div class="actions col-actions">
       ${btn('그냥 오랜만에 연락해봤어요', `contact('${r.id}','social_text')`)}${btn('할 얘기가 있어요. 통화 가능하세요?', `callDialog('${r.id}')`)}${btn('시간되면 한번 봐요', `bookDialog('${r.id}')`)}
       ${p.specials.map(k => btn(esc(k.label), `specialDialog('${r.id}','${k.id}')`)).join('')}</div></section>
-    <section class="panel col"><h2>최근 사건</h2><div class="scroll">${p.events.map(e => `<p>${esc(e.day)} · ${esc(e.text)}</p>`).join('') || '<p class="muted">기록 없음</p>'}</div></section>
+    ${work || `<section class="panel col"><h2>최근 사건</h2><div class="scroll">${p.events.slice().reverse().map(e => `<p>${esc(e.day)} · ${esc(e.text)}</p>`).join('') || '<p class="muted">기록 없음</p>'}</div></section>`}
   </div>`;
 }
 
@@ -303,8 +336,9 @@ function settingsScreen() {
       <p>저장된 얼굴 <b>${fmt(legendFaces.count())}</b>명 · 사용자 사진 <b>${fmt(legendFaces.customCount())}</b>장</p>
       <p class="muted">얼굴을 누르면 사진을 바꿀 수 있습니다. 사진은 이 기기에만 저장됩니다.</p>
       <div class="actions col-actions">${btn('페이스팩 불러오기', 'importFaces()', 'primary')}${btn('페이스팩 내보내기', 'exportFaces()')}${btn('내 선수 얼굴 바꾸기', `legendFaces.edit(heroId(),data.player.name)`)}${btn('사용자 사진 모두 지우기', 'clearFaces()')}</div></section>
-    <section class="panel col"><h2>선수 DB</h2><p class="muted">선수 DB는 이 기기에만 저장되어 있습니다.</p>
-      <div class="actions col-actions">${btn('선수 DB 다시 불러오기', 'reloadWorldDb()')}</div></section></div>`;
+    <section class="panel col"><h2>구단 로고 · 선수 DB</h2><p>저장된 로고 <b>${fmt(legendLogos.count())}</b>개</p>
+      <p class="muted">구단 화면에서 큰 로고를 누르면 바꿀 수 있습니다.</p>
+      <div class="actions col-actions">${btn('로고팩 불러오기', 'importLogos()')}${btn('로고팩 내보내기', 'exportLogos()')}${btn('선수 DB 다시 불러오기', 'reloadWorldDb()')}</div></section></div>`;
 }
 async function exportSave() {
   const d = await api('save');
@@ -324,6 +358,8 @@ async function retireCareer() {
 async function importFaces() { try { const r = await legendFaces.importPack(); if (r) { alert(`얼굴 ${r.added}장을 저장했습니다. (전체 ${r.total}명)`); render(); } } catch (e) { alert('불러오기 실패: ' + e.message); } }
 async function exportFaces() { if (!legendFaces.count()) return alert('저장된 얼굴이 없습니다.'); try { await legendFaces.exportPack(); } catch (e) { alert('내보내기 실패: ' + e.message); } }
 async function clearFaces() { if (confirm('사용자 사진을 모두 지울까요? 원본 사진은 남습니다. 먼저 내보내기로 백업해 두세요.')) { await legendFaces.clearCustom(); render(); } }
+async function importLogos() { try { const r = await legendLogos.importPack(); if (r) { alert(`로고 ${r.added}개를 저장했습니다. (전체 ${r.total}개)`); render(); } } catch (e) { alert('불러오기 실패: ' + e.message); } }
+async function exportLogos() { if (!legendLogos.count()) return alert('저장된 로고가 없습니다.'); try { await legendLogos.exportPack(); } catch (e) { alert('내보내기 실패: ' + e.message); } }
 async function reloadWorldDb() { if (!confirm('선수 DB 파일을 다시 불러올까요? 불러온 뒤 앱을 다시 시작합니다.')) return; try { if (await legendWorldDb.import()) location.reload(); } catch (e) { alert('선수 DB를 불러오지 못했습니다: ' + e.message); } }
 
 // ---------------------------------------------------------------- 표 압축 / 관계 화면
@@ -331,12 +367,14 @@ function fixtureTable(fs) {
   if (!fs.length) return '<p class="muted">경기 없음</p>';
   return `<table class="compact fixtures"><tbody>${fs.map(f => `<tr><td class="gold">${esc(f.date.slice(2))}</td><td class="muted ell">${esc(compName(f.competition))}</td><td class="ell">${clubLink(f.home)} - ${clubLink(f.away)}</td><td>${f.score ? f.score.join(':') + (f.penalties ? ' (PK)' : '') : '예정'}</td></tr>`).join('')}</tbody></table>`;
 }
+const CAT_COLOR = { 가족: '#c9a86a', 친구: '#6f9bd1', 구단: '#4fa38d', 전문가: '#a187c9', 지인: '#7d8a9a' };
+const CAT_ORDER = ['가족', '구단', '친구', '전문가', '지인'];
 function relations() {
   const contacts = data.relationships, w = data.social_world;
   const nm = id => personLink(id, data.relationships.find(r => r.id === id)?.name || id);
   const bubbles = contacts.map((r, i) => {
     const a = i * 2.399963, rad = 12 + Math.min(34, (100 - r.intimacy) * .34), size = 40 + (r.respect || 0) * .34;
-    const color = ['#7289a8', '#81789e', '#638e80', '#a28a6d'][['FAM', 'FRD', 'WFC'].indexOf(r.group) + 1];
+    const color = CAT_COLOR[data.people_info?.[r.id]?.category] || CAT_COLOR.지인;
     return `<button class="bubble" style="left:${50 + Math.cos(a) * rad}%;top:${50 + Math.sin(a) * rad}%;width:${size}px;height:${size}px;border-color:${color};opacity:${.45 + .55 * r.trust / 100}" onclick="person(${i})">${portrait(r.id, 'bubble-face')}<span>${esc(r.name)}</span></button>`;
   }).join('');
   const inbox = w.inbox.map(e => `<li><span class="tag">${({ text: '문자', call: '전화', meet: '만남' })[e.kind] || e.kind}</span>${nm(e.person)}
@@ -346,7 +384,8 @@ function relations() {
   const missions = w.missions.map(m => `<li><span class="tag">미션</span>${esc(m.title)} · ${esc(m.progress ?? '')}</li>`).join('');
   return `<div class="dash">
     <section class="panel col wide"><h2>인간관계 <small class="muted">거리 친밀도 · 크기 존중도 · 선명도 신뢰도</small></h2>
+      <div class="cat-legend">${Object.entries(CAT_COLOR).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join('')}</div>
       <div class="bubblemap"><div class="bubble self">${esc(data.player.name)}</div>${bubbles}</div></section>
     <section class="panel col"><h2>연락 · 약속</h2><div class="scroll"><ul class="feed">${inbox + appts + missions || '<li class="muted">새 연락 없음</li>'}</ul>
-      <h3>관계 목록</h3>${table2(['인물', '직업', '친밀', '신뢰'], contacts.map(r => [personLink(r.id, r.name), esc(r.job), r.intimacy, r.trust]))}</div></section></div>`;
+      <h3>관계 목록</h3>${table2(['인물', '구분', '관계·직책', '친밀', '신뢰'], contacts.slice().sort((a, b) => CAT_ORDER.indexOf(data.people_info?.[a.id]?.category) - CAT_ORDER.indexOf(data.people_info?.[b.id]?.category)).map(r => [personLink(r.id, r.name), esc(data.people_info?.[r.id]?.category || ''), esc(data.people_info?.[r.id]?.title || r.job), Math.round(r.intimacy), Math.round(r.trust)]))}</div></section></div>`;
 }

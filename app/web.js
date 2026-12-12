@@ -3,8 +3,8 @@
 'use strict';
 (function () {
   // IndexedDB 스키마: app/idb.mjs 와 같게 유지할 것
-  const DB_NAME = 'legend-db', DB_VER = 3;
-  const STORES = ['save', 'slots', 'archive', 'faces', 'faceCustom', 'faceBackup', 'packfiles', 'worlddb'];
+  const DB_NAME = 'legend-db', DB_VER = 4;
+  const STORES = ['save', 'slots', 'archive', 'faces', 'faceCustom', 'faceBackup', 'packfiles', 'worlddb', 'logos', 'logoCustom', 'logofiles'];
   const FACE_ID = /^[A-Za-z0-9_-]{1,80}$/;
   const IMG_EXT = { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' };
   const FACE_MAX = 768;
@@ -129,8 +129,10 @@
     }
   }).observe(document.documentElement, { childList: true, subtree: true });
 
+  const faceKey = id => String(id).replace(/:/g, '_');
+  window.faceKey = faceKey;
   window.facePortrait = (id, cls = 'face-thumb', name = '') =>
-    `<img class="${cls} face" data-face="${escText(id)}" data-name="${escText(name)}" src="${FALLBACK}" alt="">`;
+    `<img class="${cls} face" data-face="${escText(faceKey(id))}" data-name="${escText(name)}" src="${FALLBACK}" alt="">`;
 
   // 얼굴 사진을 누르면 수정 창 (관계 버블 안 사진은 버블 동작 우선)
   document.addEventListener('click', ev => {
@@ -187,6 +189,7 @@
     return modal;
   }
   function editFace(id, name) {
+    id = faceKey(id);
     const title = name || names.get(id) || id;
     const modal = modalOpen(`<div class="face-edit"><img class="face-large no-face-edit" data-face="${escText(id)}" src="${FALLBACK}" alt="">
       <div><h2>얼굴 수정</h2><p>${escText(title)}<br><small>ID ${escText(id)} · ${customs.has(id) ? '사용자 사진' : originals.has(id) ? '원본 사진' : '기본 실루엣'}</small></p>
@@ -257,6 +260,132 @@
     await tx('faceCustom', 'readwrite', s => s.clear());
     customs.clear(); forgetAll(); rehydrate();
   }
+
+  // ================= 구단 로고 =================
+  // 로고팩 zip: LEGEND-logopack/logos/{club_id}.(png|webp|jpg|svg), 사용자 변경분 custom/{club_id}.*
+  let logoOrig = new Set(), logoCust = new Set();
+  const logoUrls = new Map();
+  const LOGO_EXT = { ...IMG_EXT, svg: 'image/svg+xml' };
+  function shield(id, name) {
+    let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const hue = h % 360, initials = String(name || '').replace(/^(FC|CF|AC|AS|SC|SL|SS|RCD|UD|CD|SD|RC|VfB|VfL|1\. ?FC|TSG|SV)\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 46"><path d="M20 1 38 7v15c0 12-8 19-18 23C10 41 2 34 2 22V7z" fill="hsl(${hue},28%,30%)" stroke="#d2ba91" stroke-width="1.6"/><text x="20" y="27" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#efe3c8" text-anchor="middle">${escText(initials)}</text></svg>`;
+    return 'data:image/svg+xml,' + encodeURIComponent(svg);
+  }
+  async function loadLogoIndex() {
+    logoOrig = new Set(await tx('logos', 'readonly', s => s.getAllKeys()));
+    logoCust = new Set(await tx('logoCustom', 'readonly', s => s.getAllKeys()));
+  }
+  async function logoURL(id, name) {
+    if (logoUrls.has(id)) return logoUrls.get(id);
+    const store = logoCust.has(id) ? 'logoCustom' : logoOrig.has(id) ? 'logos' : null;
+    if (!store) return shield(id, name);
+    const rec = await tx(store, 'readonly', s => s.get(id));
+    if (!rec) return shield(id, name);
+    const u = URL.createObjectURL(rec.blob);
+    logoUrls.set(id, u);
+    return u;
+  }
+  async function hydrateLogo(img) {
+    if (img.dataset.loaded) return;
+    img.dataset.loaded = '1';
+    img.src = await logoURL(img.dataset.logo, img.dataset.name);
+  }
+  function rehydrateLogos(id) {
+    document.querySelectorAll('img[data-logo]').forEach(img => { if (id == null || img.dataset.logo === id) { delete img.dataset.loaded; hydrateLogo(img); } });
+  }
+  new MutationObserver(list => {
+    for (const m of list) for (const n of m.addedNodes) {
+      if (n.nodeType !== 1) continue;
+      if (n.matches('img[data-logo]')) hydrateLogo(n);
+      else n.querySelectorAll?.('img[data-logo]:not([data-loaded])').forEach(hydrateLogo);
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  window.clubLogo = (id, cls = 'logo-xs', name = '') =>
+    `<img class="club-logo ${cls}" data-logo="${escText(id)}" data-name="${escText(name)}" src="${shield(id, name)}" alt="">`;
+  // 큰 로고(구단 화면)를 누르면 로고 변경 창
+  document.addEventListener('click', ev => {
+    const img = ev.target.closest?.('img[data-logo].logo-edit');
+    if (!img) return;
+    ev.preventDefault(); ev.stopPropagation();
+    editLogo(img.dataset.logo, img.dataset.name);
+  }, true);
+  function editLogo(id, name) {
+    const modal = modalOpen(`<div class="face-edit"><img class="logo-large" data-logo="${escText(id)}" data-name="${escText(name)}" src="${shield(id, name)}" alt="">
+      <div><h2>구단 로고</h2><p>${escText(name)}<br><small>ID ${escText(id)} · ${logoCust.has(id) ? '사용자 로고' : logoOrig.has(id) ? '로고팩' : '기본 문장'}</small></p>
+      <p class="smalltext">이미지를 고르면 이 기기의 로고 DB에 바로 저장됩니다.</p>
+      <div class="actions"><button class="primary" id="logoNew">이미지 선택</button>${logoCust.has(id) ? '<button id="logoReset">되돌리기</button>' : ''}<button id="logoClose">닫기</button></div></div></div>`);
+    modal.querySelector('#logoClose').onclick = () => modal.close();
+    modal.querySelector('#logoNew').onclick = async () => {
+      const [f] = await pickFiles('image/*');
+      if (!f) return;
+      try {
+        const keep = f.type === 'image/svg+xml' ? { blob: f, ext: 'svg' } : await shrinkTo(f, 256);
+        await tx('logoCustom', 'readwrite', s => s.put({ ...keep, updated: Date.now() }, id));
+        logoCust.add(id); revokeLogo(id); rehydrateLogos(id); modal.close();
+      } catch (e) { alert('이미지를 읽지 못했습니다: ' + e.message); }
+    };
+    const reset = modal.querySelector('#logoReset');
+    if (reset) reset.onclick = async () => { await tx('logoCustom', 'readwrite', s => s.delete(id)); logoCust.delete(id); revokeLogo(id); rehydrateLogos(id); modal.close(); };
+  }
+  function revokeLogo(id) { const u = logoUrls.get(id); if (u) URL.revokeObjectURL(u); logoUrls.delete(id); }
+  async function shrinkTo(file, max) {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close?.();
+    let blob = await new Promise(r => c.toBlob(r, 'image/webp', 0.92));
+    if (!blob || blob.type !== 'image/webp') blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    return { blob, ext: blob.type === 'image/webp' ? 'webp' : 'png' };
+  }
+  async function importLogopack() {
+    const files = await pickFiles('', true);
+    if (!files.length) return null;
+    const orig = new Map(), cust = new Map(), extra = new Map();
+    const add = (path, blobOf) => {
+      const parts = path.split('/'), base = parts.pop(), m = base.match(/^(.+)\.(webp|png|jpe?g|svg)$/i);
+      if (m && FACE_ID.test(m[1])) (parts.at(-1) === 'custom' ? cust : orig).set(m[1], { blob: blobOf(m[2]), ext: m[2].toLowerCase() });
+      else if (!m && base) extra.set(base, blobOf(null));
+    };
+    for (const f of files) {
+      if (f.size > 64 * 1048576) throw new Error('파일이 너무 큽니다 (64MB 이하)');
+      if (/\.zip$/i.test(f.name) || f.type.includes('zip')) {
+        for (const [path, bytes] of Object.entries(fflate.unzipSync(new Uint8Array(await f.arrayBuffer())))) {
+          if (path.endsWith('/') || /(^|\/)(__MACOSX|\.)/.test(path) || path.includes('..')) continue;
+          add(path, ext => new Blob([bytes], ext ? { type: LOGO_EXT[ext.toLowerCase()] } : {}));
+        }
+      } else add(f.name, () => f);
+    }
+    if (!orig.size && !cust.size) throw new Error('불러올 로고가 없습니다. 파일 이름이 구단 ID여야 합니다(예: club-09c58af5e0ed.png).');
+    await tx(['logos', 'logoCustom', 'logofiles'], 'readwrite', (s, t) => {
+      for (const [id, v] of orig) t.objectStore('logos').put(v, id);
+      for (const [id, v] of cust) t.objectStore('logoCustom').put({ ...v, updated: Date.now() }, id);
+      for (const [name, b] of extra) t.objectStore('logofiles').put(b, name);
+      return null;
+    });
+    for (const u of logoUrls.values()) URL.revokeObjectURL(u);
+    logoUrls.clear();
+    await loadLogoIndex();
+    rehydrateLogos();
+    return { added: orig.size + cust.size, total: new Set([...logoOrig, ...logoCust]).size };
+  }
+  async function exportLogopack() {
+    const files = {};
+    const put = async (path, blob, level) => { files['LEGEND-logopack/' + path] = [new Uint8Array(await blob.arrayBuffer()), { level }]; };
+    for (const [name, b] of await getAllKV('logofiles')) await put(name, b, 6);
+    for (const [id, r] of await getAllKV('logos')) await put(`logos/${id}.${r.ext}`, r.blob, 0);
+    for (const [id, r] of await getAllKV('logoCustom')) await put(`custom/${id}.${r.ext}`, r.blob, 0);
+    return new File([fflate.zipSync(files)], 'LEGEND-logopack.zip', { type: 'application/zip' });
+  }
+  window.legendLogos = {
+    init: loadLogoIndex,
+    count: () => new Set([...logoOrig, ...logoCust]).size,
+    edit: editLogo,
+    importPack: importLogopack,
+    exportPack: async () => offerFile(await exportLogopack(), '로고팩 원본과 직접 바꾼 로고가 모두 들어 있습니다.'),
+  };
 
   // ================= 선수 DB =================
   async function readWorldDbFile(file) {

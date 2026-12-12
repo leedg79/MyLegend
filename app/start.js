@@ -71,7 +71,7 @@ window.legendStart = (function () {
     if (s.empty) return `<div class="slot empty" ${mode === 'new' ? `onclick="legendStart.form(${s.slot})"` : ''}><span class="slot-no">${s.slot}</span><span class="muted">빈 슬롯</span></div>`;
     const act = mode === 'new' ? `legendStart.overwrite(${s.slot})` : `legendStart.load(${s.slot})`;
     return `<div class="slot" onclick="${act}"><span class="slot-no">${s.slot}</span>${facePortrait(s.hero_id, 'slot-face no-face-edit', s.name)}
-      <div class="slot-info"><b>${e(s.name)}</b> <span class="gold">OVR ${s.ovr}</span><br><small>${e(s.club)} · ${e(s.position)} · ${s.age}세</small><br><small class="muted">${e(s.date)} · ${e(s.season)}</small></div>
+      <div class="slot-info"><b>${e(s.name)}</b> <span class="gold">OVR ${s.ovr}</span><br><small>${s.club_id ? clubLogo(s.club_id, 'logo-xs', s.club) : ''}${e(s.club)} · ${e(s.position)} · ${s.age}세</small><br><small class="muted">${e(s.date)} · ${e(s.season)}</small></div>
       ${mode === 'new' ? '' : `<button class="slot-del" onclick="event.stopPropagation();legendStart.removeSlot(${s.slot})">삭제</button>`}</div>`;
   }
   async function slots(mode = 'load') {
@@ -194,7 +194,9 @@ window.legendStart = (function () {
     show(`<div class="sub-screen"><div class="sub-head"><button onclick="legendStart.title()">‹</button><h1>설정</h1></div>
       <div class="create-grid">
         <section class="panel"><h2>얼굴 DB</h2><p>저장된 얼굴 <b>${legendFaces.count()}</b>명 · 사용자 사진 <b>${legendFaces.customCount()}</b>장</p>
-          <div class="actions col-actions"><button class="primary" onclick="legendStart.faces('import')">페이스팩 불러오기</button><button onclick="legendStart.faces('export')">페이스팩 내보내기</button></div></section>
+          <div class="actions col-actions"><button class="primary" onclick="legendStart.faces('import')">페이스팩 불러오기</button><button onclick="legendStart.faces('export')">페이스팩 내보내기</button></div>
+          <h2>구단 로고</h2><p>저장된 로고 <b>${legendLogos.count()}</b>개</p>
+          <div class="actions col-actions"><button onclick="importLogos().then(()=>legendStart.settings())">로고팩 불러오기</button><button onclick="exportLogos()">로고팩 내보내기</button></div></section>
         <section class="panel"><h2>저장 · 선수 DB</h2>
           <div class="actions col-actions"><button onclick="legendStart.importSaveFile()">저장 파일 가져오기 (빈 슬롯)</button><button onclick="reloadWorldDb()">선수 DB 다시 불러오기</button></div>
           <p class="muted small">진행 상황·얼굴·선수 DB는 모두 이 기기 안에만 저장됩니다. 홈 화면에 추가해서 쓰고, 가끔 내보내기로 백업해 두세요.</p></section>
@@ -233,6 +235,7 @@ window.legendStart = (function () {
   // ---------------------------------------------------------- 시작
   function boot() {
     legendFaces.init().catch(() => {});
+    legendLogos.init().catch(() => {});
     splash();
     legendEngine.boot({
       progress: m => { engineState = m; status(); },

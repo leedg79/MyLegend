@@ -214,3 +214,18 @@ table.fixtures td.ell { max-width: 210px; overflow: hidden; text-overflow: ellip
 .create .row > select, .create .row > input { min-width: 0; max-width: 100%; }
 .create .row, .create-grid .row { display: grid; grid-template-columns: 52px minmax(0, 1fr); }
 .create .row > select, .create .row > input:not([type=range]) { width: 100%; }
+
+/* 구단 로고 */
+img.club-logo { object-fit: contain; vertical-align: middle; }
+.logo-xs { width: 15px; height: 17px; margin-right: 4px; }
+a.lk.club { white-space: nowrap; }
+.logo-lg { width: 44px; height: 50px; cursor: pointer; }
+.logo-large { width: 120px; height: 136px; object-fit: contain; background: #121b25; border-radius: 6px; padding: 6px; }
+.club-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.club-head h2 { margin: 0; border: none; }
+/* 관계 */
+.cat-legend { display: flex; gap: 10px; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+.cat-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+.quote { font-size: 14px; line-height: 1.6; }
+tr.hl td { color: var(--gold); }
+.bubblemap .bubble { border-width: 2px; border-style: solid; }
