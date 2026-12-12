@@ -3,11 +3,11 @@ from legacy_engine import Player, roster, ROLES, FIELDS, clamp
 from random import Random
 from collections import Counter
 from math import exp
-from fatigue import P, gegen, counter442, readiness, effective_press
-from balance import B
+from fatigue import P, gegen, counter442, readiness, effective_press, counter_style, compact_defense
+from balance import B, tempo_pass_adjustment
 from performance import finalize
 from player_traits import delta
-from tactics import Tactic, SHAPES, BASE_GROUP, ROLES as ATTACK_ROLES
+from tactics import Tactic, SHAPES, BASE_GROUP, ROLES as ATTACK_ROLES, opposite_wing_boost, striker_covered
 
 # Rows: build-up, midfield, attacking third, penalty area. Columns: GK, FB, CB, DM, CM, wing, ST.
 ROLE_GROUP=['GK','FB','CB','CB','FB','DM','CM','CM','WG','ST','WG']
@@ -34,6 +34,8 @@ def simulate(seed=1, mode='auto', quality=(72,72), style=('balanced','balanced')
     idx=[[GROUPS.index(g) for g in group] for group in groups]
     lanes=[[l for _,_,l in shape] for shape in shapes]
     roles=[[ATTACK_ROLES[tc[k].roles[i-8]] if i>=8 else ATTACK_ROLES['default'] for i in range(11)] for k in range(2)]
+    wing_support=[[opposite_wing_boost(tc[k],i) for i in range(11)] for k in range(2)]
+    st_covered=[[striker_covered(tc[k],tc[1-k],i) for i in range(11)] for k in range(2)]
     if lifecycle is not None:lifecycle.start(teams)
     # Relative attacking responsibility: better finishers take more of the final actions.
     def attack_focus():
@@ -65,10 +67,11 @@ def simulate(seed=1, mode='auto', quality=(72,72), style=('balanced','balanced')
                     w*=role[0][z]
                     if base_lane!=1:w*=1+role[5]*(.45 if l==1 else -.3)
                     if z<2 and tc[s].buildup=='circulate' and groups[s][i] in ('GK','CB','DM'):w*=1.3
-                    if z>=1 and tc[s].buildup=='vertical' and groups[s][i] in ('ST','WG'):w*=1.2
+                    if z>=1 and tc[s].buildup=='vertical' and groups[s][i] in ('ST','WG'):w*=1.0 if counter_style(tc[s]) else 1.10
             w*= (.65+p.skill('decisions','pace')/200)
             if not defending and z>=2:
                 w*=B['attack_lane_role'][p.slot] if tc[s].formation=='433' else 1
+                if wing_support[s][i]:w*=B['opposite_wing_reception']
                 # Prefer players who can create a threat in this zone, regardless of slot.
                 w*=exp(B['threat_attraction']*(p.skill('shooting','dribble','decisions')-80)/20)
             if p.slot==exclude or not getattr(p,'active',True):w=0
@@ -79,7 +82,7 @@ def simulate(seed=1, mode='auto', quality=(72,72), style=('balanced','balanced')
     def turnover(p,z,l, loss=True):
         nonlocal side,zone,lane,owner,last,last_owner,changed_at
         if loss:event(teams[side][owner],'possession_lost');event(p,'recoveries')
-        changed_at=t; side=p.team; zone=3-z; lane=l; owner=p.slot; last=None;last_owner=None
+        changed_at=t; side=p.team; zone=3-z; lane=2-l; owner=p.slot; last=None;last_owner=None
     def restart(s):
         nonlocal side,zone,lane,owner,last,last_owner,changed_at
         changed_at=-100; side=s;zone=1;lane=1;owner=9;last=None;last_owner=None
@@ -99,10 +102,15 @@ def simulate(seed=1, mode='auto', quality=(72,72), style=('balanced','balanced')
                 row['press_sum']+=effective_press(tc[k],t)
                 row['samples']+=1
         p=teams[side][owner]; s=side; z=zone;l=lane;start=t; opponent=1-side
-        d=opportunity(opponent,z,l,True); press=clamp(B['pressure'][z]+(d.skill('decisions','tackle')-p.skill('touch','composure'))*.004+rng.uniform(-.18,.18),.03,.95)
+        d=opportunity(opponent,z,2-l,True); press=clamp(B['pressure'][z]+(d.skill('decisions','tackle')-p.skill('touch','composure'))*.004+rng.uniform(-.18,.18),.03,.95)
         a=tc[s]; defending_tc=tc[opponent]; ep=effective_press(defending_tc,t); ready=readiness(a,t)
         if tactical:
             press=clamp(press+(ep-.5)*.48+defending_tc.counterpress*readiness(defending_tc,t)*.20*(t-changed_at<12)+(d.energy-1)*.15,.03,.95)
+        # A compact block closes advanced spaces without increasing pressing workload.
+        compact = tactical and defense and compact_defense(defending_tc)
+        counter_phase = tactical and counter_style(a) and 0 <= start-changed_at <= P['counter_window']
+        if compact and z>=2:
+            press=clamp(press+B['compact_pressure_bonus'],.03,.95)
         event(p,'ball_actions'); options=[]
         # Action weights depend on territorial opportunities and player skills. No target stat counters enter decisions.
         forward=B['forward'][z]*(1.2 if style[s] in ('direct','low_counter','mid_counter') else .85 if style[s]=='short' else 1)
@@ -110,19 +118,20 @@ def simulate(seed=1, mode='auto', quality=(72,72), style=('balanced','balanced')
         if tactical:
             forward*=1+.38*a.mentality
             retain*=1-.20*a.mentality; back*=1-.35*a.mentality
-            if a.buildup=='circulate':retain*=1.45;forward*=.75;back*=1.2
-            if a.buildup=='vertical':forward*=1.45;retain*=.8
-            if a.length=='short':retain*=1.15;forward*=.86
-            if a.length=='long':forward*=1.15;retain*=.85
+            if a.buildup=='circulate':retain*=1.25;forward*=.95;back*=1.2
+            if a.buildup=='circulate' and z==2:forward*=1.10
+            if a.buildup=='vertical':forward*=1.30;retain*=.8
+            if a.length=='short':retain*=1.15;forward*=.95
+            if a.length=='long':forward*=1.05;retain*=.85
         if gegen(a):
             forward*=P['gegen_forward']*(.55+.45*ready);retain*=1.15
-        if counter442(a) and (t-changed_at>P['counter_window'] or z>=2):
+        if counter_style(a) and (t-changed_at>P['counter_window'] or z>=2):
             forward*=P['counter_settled'];retain*=1.20
-        if counter442(defending_tc) and z>=1:
+        if counter_style(defending_tc) and z>=1:
             forward*=P['counter_block']
         if gegen(defending_tc):forward*=1+P['exposure']*(1-readiness(defending_tc,t))
         candidates=[(z,retain),(min(3,z+1),forward),(max(0,z-1),back)]
-        if tactical and a.length=='long' and z<2 and (not counter442(a) or t-changed_at<=P['counter_window']):candidates.append((z+2,forward*.46))
+        if tactical and a.length=='long' and z<2 and (not counter_style(a) or t-changed_at<=P['counter_window']):candidates.append((z+2,forward*.46))
         for nz,w in candidates:
             if w<=0 or (nz==z and any(o[0]=='pass' and o[2]==nz for o in options)):continue
             nl=rng.choices([0,1,2],weights=[(1.5 if k==l else 1)*(1+a.width*(.55 if k!=1 else -.65)) for k in range(3)])[0]
@@ -133,6 +142,8 @@ def simulate(seed=1, mode='auto', quality=(72,72), style=('balanced','balanced')
             options.append(('dribble' if rng.random()<press+.15 else 'carry',None,min(3,z+1),l,run))
             if z>=2:
                 w=B['shot'][z]*B['shot_role'][idx[s][owner]]*(B['finishing_role'][owner] if a.formation=='433' else 1)*role[2]*(1+.25*a.mentality)*focus[s][owner]*(p.skill('shooting','decisions')/75)**B['shot_skill_power']*(1 if l==1 else .65)
+                if wing_support[s][owner]:w*=B['opposite_wing_shot']
+                if st_covered[s][owner]:w*=B['matched_striker_shot']
                 options.append(('shot',None,z,l,w))
                 if l!=1:options.append(('cross',opportunity(s,3,1,exclude=owner),3,1,B['cross']*(1 if g in ('WG','FB') else .35)*role[3]*(1+.5*a.width)))
         options=[o for o in options if o[4]>0]; chosen=rng.choices(range(len(options)),weights=[o[4] for o in options])[0];manual=False
@@ -160,7 +171,11 @@ def simulate(seed=1, mode='auto', quality=(72,72), style=('balanced','balanced')
             if action=='cross':event(p,'crosses')
             # Challenges before release count as tackles, not failed passes; pass is counted only if released.
             prob=clamp(B['pass_base']+(p.skill('kick','vision')-75)*.003+(q.skill('touch')-75)*.0025-press*.13-.08*distance-.17*(action=='cross'),.32,.985)
-            prob=clamp(prob+delta(p,'cross' if action=='cross' else 'pass',press,big_match)+(delta(p,'long_pass',press,big_match) if distance>=2 else 0),.05,.985)
+            if nz==3 and z<3:prob-=B['box_entry_penalty']
+            transition_pass=counter_phase and nz>z
+            if transition_pass:prob-=B['counter_progress_penalty']
+            if compact and nz>=2 and nz>z:prob-=B['compact_entry_penalty']
+            prob=clamp(prob+tempo_pass_adjustment(a.tempo)+delta(p,'cross' if action=='cross' else 'pass',press,big_match)+(delta(p,'long_pass',press,big_match) if distance>=2 else 0),.05,.985)
             if defense and rng.random()<B['tackle_chance']*press*(.6+.8*ep):
                 event(d,'tackles');event(d,'ground_duels');event(p,'ground_duels'); foul=rng.random()<.12
                 if foul:event(d,'fouls');event(p,'fouled')
@@ -173,7 +188,9 @@ def simulate(seed=1, mode='auto', quality=(72,72), style=('balanced','balanced')
                     if trace is not None:trace.append({'start':start,'end':t,'side':s,'owner':p.slot,'action':action,'outcome':'tackled','zone':z,'next_side':side,'score':[a['goals'] for a in totals]})
                     continue
                 elif not foul:event(p,'ground_wins')
+            if transition_pass:event(p,'counter_progress_attempts')
             if rng.random()<min(.99,prob*boost):
+                if transition_pass:event(p,'counter_progress_success')
                 event(p,'completed');event(q,'receives');
                 if distance>=2:event(p,'long_completed')
                 if nz>z:event(p,'forward')
@@ -183,17 +200,23 @@ def simulate(seed=1, mode='auto', quality=(72,72), style=('balanced','balanced')
                 if action=='cross':event(p,'cross_completed')
                 last=p;last_time=t;last_owner=p.slot;owner=q.slot;zone=nz;lane=nl
             else:
-                defender=opportunity(opponent,nz,nl,True)
+                defender=opportunity(opponent,nz,2-nl,True)
                 if rng.random()<B['intercept_share']:event(defender,'interceptions')
                 turnover(defender,nz,nl)
         elif action in ('dribble','carry'):
-            if action=='carry':event(p,'unopposed_carries');zone=nz;lane=nl
+            if action=='carry':
+                event(p,'unopposed_carries');zone=nz;lane=nl
             else:
                 event(p,'dribbles');event(p,'ground_duels');event(d,'ground_duels')
                 pr=clamp(.57+(p.skill('dribble','agility','step')-d.skill('tackle','decisions','agility'))*.009-press*.12+delta(p,'dribble',press,big_match),.12,.92)
+                transition_dribble=counter_phase and nz>z
+                if transition_dribble:pr=clamp(pr-B['counter_progress_penalty'],.08,.92)
+                if compact and nz>=2 and nz>z:pr=clamp(pr-B['compact_dribble_penalty'],.08,.92)
+                if transition_dribble:event(p,'counter_progress_attempts')
                 attempt=defense and rng.random()<clamp(B['duel_tackle_base']+(1-pr)*.6+press*.1,.15,.95)
                 if attempt:event(d,'tackles');pr=clamp(pr-B['tackle_dribble_penalty'],.08,.92)
                 if rng.random()<min(.97,pr*boost):
+                    if transition_dribble:event(p,'counter_progress_success')
                     event(p,'dribble_success');event(p,'ground_wins');zone=nz;lane=nl;last=None
                 elif attempt and rng.random()<.13:event(d,'fouls');event(p,'fouled')
                 elif rng.random()<(.85 if attempt else .65):
@@ -203,7 +226,10 @@ def simulate(seed=1, mode='auto', quality=(72,72), style=('balanced','balanced')
                     turnover(d,z,l)
                 else:event(d,'delays')
         else:
-            event(p,'shots'); xg=(B['corner_xg'] if setpiece else B['xg'][z]*(1 if l==1 else .65)*(1-.28*press));event(p,'xg',xg)
+            event(p,'shots'); xg=(B['corner_xg'] if setpiece else B['xg'][z]*(1 if l==1 else .65)*(1-.52*press));
+            if not setpiece and st_covered[s][owner]:xg*=B['matched_striker_xg']
+            if not setpiece and compact:xg*=B['compact_open_play_xg']
+            event(p,'xg',xg)
             assist=last if last is not None and last.team==s and last!=p and t-last_time<18 else None
             if assist:event(assist,'key_pass');event(assist,'xa',xg)
             big=xg>=.20

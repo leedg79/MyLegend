@@ -378,3 +378,21 @@ p.tiny { font-size: 10.5px; margin: 0; }
   .mini-seg button { min-height: 20px; height: 20px; }
 }
 table.wrap td, table.wrap th { white-space: normal; } table.wrap th { white-space: nowrap; vertical-align: top; }
+
+/* ---- V30 */
+.bubblemap .bring { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border: 1px dashed rgba(201,177,140,.22); border-radius: 50%; pointer-events: none; }
+.bubblemap .bring em { position: absolute; top: -7px; left: 50%; transform: translateX(-50%); font-size: 9px; font-style: normal; color: rgba(201,177,140,.55); background: #1f2c3a; padding: 0 3px; border-radius: 3px; }
+.bubblemap .bubble { z-index: 1; }
+.bubblemap .bubble.self { z-index: 2; }
+em.bonus { font-style: normal; font-size: .72em; margin-left: 2px; vertical-align: 1px; }
+em.bonus.up { color: #7ccf8a; } em.bonus.down { color: #e57b6f; }
+b.warn, .warn { color: #e57b6f; }
+.skill-chips { display: flex; flex-wrap: wrap; gap: 3px; margin: 4px 0; cursor: pointer; }
+.skill-chips span { font-size: 10.5px; padding: 1px 5px; border: 1px solid var(--line); border-radius: 3px; background: #121b25; }
+.skill-chips span.sp { border-color: var(--gold2); color: var(--gold); }
+.attr-hero .small-chips { margin-top: 2px; }
+.skill-list td.eff { white-space: normal; font-size: 12px; }
+.scout-radar { display: flex; justify-content: center; }
+tr.dim td { opacity: .55; }
+.bubblemap .bubble span { font-size: 9px; padding: 0 3px; max-width: 74px; overflow: hidden; text-overflow: ellipsis; }
+.bubblemap .bubble { min-height: 0; min-width: 0; padding: 0; }

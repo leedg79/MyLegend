@@ -87,14 +87,14 @@ function person(i) { openPerson(data.relationships[i].id); }
 // ---------------------------------------------------------------- 렌더링
 const SCREENS = {
   홈: { 홈: () => home() },
-  선수: { 능력치: () => attributes(), 기록: () => records(), 스카우팅: () => scouting(), 에이전트: () => contractPanel() },
+  선수: { 능력치: () => attributes(), 기록: () => records(), 스카우팅: () => heroScouting(), 에이전트: () => contractPanel() },
   축구: {
     구단: () => clubScreen(data.career_market.club_id), 경기: () => match(), 훈련: () => training(), 대회: () => competitions(),
     계약: () => contractPanel(), 에이전트: () => contractPanel(), 이적: () => grid(marketPanel(), transferPanel()),
   },
   일상: { 인간관계: () => relations(), '개인 스태프': () => staffPanel(), 생활: () => lifePanel(), 활동: () => activityPanel(), '언론·SNS': () => mediaPanel() },
   자산: { '자산 현황': () => assets(), 예금: () => investmentPanel('bank'), 주식: () => investmentPanel('stock'), 부동산: () => investmentPanel('property'), 사업: () => investmentPanel('business') },
-  시스템: { 미션: () => rewardPanel('미션'), 상점: () => rewardPanel('상점'), 특별상점: () => rewardPanel('특별상점'), 보관함: () => rewardPanel('보관함'), '특성·스킬': () => skillPanel(), 설정: () => settingsScreen() },
+  시스템: { 미션: () => rewardPanel('미션'), 상점: () => rewardPanel('상점'), 특별상점: () => rewardPanel('특별상점'), 보관함: () => rewardPanel('보관함'), '특성·스킬': () => skillScreen(), 설정: () => settingsScreen() },
 };
 function render() {
   if (!data) return;
@@ -194,7 +194,7 @@ function home() {
   const l = data.life_world;
   return `<div class="dash home6">
     <section class="panel col h-prof">${heroProfile()}<h3>기록</h3>${careerCard()}<h3>지난 경기</h3>${lastResult()}
-      <div class="chips small-chips"><span>행복 <b>${fmt(l.happiness)}</b></span><span>스트레스 <b>${fmt(l.stress)}</b></span><span>현금 <b>${currency(data.assets.cash)}</b></span></div></section>
+      <div class="chips small-chips"><span>컨디션 <b class="${data.hero_sys?.condition < 70 ? 'warn' : ''}">${fmt(data.hero_sys?.condition)}</b></span><span>전술 숙련 <b>${data.hero_sys?.familiarity != null ? Math.round(data.hero_sys.familiarity * 100) + '%' : '—'}</b></span><span>행복 <b>${fmt(l.happiness)}</b></span><span>스트레스 <b>${fmt(l.stress)}</b></span></div></section>
     <section class="panel col h-next"><h2>다음 경기</h2>${nextMatchCard()}</section>
     <section class="panel col h-ovr"><h2>OVR 변화</h2>${ovrChart()}</section>
     <section class="panel col h-table"><h2>${esc(compName(data.competitions.league))} 순위</h2>${homeTable()}</section>
@@ -260,7 +260,7 @@ function attributes() {
     const growth = Math.max(0, Math.min(100 - start, r.base - r.season_start));
     return `<div class="arow" onclick="tpPopup('${r.key}')"><span class="alabel">${esc(r.label)}</span>
       <span class="abar"><i class="seg-start" style="width:${start}%"></i><i class="seg-grow" style="width:${growth}%"></i></span>
-      <b class="aval">${r.effective}</b></div>`;
+      <b class="aval">${r.base}${r.item_effect ? `<em class="bonus ${r.item_effect > 0 ? 'up' : 'down'}">${r.item_effect > 0 ? '+' : ''}${r.item_effect}</em>` : ''}</b></div>`;
   }).join('')}</section>`).join('');
   const card = `<section class="panel col attr-hero">
     <div class="ah-top">${portrait(heroId(), 'ah-face', p.name)}<div class="hero-info">
@@ -269,14 +269,27 @@ function attributes() {
       <div class="kv"><span>TP</span><b class="gold">${p.points.TP}</b></div>
       <div class="kv"><span>포지션</span>${esc(pos)}</div>
       <div class="kv"><span>나이</span>${p.age}세${pf.nation ? ' · ' + esc(pf.nation) : ''}</div></div></div>
-    <div class="radar-box">${radar(data.hero_areas || {}, sc.areas || {}, 150)}</div>
-    <p class="muted tiny"><span class="legend"><i class="seg-start"></i>시즌 시작 <i class="seg-grow"></i>성장</span> · 능력치를 누르면 TP 투자</p></section>`;
+    <div class="radar-box">${radar(data.hero_areas || {}, sc.areas || {}, 132)}</div>
+    ${heroStatusChips()}
+    ${skillChips()}
+    <p class="muted tiny"><span class="legend"><i class="seg-start"></i>시즌 시작 <i class="seg-grow"></i>성장</span> · <em class="bonus up">+n</em> 경기 중 보너스 · 누르면 상세</p></section>`;
   return `<div class="dash four">${card}${cols}</div>`;
+}
+function heroStatusChips() {
+  const h = data.hero_sys || {};
+  const fam = h.familiarity != null ? Math.round(h.familiarity * 100) : null;
+  return `<div class="chips small-chips"><span>컨디션 <b class="${h.condition < 70 ? 'warn' : ''}">${fmt(h.condition)}</b></span><span>전술 숙련 <b>${fam ?? '—'}%</b></span>${h.injury_days ? `<span>부상 <b class="warn">${h.injury_days}일</b></span>` : ''}</div>`;
+}
+function skillChips() {
+  const h = data.hero_sys || {}, got = (h.skills || []).filter(k => k.unlocked);
+  return `<div class="skill-chips" onclick="jump('시스템','특성·스킬')"><span class="sp">SP <b>${h.sp ?? 0}</b></span>${got.length ? got.map(k => `<span>${esc(k.name)} <b>${k.level}</b></span>`).join('') : '<span class="muted">해금 스킬 없음</span>'}</div>`;
 }
 function tpPopup(key) {
   const r = Object.values(data.player.groups).flat().find(x => x.key === key);
   const have = data.player.points.TP, can = r.tp_cost != null && have >= r.tp_cost;
-  dialog(`<h2>${esc(r.label)} ${r.base}${r.item_effect ? ` <small>(장비 +${r.item_effect} → ${r.effective})</small>` : ''}</h2>
+  const buffs = data.buffs?.[key] || [];
+  dialog(`<h2>${esc(r.label)} ${r.base}${r.item_effect ? ` <small>(경기 중 ${r.item_effect > 0 ? '+' : ''}${r.item_effect} → ${r.effective})</small>` : ''}</h2>
+    ${buffs.length ? `<p class="small">${buffs.map(([src, v]) => `${esc(src)} <b class="${v > 0 ? 'gold' : 'warn'}">${v > 0 ? '+' : ''}${v}</b>`).join(' · ')}</p>` : ''}
     <div class="chips"><span>시즌 시작 <b>${r.season_start}</b></span><span>자연 성장 <b>+${r.natural_gain}</b></span><span>TP 투자 <b>+${r.tp_gain}</b></span></div>
     <p>AXP ${fmt(r.axp)} / ${fmt(r.axp_threshold)}</p>
     <p>${r.tp_cost == null ? '최대치입니다.' : `+1 비용 <b>${r.tp_cost} TP</b> · 보유 ${have} TP`}</p>
@@ -348,7 +361,7 @@ function staffAction(id, kind) {
     if (last && last.person === id && last.week === data.week) dialog(`<h2>${esc(title)}${last.outcome !== title ? ' · ' + esc(last.outcome) : ''}</h2><p class="quote">“${esc(last.text)}”</p><p class="muted">— ${esc(last.name)}</p>`);
   });
 }
-function staffPanel(id) {
+function clubStaffPanel(id) {
   const menu = data.staff_world?.menus?.[id];
   if (!menu) return '';
   return `<section class="panel col"><h2>업무</h2><div class="actions col-actions">${menu.items.map(x =>
@@ -359,7 +372,7 @@ function personScreen(id) {
   const i = data.relationships.findIndex(r => r.id === id);
   const r = data.relationships[i], p = data.social_world.people[id], pi = data.people_info?.[id] || {};
   if (!r || !p) return `<section class="panel"><h2>${esc(id)}</h2><p class="muted">아직 연락처에 없는 인물입니다.</p></section>`;
-  const work = staffPanel(id);
+  const work = clubStaffPanel(id);
   return `<div class="dash">
     <section class="panel col"><div class="hero">${portrait(r.id, 'hero-face', r.name)}<div class="hero-info">
       <div class="hero-name">${esc(r.name)}</div>
@@ -454,14 +467,55 @@ function fixtureTable(fs) {
 }
 const CAT_COLOR = { 가족: '#c9a86a', 친구: '#6f9bd1', 구단: '#4fa38d', 전문가: '#a187c9', 지인: '#7d8a9a' };
 const CAT_ORDER = ['가족', '구단', '친구', '전문가', '지인'];
+// 버블맵: 실제 픽셀 원 위에 배치(같은 친밀도 = 같은 거리), 방향은 인물 ID로 고정, 바뀌면 부드럽게 이동
+const bubblePos = new Map();
+function bubbleAngle(id) { let h = 2166136261; for (const ch of String(id)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return (h % 3600) / 3600 * Math.PI * 2; }
+function layoutBubbles() {
+  const map = document.querySelector('.bubblemap');
+  if (!map) return;
+  const w = map.clientWidth, h = map.clientHeight, R = Math.min(w, h) / 2 - 18;
+  const k = Math.max(.62, Math.min(1.1, R / 120));
+  const me = map.querySelector('.bubble.self');
+  if (me) me.style.width = me.style.height = Math.round(64 * k) + 'px';
+  map.querySelectorAll('.bubble[data-id]').forEach(el => { const sz = Math.round((30 + (+el.dataset.resp || 0) * .3) * k); el.style.width = el.style.height = sz + 'px'; });
+  const dist = v => R * (.3 + .7 * (1 - Math.max(0, Math.min(100, v)) / 100));
+  map.querySelectorAll('.bring').forEach(el => { const d = dist(+el.dataset.ring) * 2; el.style.width = el.style.height = d + 'px'; });
+  const items = [...map.querySelectorAll('.bubble[data-id]')].map(el => ({ el, id: el.dataset.id, r: dist(+el.dataset.int), a: bubbleAngle(el.dataset.id), s: el.offsetWidth }));
+  // 같은 거리(친밀도)는 지키고, 겹치는 버블은 원을 따라 각도만 벌린다
+  for (let it = 0; it < 60; it++) {
+    let moved = false;
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+      const p = items[i], q = items[j];
+      const dx = p.r * Math.cos(p.a) - q.r * Math.cos(q.a), dy = p.r * Math.sin(p.a) - q.r * Math.sin(q.a);
+      const need = (p.s + q.s) / 2 + 2, d = Math.hypot(dx, dy);
+      if (d >= need) continue;
+      let diff = Math.atan2(Math.sin(q.a - p.a), Math.cos(q.a - p.a)) || 0.01;
+      const step = Math.min(.25, (need - d) / Math.max(30, (p.r + q.r))) * Math.sign(diff);
+      p.a -= step / 2; q.a += step / 2; moved = true;
+    }
+    if (!moved) break;
+  }
+  for (const { el, id, r, a } of items) {
+    const x = w / 2 + Math.cos(a) * r, y = h / 2 + Math.sin(a) * r;
+    const old = bubblePos.get(id);
+    if (old && (Math.abs(old[0] - x) > .5 || Math.abs(old[1] - y) > .5)) {
+      el.style.transition = 'none'; el.style.left = old[0] + 'px'; el.style.top = old[1] + 'px';
+      void el.offsetWidth; el.style.transition = 'left .8s ease, top .8s ease';
+    }
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+    bubblePos.set(id, [x, y]);
+  }
+}
+window.addEventListener('resize', () => requestAnimationFrame(layoutBubbles));
 function relations() {
   const contacts = data.relationships, w = data.social_world;
   const nm = id => personLink(id, data.relationships.find(r => r.id === id)?.name || id);
   const bubbles = contacts.map((r, i) => {
-    const a = i * 2.399963, rad = 12 + Math.min(34, (100 - r.intimacy) * .34), size = 40 + (r.respect || 0) * .34;
+    const size = 40 + (r.respect || 0) * .34;
     const color = CAT_COLOR[data.people_info?.[r.id]?.category] || CAT_COLOR.지인;
-    return `<button class="bubble" style="left:${50 + Math.cos(a) * rad}%;top:${50 + Math.sin(a) * rad}%;width:${size}px;height:${size}px;border-color:${color};opacity:${.45 + .55 * r.trust / 100}" onclick="person(${i})">${portrait(r.id, 'bubble-face')}<span>${esc(r.name)}</span></button>`;
-  }).join('');
+    return `<button class="bubble" data-id="${esc(r.id)}" data-int="${r.intimacy}" data-resp="${r.respect || 0}" style="left:50%;top:50%;width:${size}px;height:${size}px;border-color:${color};opacity:${.45 + .55 * r.trust / 100}" onclick="person(${i})">${portrait(r.id, 'bubble-face')}<span>${esc(r.name)}</span></button>`;
+  }).join('') + [20, 40, 60, 80].map(v => `<i class="bring" data-ring="${v}"><em>${v}</em></i>`).join('');
+  requestAnimationFrame(layoutBubbles);
   const inbox = w.inbox.map(e => `<li><span class="tag">${({ text: '문자', call: '전화', meet: '만남' })[e.kind] || e.kind}</span>${nm(e.person)}
       <span class="li-actions">${btn(e.kind === 'call' ? '받기' : '수락', `incoming('${e.id}','${e.kind}')`)}${btn('거절', `action('social_inbox',{id:'${e.id}',decision:'decline'})`)}</span></li>`).join('');
   const appts = w.appointments.map(a => `<li><span class="tag">약속</span>${nm(a.person)} · ${esc(w.people[a.person]?.topics.find(t => t.id === a.topic)?.label)} · ${a.week === data.week ? '이번 주' : (a.week - data.week) + '주 후'}

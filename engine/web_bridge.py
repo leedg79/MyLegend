@@ -83,6 +83,10 @@ def _view(d):
     v['ovr_exact'] = _ovr_float(c)
     v['skill_labels'] = _skill_progress.CATALOGUE
     v['leaders'] = _leaders_view(d, c)
+    v['hero_sys'] = hs.public(d)
+    v['hero_sys']['familiarity'] = hs.familiarity(d, c.social_club_id)
+    v['hero_sys']['injury_days'] = c.social_state().injury_days
+    v['buffs'] = _buffs(d)
     st = d.get('npc_market') or {}
     v['npc_transfers'] = dict(rev=st.get('rev', 0), rounds=st.get('rounds', [])[-1:], count=len(st.get('events', [])),
                               recent=npc_market.recent(d, 25) if st.get('events') else [])
@@ -284,7 +288,52 @@ comp_mod.roster = _roster_now
 
 import player_stats as ps
 import skill_progress as _skill_progress
+import hero_systems as hs
+import reward_growth as _rg
+import social_world as _social_world
 ps.install()
+
+# 스킬·컨디션은 장비 효과와 같은 통로(경기 중 능력치 보정)로 들어간다.
+_orig_effects = _rg.effects
+_orig_multiplier = _rg.multiplier
+_orig_change = _social_world.change
+
+
+def _effects_with_hero(d):
+    out = dict(_orig_effects(d))
+    extra, _ = hs.effects(d)
+    for k, v in extra.items():
+        out[k] = out.get(k, 0) + v
+    return out
+
+
+def _multiplier_with_focus(d, start, days=7):
+    return _orig_multiplier(d, start, days) * hs.axp_multiplier(d)
+
+
+def _change_with_bonus(r, **kw):
+    if _state is not None:
+        bonus = hs.relation_bonus(_state)
+        if bonus != 1:
+            kw = {k: (v * bonus if k in ('intimacy', 'trust') and v > 0 else v) for k, v in kw.items()}
+    return _orig_change(r, **kw)
+
+
+_rg.effects = _effects_with_hero
+_rg.multiplier = _multiplier_with_focus
+_social_world.change = _change_with_bonus
+
+
+def _buffs(d):
+    from item_shop import CATALOG
+    parts = {}
+    for key in _rg.state(d)['equipped'].values():
+        for k, v in CATALOG.get(key, {}).get('effects', {}).items():
+            if v:
+                parts.setdefault(k, []).append(('장비 ' + CATALOG[key]['name'], v))
+    for k, lst in hs.effects(d)[1].items():
+        parts.setdefault(k, []).extend(lst)
+    return parts
 
 
 def _progress_poster():
@@ -337,6 +386,10 @@ def _advance_with_stats(d, body):
         d = server.mutate(d, 'advance', body)
     finally:
         ps.ctx['d'] = None
+    c = WeeklyCareer(**d['career'])
+    if d.get('last'):
+        hs.after_week(d, c, d['last'], before, date.fromisoformat(d['career']['social']['day']))
+        d['career'] = asdict(c)
     ps.fold_old(d, comp_mod.year_for(date.fromisoformat(d['career']['social']['day'])))
     _ovr_mark(d)
     return d

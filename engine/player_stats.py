@@ -4,7 +4,7 @@
   the V44 match engine (same engine as the hero's matches), so player records come from the engine.
 - Every other first-team fixture keeps the quick result model; goals, assists, dribbles and ratings are
   distributed to the starting XI by role and attributes, calibrated to the engine's per-role averages
-  (ENG1 sample of 150 engine matches, 2026-12-13).
+  (V48 engine, ENG1 sample of 200 matches, 2026-12-13).
 - Hero matches: the other 21 players' engine stats are kept too.
 Approved by the user 2026-12-13 (top five leagues + hero league on the match engine).
 
@@ -22,11 +22,12 @@ TOP5 = {'ENG1', 'ESP1', 'GER1', 'ITA1', 'FRA1'}
 FORMATION = '433'
 APPS, MINS, GOALS, ASSISTS, DRIB, RATING, CLUB = range(7)
 
-# per-player per-match averages from the engine (goals share per player, assists, successful dribbles)
-GOAL_W = {'ST': .343, 'WG': .184, 'AM': .12, 'CM': .073, 'CB': .036, 'DM': .032, 'FB': .02, 'WM': .15, 'WB': .03, 'GK': 0}
-ASSIST_W = {'WG': .34, 'AM': .28, 'ST': .23, 'CM': .21, 'DM': .12, 'FB': .10, 'WM': .3, 'WB': .12, 'CB': .03, 'GK': .005}
-DRIB_W = {'WG': 2.81, 'AM': 1.5, 'CM': .79, 'ST': .72, 'FB': .26, 'DM': .24, 'WM': 1.8, 'WB': .5, 'CB': .03, 'GK': 0}
-ASSIST_RATIO = .64
+# per-player per-match averages from the V48 engine (ENG1 sample of 200 engine matches, 2026-12-13):
+# goal share per player, assists per match, successful dribbles per match
+GOAL_W = {'ST': .276, 'WG': .183, 'AM': .14, 'CM': .104, 'CB': .039, 'DM': .038, 'FB': .016, 'WM': .15, 'WB': .02, 'GK': 0}
+ASSIST_W = {'ST': .185, 'WG': .159, 'AM': .17, 'CM': .079, 'FB': .043, 'DM': .025, 'WM': .14, 'WB': .05, 'CB': .014, 'GK': .002}
+DRIB_W = {'WG': 2.84, 'AM': 1.6, 'ST': .92, 'CM': .84, 'FB': .25, 'DM': .23, 'WM': 1.8, 'WB': .5, 'CB': .03, 'GK': 0}
+ASSIST_RATIO = .57
 
 ctx = dict(d=None, hero_id=None, hero_league=None, rev=0, progress=None, done=0, total=0)
 _orig_simulate = comp.simulate
@@ -90,6 +91,8 @@ def _record_engine(f, side_clubs, sides, players):
 
 
 def _capture(*args, **kwargs):
+    if ctx.get('hero_fam') is not None and 'familiarity' not in kwargs:
+        kwargs['familiarity'] = (ctx['hero_fam'], .8)
     result = _orig_simulate(*args, **kwargs)
     _last['r'] = result
     return result
@@ -166,7 +169,12 @@ def simulate_fixture(f, c=None, tier=2, item_effects=None):
         return _orig_fixture(f, c, tier, item_effects)
     if c is not None:
         _last.pop('r', None)
-        rec = _orig_fixture(f, c, tier, item_effects)
+        import hero_systems
+        ctx['hero_fam'] = hero_systems.familiarity(ctx['d'], c.social_club_id)
+        try:
+            rec = _orig_fixture(f, c, tier, item_effects)
+        finally:
+            ctx['hero_fam'] = None
         _tick()
         r = _last.get('r')
         if r and f.get('roster_source') == 'initial_db':

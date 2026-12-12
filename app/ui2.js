@@ -209,7 +209,12 @@ function snapshot(d) {
     inbox: new Set(d.social_world.inbox.map(e => e.id)), missions: new Set(d.social_world.missions.map(m => m.title)),
     rewards: d.reward_growth.history.length, media: d.media_world.batches.length, bond: !!d.skill_progress.pending,
     transfers: d.npc_transfers?.count || 0,
+    heroLog: d.hero_sys?.log_n || 0, canUp: canUpgrade(d),
   };
+}
+function canUpgrade(d) {
+  const h = d.hero_sys || {};
+  return (h.skills || []).some(k => k.unlocked && k.cost != null && h.sp >= k.cost);
 }
 function popup(html, cls = '') {
   return new Promise(res => {
@@ -266,6 +271,11 @@ function notifications(before) {
   if (data.skill_progress.pending && !before.bond) out.push(['인연', '새로운 인연 이벤트가 생겼습니다.']);
   data.reward_growth.history.slice(before.rewards).forEach(e => out.push(['보상', `${e.type} · ${e.success === false ? '실패' : '달성'}${e.tp != null ? ` · ${e.tp} TP` : e.rp != null ? ` · ${e.rp} RP` : ''}`]));
   if (data.media_world.batches.length > before.media) out.push(['언론', '새 기사가 나왔습니다. 일상 > 언론·SNS']);
+  const hlog = data.hero_sys?.log || [];
+  const fresh = Math.max(0, (data.hero_sys?.log_n || 0) - before.heroLog);
+  (fresh ? hlog.slice(-fresh) : []).forEach(e =>
+    out.push([{ injury: '부상', aging: '노화', language: '언어' }[e.kind] || '선수', e.text]));
+  if (canUpgrade(data) && !before.canUp) out.push(['스킬', `SP ${data.hero_sys.sp} — 강화할 수 있는 스킬이 있습니다. 시스템 > 특성·스킬`]);
   const moved = (data.npc_transfers?.count || 0) - before.transfers;
   if (moved > 0) {
     const fresh = (data.npc_transfers.recent || []).slice(0, Math.min(moved, 25));
@@ -278,7 +288,7 @@ function notifications(before) {
   return out;
 }
 // 알림은 한 창에 모아서 보여준다(주간 진행마다 여러 번 터치하지 않도록). 중요 알림은 위쪽에 강조.
-const IMPORTANT = ['콜업', '이적 제안', '계약', '스폰서', '성장', '우리 구단'];
+const IMPORTANT = ['콜업', '이적 제안', '계약', '스폰서', '성장', '우리 구단', '부상', '노화', '스킬'];
 async function showNotifications(list) {
   if (!list.length) return;
   const sorted = list.slice().sort((a, b) => IMPORTANT.includes(b[0]) - IMPORTANT.includes(a[0]));
@@ -402,3 +412,28 @@ tabs.축구 = ['구단', '전술', '경기', '훈련', '대회', '계약', '이�
 SCREENS.축구.전술 = () => tacticsScreen();
 SCREENS.축구.이적시장 = () => marketScreen();
 SCREENS.축구.이적 = () => grid(marketPanel(), transferPanel());
+
+// ================================================================ 주인공 스카우팅(육각형) · 특성·스킬
+function heroScouting() {
+  const s = data.scouting, r = s.club || {};
+  return `<div class="dash">
+    <section class="panel col"><h2>구단 스카우팅 리포트</h2>
+      <div class="chips"><span>현재 <b>${esc(r.current || 'N/A')}</b></span><span>장래 <b>${r.future ? esc(r.future.join(' ~ ')) : 'N/A'}</b></span><span>관찰 <b>${r.observations ?? 0}회</b></span></div>
+      <div class="radar-box scout-radar">${radar(data.hero_areas || {}, r.areas || {}, 200)}</div>
+      <p class="muted small">${(r.opinions || []).map(esc).join(' · ') || '특이 의견 없음'}</p></section>
+    <section class="panel col"><h2>언론 평가</h2><p>${esc(s.media_note || '')}</p>${publicityPanel()}</section>
+    <section class="panel col">${marketPanel()}</section></div>`;
+}
+function skillScreen() {
+  const sp = data.skill_progress, e = sp.pending, h = data.hero_sys || {};
+  const bond = e ? `<p>${esc(data.relationships.find(r => r.id === e.person)?.name || e.person)}의 만남 제안 · 완료하면 ${e.reward} SP${e.skill ? ` + 스킬 ‘${esc(data.skill_labels?.[e.skill] || e.skill)}’ 해금` : ''}</p>
+    <div class="actions">${btn('약속 수락', `action('bond_resolve',{id:'${e.id}',accept:true})`, 'primary')}${btn('거절', `action('bond_resolve',{id:'${e.id}',accept:false})`)}</div>` : '<p class="muted">이번 주 인연 이벤트 없음</p>';
+  const rows = (h.skills || []).map(k => `<tr class="${k.unlocked ? '' : 'dim'}"><td>${esc(k.name)}</td><td>${k.unlocked ? k.level + '/5' : '미해금'}</td>
+    <td class="eff">${k.unlocked ? esc(k.now) : '<span class="muted">' + esc(k.next || '') + '</span>'}${k.unlocked && k.next ? `<br><small class="muted">다음: ${esc(k.next)}</small>` : ''}</td>
+    <td>${!k.unlocked ? '—' : k.cost == null ? '완료' : h.sp >= k.cost ? btn(k.cost + ' SP', `action('skill_upgrade',{key:'${k.id}'})`, 'primary') : `<span class="muted">${k.cost} SP</span>`}</td></tr>`).join('');
+  return `<div class="dash">
+    <section class="panel col"><h2>SP · 인연 이벤트</h2><div class="chips"><span>SP <b>${sp.sp}</b></span><span>누적 획득 <b>${sp.earned}</b></span></div>
+      <h3>인연 이벤트</h3>${bond}
+      <p class="muted small">SP는 인연 이벤트 수락·인물 미션 완료로 얻고, 그때 스킬도 하나씩 해금됩니다. 강화 비용은 단계마다 10·5·10·15·20 SP입니다.</p></section>
+    <section class="panel col wide"><h2>스킬</h2><div class="scroll"><table class="compact skill-list"><thead><tr><th>스킬</th><th>단계</th><th>효과</th><th>강화</th></tr></thead><tbody>${rows}</tbody></table></div></section></div>`;
+}

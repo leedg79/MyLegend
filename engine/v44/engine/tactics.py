@@ -11,6 +11,7 @@ class Tactic:
     tempo:float=1
     counterpress:float=0
     roles:tuple=('default','default','default') # left, central, right (slots 8,9,10)
+    midfield_roles:tuple=('default','default') # left and right midfield creator roles
 
 # Stable player slots, including three attack slots even in two-striker shapes.
 # Each shape is (display position, opportunity group, lane). Lane: 0 left, 1 center, 2 right.
@@ -46,3 +47,26 @@ def cases():
     out['roles_IF_DLF_W']=replace(b,roles=('inside_forward','deep_lying_striker','winger'))
     out['roles_W_P_WPM']=replace(b,roles=('winger','poacher','wide_playmaker'))
     return out
+
+
+CREATOR_ROLES = frozenset(('mezzala', 'playmaker', 'advanced_playmaker', 'deep_lying_playmaker'))
+
+def opposite_wing_boost(tactic, slot):
+    """Only an explicitly assigned opposite-side midfield creator supports a wide attacker."""
+    shape = SHAPES[tactic.formation]
+    _, group, lane = shape[slot]
+    if group not in ('WG', 'WM') or lane not in (0, 2):
+        return False
+    other = 2 - lane
+    role = tactic.midfield_roles[other // 2]
+    return role in CREATOR_ROLES and any(g in ('CM', 'DM') and l == other for _, g, l in shape)
+
+def striker_covered(attacking, defending, slot):
+    """Back-four vs one ST; three centre-backs (including back-five) vs two ST."""
+    own, opp = SHAPES[attacking.formation], SHAPES[defending.formation]
+    if own[slot][1] != 'ST':
+        return False
+    strikers = sum(g == 'ST' for _, g, _ in own)
+    cbs = sum(g == 'CB' for _, g, _ in opp)
+    fbs = sum(g == 'FB' for _, g, _ in opp)
+    return (strikers == 1 and cbs == 2 and fbs == 2) or (strikers == 2 and cbs == 3)
