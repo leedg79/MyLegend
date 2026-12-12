@@ -27,6 +27,9 @@ from scouting_bridge import refresh as refresh_scouting, public_view as scouting
 from social import SocialState, LANG
 from weekly import WeeklyCareer
 import staff_world
+import people_world
+import talk_rich
+import social_world as _sw
 import npc_market
 from engine import FIELDS as FIELDS_ORDER
 import competitions as comp_mod
@@ -72,12 +75,94 @@ def _view(d):
     v['profile'] = _profile(d)
     c = WeeklyCareer(**d['career'])
     v['staff_world'] = staff_world.public(d, c)
+    v['people_world'] = people_world.public(d, c)
     v['people_info'] = people_info(c, d)
     v['hero_areas'] = npc_market.hero_areas(c.attributes)
+    _talk_view(d, c, v)
     st = d.get('npc_market') or {}
     v['npc_transfers'] = dict(rev=st.get('rev', 0), rounds=st.get('rounds', [])[-1:], count=len(st.get('events', [])),
                               recent=npc_market.recent(d, 25) if st.get('events') else [])
     return v
+
+
+# ---------------------------------------------------------------- multi-turn talk (V27)
+# 첫 선택은 원래 엔진(dialogue_engine.resolve)이 관계 변화를 결정하고,
+# 이어지는 두 번째 답변은 talk_rich.close가 정한 작은 보정(±0.5~1.5)만 더한다.
+
+def _talk_view(d, c, v):
+    s = c.social_state()
+    w = _sw.state(d)
+    for i, info in (v.get('social_world') or {}).get('people', {}).items():
+        dlg = info.get('dialogue')
+        if not dlg:
+            continue
+        try:
+            p = s.profile(i)
+        except KeyError:
+            continue
+        r, m = _sw.person(w, s, i)
+        dlg['rich'] = talk_rich.opening(p, r, m, s, c.week, d['career'], dlg['scene'])
+    v['talk'] = (d.get('talk_rich') or {}).get('pending')
+    v['talk_last'] = (d.get('talk_rich') or {}).get('last')
+
+
+def _talk_after(d):
+    w = _sw.state(d)
+    e = w.get('last') or {}
+    if not e.get('reaction') or e.get('scene') not in talk_rich.THEME:
+        return
+    c = WeeklyCareer(**d['career'])
+    s = c.social_state()
+    i = e['person']
+    p = s.profile(i)
+    r, m = _sw.person(w, s, i)
+    f = talk_rich.follow(p, r, m, s, c.week, e['scene'], e['reaction'], e['id'])
+    # 기록에 남는 반응도 인물의 말투로 바꾼다.
+    for ev in m['events']:
+        if ev.get('id') == e['id']:
+            ev['engine_text'] = ev.get('text')
+            ev['text'] = f['react']
+    w['last']['text'] = f['react']
+    opening = None
+    try:
+        opening = talk_rich.opening(p, r, m, s, c.week, d['career'], e['scene'])
+    except Exception:
+        pass
+    d['talk_rich'] = dict(pending=dict(person=i, name=p['name'], event=e['id'], scene=e['scene'], reaction=e['reaction'],
+                                       user=_user_line(opening, e), react=f['react'], question=f['question'],
+                                       choices=f['choices'], good=f['good']), last=None)
+
+
+def _user_line(opening, e):
+    if opening:
+        for ch in opening['choices']:
+            if ch['id'] == str(e.get('choice')):
+                return ch['label']
+    return e.get('user')
+
+
+def _talk_followup(d, body):
+    t = d.get('talk_rich') or {}
+    pend = t.get('pending')
+    if not pend:
+        raise ValueError('이어갈 대화가 없습니다')
+    tone = body.get('tone')
+    if tone not in talk_rich.TONES:
+        raise ValueError('대화 선택 오류')
+    c = WeeklyCareer(**d['career'])
+    s = c.social_state()
+    w = _sw.state(d)
+    p = s.profile(pend['person'])
+    r, m = _sw.person(w, s, pend['person'])
+    line, delta = talk_rich.close(p, r, m, s, c.week, tone, pend['good'], pend['event'])
+    _sw.change(r, **delta)
+    said = next((ch['label'] for ch in pend['choices'] if ch['id'] == tone), '')
+    for ev in m['events']:
+        if ev.get('id') == pend['event']:
+            ev['follow'] = dict(user=said, text=line, tone=tone, delta=delta)
+    c.update_social(s)
+    d['career'] = asdict(c)
+    d['talk_rich'] = dict(pending=None, last=dict(person=pend['person'], name=pend['name'], user=said, text=line, delta=delta))
 
 
 def _years_passed(d):
@@ -124,8 +209,12 @@ def _selection_with_promise(d, c):
 
 def _discovery_with_request(*args, **kwargs):
     p = _original_discovery(*args, **kwargs)
-    if _state is not None and staff_world.request_active(_state, WeeklyCareer(**_state['career'])):
-        p *= 2
+    if _state is not None:
+        c = WeeklyCareer(**_state['career'])
+        if staff_world.request_active(_state, c):
+            p *= 2
+        if people_world.probe_active(_state, c):
+            p *= 1.5
     return p
 
 
@@ -352,13 +441,22 @@ def post(path, body_text):
         body = json.loads(body_text or '{}')
         if path == 'new':
             d = new_career_state(body)
+        elif path == 'people':
+            d = _need_state()
+            c = WeeklyCareer(**d['career'])
+            people_world.act(d, c, body)
+            d['career'] = asdict(c)
         elif path == 'staff':
             d = _need_state()
             c = WeeklyCareer(**d['career'])
             staff_world.act(d, c, body, scouting_view(d, c))
             d['career'] = asdict(c)
+        elif path == 'talk_followup':
+            d = _need_state()
+            _talk_followup(d, body)
         elif path == 'advance':
             d = _need_state()
+            d.pop('talk_rich', None)
             before = date.fromisoformat(d['career']['social']['day'])
             npc_market.advance(d, before, before + timedelta(days=7))
             d = server.mutate(d, path, body)
@@ -366,6 +464,8 @@ def post(path, body_text):
             d = server.mutate(_need_state(), path, body)
             if 'profile' in _state and 'profile' not in d:
                 d['profile'] = _state['profile']
+            if path in ('social_call', 'social_inbox', 'social_complete'):
+                _talk_after(d)
         v = _view(d)
         text = _dump(d)
         _state, _text = d, text
