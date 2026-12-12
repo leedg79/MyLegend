@@ -3,8 +3,8 @@
 'use strict';
 (function () {
   // IndexedDB 스키마: app/idb.mjs 와 같게 유지할 것
-  const DB_NAME = 'legend-db', DB_VER = 4;
-  const STORES = ['save', 'slots', 'archive', 'faces', 'faceCustom', 'faceBackup', 'packfiles', 'worlddb', 'logos', 'logoCustom', 'logofiles'];
+  const DB_NAME = 'legend-db', DB_VER = 5;
+  const STORES = ['save', 'slots', 'archive', 'faces', 'faceCustom', 'faceBackup', 'packfiles', 'worlddb', 'logos', 'logoCustom', 'logofiles', 'facepool', 'faceAssign'];
   const FACE_ID = /^[A-Za-z0-9_-]{1,80}$/;
   const IMG_EXT = { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' };
   const FACE_MAX = 768;
@@ -17,7 +17,7 @@
   const hooks = { progress() {}, ready() {}, fatal() {}, needDb() {} };
 
   function startWorker() {
-    worker = new Worker('app/worker.mjs', { type: 'module' });
+    worker = new Worker('app/worker.mjs?v=f4231b8464', { type: 'module' });
     worker.onmessage = ev => {
       const m = ev.data;
       if (m.type === 'reply') { const w = waiting.get(m.id); waiting.delete(m.id); w && w(m); }
@@ -55,13 +55,24 @@
 
   // ================= IndexedDB =================
   let dbp = null;
-  function db() {
-    return dbp ??= new Promise((res, rej) => {
-      const r = indexedDB.open(DB_NAME, DB_VER);
+  function open_(DB_NAME, STORES) {
+    // 버전 숫자에 기대지 않고 연다: 필요한 저장소가 없을 때만 버전을 하나 올려 만든다.
+    // 다른 탭·워커가 버전을 올리면 연결을 닫고 다음 요청 때 다시 연다(옛 캐시 파일과 섞여도 막히지 않게).
+    const once = ver => new Promise((res, rej) => {
+      const r = ver ? indexedDB.open(DB_NAME, ver) : indexedDB.open(DB_NAME);
       r.onupgradeneeded = () => { for (const s of STORES) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s); };
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
+      r.onblocked = () => {};
     });
+    return (async () => {
+      let d = await once();
+      if (STORES.some(s => !d.objectStoreNames.contains(s))) { const v = d.version + 1; d.close(); d = await once(v); }
+      return d;
+    })();
+  }
+  function db() {
+    return dbp ??= open_(DB_NAME, STORES).then(d => { d.onversionchange = () => { d.close(); dbp = null; }; return d; }, e => { dbp = null; throw e; });
   }
   async function tx(stores, mode, fn) {
     const d = await db();
@@ -87,6 +98,54 @@
     customs = new Set(await tx('faceCustom', 'readonly', s => s.getAllKeys()));
     const man = await tx('packfiles', 'readonly', s => s.get('manifest.csv'));
     names = man ? parseNames(await man.text()) : new Map();
+    const npcMan = await tx('packfiles', 'readonly', s => s.get(NPC_MANIFEST));
+    if (npcMan) for (const [k, v] of parseNames(await npcMan.text())) names.set(k, v);
+    pool = (await tx('facepool', 'readonly', s => s.getAllKeys())).map(poolMeta).filter(Boolean).sort((a, b) => a.id < b.id ? -1 : 1);
+    assigned = new Map(await getAllKV('faceAssign'));
+  }
+
+  // ---------- 생성 얼굴 풀 (LEGEND-generated-facepack: faces/{player|manager|coach}/{파일}.webp)
+  // 파일 이름: player_{지역}NNN, coach_{지역}_{성별}_{나이대}NNN, manager_{지역}_{성별}_{나이대}NNN
+  // 생성 선수: 선수 풀에서 랜덤, 아시아 리그 구단 출신(국적 아시아)이면 asia 얼굴만
+  // 감독·코치: 성별·나이대만 맞추고 지역은 랜덤. 한 번 붙은 얼굴은 faceAssign에 저장해 고정
+  const NPC_MANIFEST = 'social-npc-manifest.csv', NPC_README = 'social-npc-README.txt';
+  const ASIA_LEAGUE = /^(KOR|JPN|CHN|THA|VIE|IDN|MAS)/;
+  let pool = [], assigned = new Map();
+  function poolMeta(id) {
+    const m = String(id).match(/^(player|manager|coach)_([a-z]+)(?:_(male|female)_(young|middleage|old))?(\d+)$/);
+    if (!m) return null;
+    return { id, role: m[1], region: m[2], gender: m[3] || 'male', age: m[4] || 'young' };
+  }
+  function hashOf(str) { let h = 2166136261; for (const ch of String(str)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h; }
+  function pick(list, key) { return list.length ? list[hashOf(key) % list.length].id : null; }
+  function ageBand(age) { return age == null ? null : age < 40 ? 'young' : age < 60 ? 'middleage' : 'old'; }
+  // 이 인물에게 어떤 풀 얼굴이 맞는가. 확정할 정보가 아직 없으면 { face, keep:false }
+  function poolChoice(key) {
+    if (!pool.length) return null;
+    const g = key.match(/^club-([0-9a-f]+)-(youth|reserve|first)-\d+$/);
+    if (g) {
+      const league = window.clubLeagueOf?.('club-' + g[1]);
+      const asia = !!league && ASIA_LEAGUE.test(league);
+      const list = pool.filter(f => f.role === 'player' && (asia ? f.region === 'asia' : f.region !== 'asia'));
+      return { face: pick(list.length ? list : pool.filter(f => f.role === 'player'), key), keep: !!league };
+    }
+    if (key.startsWith('CLUB_')) {
+      const info = (typeof data !== 'undefined' && data?.people_info) ? data.people_info[key.replace(/^CLUB_(club-[0-9a-f]+)_/, 'CLUB:$1:')] : null;
+      if (!info) return null;
+      const role = info.title === '감독' ? 'manager' : 'coach', gender = info.sex === 'F' ? 'female' : 'male', band = ageBand(info.age);
+      const staff = pool.filter(f => f.role !== 'player' && f.gender === gender);
+      const tries = [staff.filter(f => f.role === role && f.age === band), staff.filter(f => f.role === role), staff.filter(f => f.age === band), staff];
+      return { face: pick(tries.find(l => l.length) || [], key), keep: true };
+    }
+    return null;
+  }
+  async function poolFace(key) {
+    let face = assigned.get(key);
+    if (face && pool.some(f => f.id === face)) return face;
+    const c = poolChoice(key);
+    if (!c?.face) return null;
+    if (c.keep) { assigned.set(key, c.face); tx('faceAssign', 'readwrite', s => s.put(c.face, key)).catch(() => {}); }
+    return c.face;
   }
   function parseNames(csv) {
     const m = new Map();
@@ -101,12 +160,17 @@
   }
   async function faceURL(id) {
     if (urls.has(id)) return urls.get(id);
-    const store = customs.has(id) ? 'faceCustom' : originals.has(id) ? 'faces' : null;
-    if (!store) return FALLBACK;
-    const rec = await tx(store, 'readonly', s => s.get(id));
+    let store = customs.has(id) ? 'faceCustom' : originals.has(id) ? 'faces' : null, key = id;
+    if (!store) {
+      const f = await poolFace(id);
+      if (!f) return FALLBACK;
+      store = 'facepool'; key = f;
+      if (urls.has('pool:' + f)) return urls.get('pool:' + f);
+    }
+    const rec = await tx(store, 'readonly', s => s.get(key));
     if (!rec) return FALLBACK;
     const u = URL.createObjectURL(rec.blob);
-    urls.set(id, u);
+    urls.set(store === 'facepool' ? 'pool:' + key : id, u);
     return u;
   }
   function forget(id) { const u = urls.get(id); if (u) URL.revokeObjectURL(u); urls.delete(id); }
@@ -192,9 +256,9 @@
     id = faceKey(id);
     const title = name || names.get(id) || id;
     const modal = modalOpen(`<div class="face-edit"><img class="face-large no-face-edit" data-face="${escText(id)}" src="${FALLBACK}" alt="">
-      <div><h2>얼굴 수정</h2><p>${escText(title)}<br><small>ID ${escText(id)} · ${customs.has(id) ? '사용자 사진' : originals.has(id) ? '원본 사진' : '기본 실루엣'}</small></p>
+      <div><h2>얼굴 수정</h2><p>${escText(title)}<br><small>ID ${escText(id)} · ${customs.has(id) ? '사용자 사진' : originals.has(id) ? '원본 사진' : assigned.has(id) ? '랜덤 배정 얼굴' : '기본 실루엣'}</small></p>
       <p class="smalltext">사진을 고르면 이 기기의 얼굴 DB에 바로 저장됩니다. 원본 사진은 그대로 두고, 바꾼 사진은 백업됩니다.</p>
-      <div class="actions"><button class="primary" id="faceNew">사진 선택</button>${customs.has(id) ? `<button id="faceReset">${originals.has(id) ? '원본 복원' : '실루엣으로'}</button>` : ''}<button id="faceClose">닫기</button></div></div></div>`);
+      <div class="actions"><button class="primary" id="faceNew">사진 선택</button>${customs.has(id) ? `<button id="faceReset">${originals.has(id) ? '원본 복원' : assigned.has(id) ? '배정 얼굴로' : '실루엣으로'}</button>` : ''}<button id="faceClose">닫기</button></div></div></div>`);
     modal.querySelector('#faceClose').onclick = () => modal.close();
     modal.querySelector('#faceNew').onclick = async () => {
       const [f] = await pickFiles('image/*');
@@ -211,45 +275,85 @@
   async function importFacepack() {
     const files = await pickFiles('', true);
     if (!files.length) return null;
-    const orig = new Map(), cust = new Map(), back = [], extra = new Map();
+    const orig = new Map(), cust = new Map(), back = [], extra = new Map(), pooled = new Map();
     for (const f of files) {
       if (f.size > 64 * 1048576) throw new Error('파일이 너무 큽니다 (64MB 이하)');
-      const add = (path, blobOf, ext) => {
+      const add = (path, blobOf) => {
         const parts = path.split('/'), base = parts.pop(), m = base.match(/^(.+)\.(webp|png|jpe?g)$/i);
         const folder = parts.at(-1), parent = parts.at(-2);
-        if (m && parent === 'backups' && FACE_ID.test(folder)) back.push({ id: folder, ts: Number(m[1]) || Date.now(), ext: m[2].toLowerCase(), blob: blobOf(m[2]) });
+        if (m && parent === 'faces' && poolMeta(m[1])) pooled.set(m[1], { blob: blobOf(m[2]), ext: m[2].toLowerCase() });
+        else if (m && parent === 'backups' && FACE_ID.test(folder)) back.push({ id: folder, ts: Number(m[1]) || Date.now(), ext: m[2].toLowerCase(), blob: blobOf(m[2]) });
         else if (m && FACE_ID.test(m[1])) (folder === 'custom' ? cust : orig).set(m[1], { blob: blobOf(m[2]), ext: m[2].toLowerCase() });
-        else if (!m && base && !parts.includes('portraits')) extra.set(base, blobOf(null));
+        else if (!m && base && !parts.includes('portraits') && !/\.(sqlite|db|json)$/i.test(base)) extra.set(base, { blob: blobOf(null), parts });
       };
       if (/\.zip$/i.test(f.name) || f.type.includes('zip')) {
-        const entries = fflate.unzipSync(new Uint8Array(await f.arrayBuffer()));
+        const entries = fflate.unzipSync(new Uint8Array(await f.arrayBuffer()), { filter: e => !/\.(sqlite|db)$/i.test(e.name) });
         for (const [path, bytes] of Object.entries(entries)) {
           if (path.endsWith('/') || /(^|\/)(__MACOSX|\.)/.test(path) || path.includes('..')) continue;
           add(path, ext => new Blob([bytes], ext ? { type: IMG_EXT[ext.toLowerCase()] } : {}));
         }
       } else add(f.name, () => f);
     }
-    if (!orig.size && !cust.size && !extra.size) throw new Error('불러올 얼굴 사진이 없습니다. 파일 이름이 인물 ID여야 합니다(예: fifa-158023.webp).');
+    if (!orig.size && !cust.size && !extra.size && !pooled.size) throw new Error('불러올 얼굴 사진이 없습니다. 파일 이름이 인물 ID여야 합니다(예: fifa-158023.webp).');
+    // 생성 얼굴 풀 팩의 설명 파일은 따로 두지 않는다. 인간관계 NPC 팩의 manifest/README는 이름을 바꿔 보관(내보낼 때 다시 씀)
+    const packExtra = new Map();
+    if (!pooled.size) {
+      const man = extra.get('manifest.csv');
+      const npc = man && /(^|,)appearance(,|$)/.test((await man.blob.text()).split(/\r?\n/)[0]);
+      for (const [name, v] of extra) packExtra.set(npc && name === 'manifest.csv' ? NPC_MANIFEST : npc && name === 'README.txt' ? NPC_README : name, v.blob);
+    }
     const dup = [...cust.keys()].filter(k => customs.has(k)).length;
     const overwrite = dup ? confirm(`이미 바꾼 얼굴 ${dup}개와 겹칩니다.\n확인: 파일의 사진으로 바꾸기\n취소: 지금 쓰는 사진 유지`) : true;
     let added = 0;
-    await tx(['faces', 'faceCustom', 'faceBackup', 'packfiles'], 'readwrite', (s, t) => {
+    await tx(['faces', 'faceCustom', 'faceBackup', 'packfiles', 'facepool'], 'readwrite', (s, t) => {
       for (const [id, v] of orig) { t.objectStore('faces').put(v, id); added++; }
       for (const [id, v] of cust) if (overwrite || !customs.has(id)) { t.objectStore('faceCustom').put({ ...v, updated: Date.now() }, id); added++; }
       for (const b of back) t.objectStore('faceBackup').put(b, `${b.id}:${b.ts}`);
-      for (const [name, b] of extra) t.objectStore('packfiles').put(b, name);
+      for (const [name, b] of packExtra) t.objectStore('packfiles').put(b, name);
+      for (const [id, v] of pooled) { t.objectStore('facepool').put(v, id); added++; }
       return null;
     });
     forgetAll();
     await loadIndex();
     rehydrate();
-    return { added, total: new Set([...originals, ...customs]).size };
+    return { added, total: new Set([...originals, ...customs]).size, pool: pooled.size };
+  }
+
+  // 인간관계 NPC 페이스팩을 불러온 구조 그대로 내보낸다. 게임에서 바꾼 얼굴은 portraits/에 반영
+  const NPC_ID = /^[A-Z]{3}\d{2}$/;
+  async function exportNpcPack() {
+    const man = await tx('packfiles', 'readonly', s => s.get(NPC_MANIFEST));
+    const readme = await tx('packfiles', 'readonly', s => s.get(NPC_README));
+    const ids = new Set([...originals, ...customs].filter(id => NPC_ID.test(id)));
+    if (!ids.size) return null;
+    const root = 'LEGEND-social-npc-facepack/', files = {}, ext = new Map();
+    for (const id of [...ids].sort()) {
+      const r = await tx(customs.has(id) ? 'faceCustom' : 'faces', 'readonly', s => s.get(id));
+      if (!r) continue;
+      ext.set(id, r.ext);
+      files[`${root}portraits/${id}.${r.ext}`] = [new Uint8Array(await r.blob.arrayBuffer()), { level: 0 }];
+    }
+    if (man) {
+      const lines = (await man.text()).replace(/^\uFEFF/, '').split(/\r?\n/);
+      const head = lines[0].split(','), pi = head.indexOf('path'), si = head.indexOf('status');
+      const out = [lines[0]];
+      for (const line of lines.slice(1)) {
+        if (!line.trim()) continue;
+        const cells = line.split(','), id = cells[0];
+        if (pi >= 0 && ext.has(id)) cells[pi] = `portraits/${id}.${ext.get(id)}`;
+        if (si >= 0 && customs.has(id)) cells[si] = 'user_custom';
+        out.push(cells.join(','));
+      }
+      files[root + 'manifest.csv'] = [new TextEncoder().encode('\uFEFF' + out.join('\n') + '\n'), { level: 6 }];
+    }
+    if (readme) files[root + 'README.txt'] = [new Uint8Array(await readme.arrayBuffer()), { level: 6 }];
+    return new File([fflate.zipSync(files)], 'LEGEND-social-npc-facepack.zip', { type: 'application/zip' });
   }
 
   async function exportFacepack() {
     const files = {};
     const put = async (path, blob, level) => { files['LEGEND-facepack/' + path] = [new Uint8Array(await blob.arrayBuffer()), { level }]; };
-    for (const [name, b] of await getAllKV('packfiles')) await put(name, b, 6);
+    for (const [name, b] of await getAllKV('packfiles')) if (name !== NPC_MANIFEST && name !== NPC_README) await put(name, b, 6);
     for (const [id, r] of await getAllKV('faces')) await put(`portraits/${id}.${r.ext}`, r.blob, 0);
     for (const [id, r] of await getAllKV('faceCustom')) await put(`custom/${id}.${r.ext}`, r.blob, 0);
     for (const [, r] of await getAllKV('faceBackup')) await put(`backups/${r.id}/${r.ts}.${r.ext}`, r.blob, 0);
@@ -425,6 +529,17 @@
     init: loadIndex,
     count: () => new Set([...originals, ...customs]).size,
     customCount: () => customs.size,
+    poolCount: () => pool.length,
+    rehydrate: () => rehydrate(),
+    poolSummary: () => pool.reduce((m, f) => (m[f.role] = (m[f.role] || 0) + 1, m), {}),
+    npcCount: () => new Set([...originals, ...customs].filter(id => NPC_ID.test(id))).size,
+    npcCustomCount: () => [...customs].filter(id => NPC_ID.test(id)).length,
+    exportNpcPack: async () => {
+      const f = await exportNpcPack();
+      if (!f) return alert('저장된 인간관계 NPC 얼굴이 없습니다.');
+      offerFile(f, '인간관계 NPC 얼굴팩입니다. 게임에서 바꾼 얼굴이 portraits/에 들어 있습니다.');
+    },
+    clearPool: async () => { await tx(['facepool', 'faceAssign'], 'readwrite', (s, t) => { s.clear(); t.objectStore('faceAssign').clear(); return null; }); forgetAll(); await loadIndex(); rehydrate(); },
     edit: editFace,
     importPack: importFacepack,
     exportPack: async () => offerFile(await exportFacepack(), '원본·사용자 사진·백업이 모두 들어 있습니다. 새 기기나 다시 설치한 뒤 이 파일을 불러오면 됩니다.'),

@@ -115,3 +115,11 @@
       ${data.people_world.probe ? '<p class="muted small">에이전트가 이적 시장을 타진하는 중</p>' : ''}`;
   };
 })();
+
+// 앱 새로고침: 홈 화면 앱(주소창 없음)에서도 새 버전을 받도록. 진행은 행동마다 저장되므로 그대로 다시 열린다
+window.legendReload = function () {
+  if (document.body.classList.contains('working')) return alert('처리 중입니다. 잠시 후 다시 눌러 주세요.');
+  if (!confirm('앱을 새로고침할까요? 진행 상황은 저장되어 있습니다.')) return;
+  const u = new URL(location.href); u.searchParams.set('r', Date.now().toString(36));
+  location.replace(u.toString());
+};

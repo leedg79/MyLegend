@@ -40,6 +40,7 @@ window.legendStart = (function () {
         <button onclick="legendStart.archive()">아카이브</button>
         <button onclick="legendStart.settings()">설정</button>
       </div>
+      <button class="reloadbtn title-reload" onclick="legendReload()" aria-label="새로고침">↻</button>
       <div class="start-status"></div></div>`, 'title-mode');
     status();
   }
@@ -193,18 +194,18 @@ window.legendStart = (function () {
   function settings() {
     show(`<div class="sub-screen"><div class="sub-head"><button onclick="legendStart.title()">‹</button><h1>설정</h1></div>
       <div class="create-grid">
-        <section class="panel"><h2>얼굴 DB</h2><p>저장된 얼굴 <b>${legendFaces.count()}</b>명 · 사용자 사진 <b>${legendFaces.customCount()}</b>장</p>
-          <div class="actions col-actions"><button class="primary" onclick="legendStart.faces('import')">페이스팩 불러오기</button><button onclick="legendStart.faces('export')">페이스팩 내보내기</button></div>
-          <h2>구단 로고</h2><p>저장된 로고 <b>${legendLogos.count()}</b>개</p>
-          <div class="actions col-actions"><button onclick="importLogos().then(()=>legendStart.settings())">로고팩 불러오기</button><button onclick="exportLogos()">로고팩 내보내기</button></div></section>
-        <section class="panel"><h2>저장 · 선수 DB</h2>
+        <section class="panel"><h2>얼굴 DB</h2><p>저장된 얼굴 <b>${legendFaces.count()}</b>명 · 사용자 사진 <b>${legendFaces.customCount()}</b>장 · NPC <b>${legendFaces.npcCount()}</b>명</p><p class="small">${poolLine()}</p>
+          <div class="actions col-actions"><button class="primary" onclick="legendStart.faces('import')">페이스팩 불러오기</button><button onclick="legendStart.faces('export')">페이스팩 내보내기</button><button onclick="legendFaces.exportNpcPack()">NPC 얼굴팩 내보내기</button></div></section>
+        <section class="panel"><h2>구단 로고</h2><p>저장된 로고 <b>${legendLogos.count()}</b>개</p>
+          <div class="actions row-actions"><button onclick="importLogos().then(()=>legendStart.settings())">로고팩 불러오기</button><button onclick="exportLogos()">로고팩 내보내기</button></div>
+          <h2>저장 · 선수 DB</h2>
           <div class="actions col-actions"><button onclick="legendStart.importSaveFile()">저장 파일 가져오기 (빈 슬롯)</button><button onclick="reloadWorldDb()">선수 DB 다시 불러오기</button></div>
           <p class="muted small">진행 상황·얼굴·선수 DB는 모두 이 기기 안에만 저장됩니다. 홈 화면에 추가해서 쓰고, 가끔 내보내기로 백업해 두세요.</p></section>
       </div></div>`);
   }
   async function faces(kind) {
     try {
-      if (kind === 'import') { const r = await legendFaces.importPack(); if (r) { alert(`얼굴 ${r.added}장을 저장했습니다. (전체 ${r.total}명)`); settings(); } }
+      if (kind === 'import') { const r = await legendFaces.importPack(); if (r) { alert(faceImportMsg(r)); settings(); } }
       else { if (!legendFaces.count()) return alert('저장된 얼굴이 없습니다.'); await legendFaces.exportPack(); }
     } catch (err) { alert(err.message); }
   }

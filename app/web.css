@@ -314,3 +314,7 @@ button.mini { min-height: 30px; padding: 2px 10px; font-size: 12px; background: 
 .talk-choices{display:flex;flex-direction:column;gap:5px}
 .talk-choices button{text-align:left;white-space:normal}
 #modal button.ghost{opacity:.7}
+
+.reloadbtn { width: 34px; min-width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 50%; font-size: 17px; line-height: 1; flex: none; }
+.title-reload { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); opacity: .75; }
+.row-actions { display: flex; gap: 8px; } .row-actions button { flex: 1; }

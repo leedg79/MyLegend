@@ -3,6 +3,7 @@
 엔진(.py)이나 DB를 고친 뒤에는 반드시 다시 실행:  python tools/build_engine.py
 """
 import hashlib
+import re
 import zipfile
 from pathlib import Path
 
@@ -29,6 +30,31 @@ def main():
     digest = hashlib.sha256(OUT.read_bytes()).hexdigest()[:12]
     (ROOT / 'app' / 'engine-version.txt').write_text(digest + '\n', encoding='utf-8')
     print(f'{OUT.relative_to(ROOT)}  {OUT.stat().st_size / 1e6:.1f} MB  version {digest}')
+    stamp()
+
+
+# 화면 파일(js·css·mjs)에 ?v=빌드번호를 붙여, 앱 새로고침 때 옛 캐시 대신 새 파일을 받게 한다.
+STAMP_FILES = ['index.html', 'app/web.js', 'app/worker.mjs']
+ASSET = re.compile(r'((?:src|href)="(?:app/[\w.-]+\.(?:js|css)|integration\.(?:js|css)|style\.css|vendor/fflate/fflate\.min\.js))(?:\?v=\w+)?"')
+WORKER = re.compile(r"(new Worker\('app/worker\.mjs)(?:\?v=\w+)?'")
+IDB = re.compile(r"(from '\./idb\.mjs)(?:\?v=\w+)?'")
+
+
+def stamp():
+    strip = lambda t: IDB.sub(r"\1'", WORKER.sub(r"\1'", ASSET.sub(r'\1"', t)))
+    h = hashlib.sha256()
+    for p in sorted([*(ROOT / 'app').glob('*.js'), *(ROOT / 'app').glob('*.mjs'), *(ROOT / 'app').glob('*.css'),
+                     ROOT / 'index.html', ROOT / 'integration.js', ROOT / 'integration.css', ROOT / 'style.css']):
+        h.update(strip(p.read_text(encoding='utf-8')).encode())
+    build = h.hexdigest()[:10]
+    for name in STAMP_FILES:
+        p = ROOT / name
+        t = strip(p.read_text(encoding='utf-8'))
+        t = ASSET.sub(rf'\1?v={build}"', t)
+        t = WORKER.sub(rf"\1?v={build}'", t)
+        t = IDB.sub(rf"\1?v={build}'", t)
+        p.write_text(t, encoding='utf-8')
+    print('assets stamped', build)
 
 
 if __name__ == '__main__':

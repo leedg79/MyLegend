@@ -22,6 +22,9 @@ async function loadClubIndex() {
   try {
     const list = await api('clubs');
     clubIndex = new Map(list.map(c => [c.name, c.id]));
+    const leagues = new Map(list.map(c => [c.id, c.league]));
+    window.clubLeagueOf = id => leagues.get(id);
+    window.legendFaces?.rehydrate();
   } catch { clubIndex = new Map(); }
 }
 
@@ -333,9 +336,10 @@ function settingsScreen() {
       <p class="muted">진행 상황은 이 기기에 자동 저장됩니다(슬롯 ${legendStart.currentSlot() ?? '—'}).</p>
       <div class="actions col-actions">${btn('타이틀 화면으로', 'legendStart.toTitle()')}${btn('저장 파일 내보내기', 'exportSave()')}${btn('저장 파일을 이 슬롯에 불러오기', 'importSave()')}${btn('은퇴하기', 'retireCareer()')}</div></section>
     <section class="panel col"><h2>얼굴 DB</h2>
-      <p>저장된 얼굴 <b>${fmt(legendFaces.count())}</b>명 · 사용자 사진 <b>${fmt(legendFaces.customCount())}</b>장</p>
-      <p class="muted">얼굴을 누르면 사진을 바꿀 수 있습니다. 사진은 이 기기에만 저장됩니다.</p>
-      <div class="actions col-actions">${btn('페이스팩 불러오기', 'importFaces()', 'primary')}${btn('페이스팩 내보내기', 'exportFaces()')}${btn('내 선수 얼굴 바꾸기', `legendFaces.edit(heroId(),data.player.name)`)}${btn('사용자 사진 모두 지우기', 'clearFaces()')}</div></section>
+      <p>저장된 얼굴 <b>${fmt(legendFaces.count())}</b>명 · 사용자 사진 <b>${fmt(legendFaces.customCount())}</b>장 · 인간관계 NPC <b>${fmt(legendFaces.npcCount())}</b>명</p>
+      <p>${poolLine()}</p>
+      <p class="muted">얼굴을 누르면 사진을 바꿀 수 있습니다. 사진은 이 기기에만 저장됩니다. 생성 얼굴팩·NPC 얼굴팩도 같은 ‘불러오기’로 넣으면 됩니다.</p>
+      <div class="actions col-actions">${btn('페이스팩 불러오기', 'importFaces()', 'primary')}${btn('페이스팩 내보내기', 'exportFaces()')}${btn('NPC 얼굴팩 내보내기', 'legendFaces.exportNpcPack()')}${btn('내 선수 얼굴 바꾸기', `legendFaces.edit(heroId(),data.player.name)`)}${btn('사용자 사진 모두 지우기', 'clearFaces()')}</div></section>
     <section class="panel col"><h2>구단 로고 · 선수 DB</h2><p>저장된 로고 <b>${fmt(legendLogos.count())}</b>개</p>
       <p class="muted">구단 화면에서 큰 로고를 누르면 바꿀 수 있습니다.</p>
       <div class="actions col-actions">${btn('로고팩 불러오기', 'importLogos()')}${btn('로고팩 내보내기', 'exportLogos()')}${btn('선수 DB 다시 불러오기', 'reloadWorldDb()')}</div></section></div>`;
@@ -355,7 +359,12 @@ async function retireCareer() {
   if (!confirm('정말 은퇴할까요? 되돌릴 수 없습니다.')) return;
   try { await legendEngine.retire(); data = null; legendStart.toTitle('archive'); } catch (e) { alert(e.message); }
 }
-async function importFaces() { try { const r = await legendFaces.importPack(); if (r) { alert(`얼굴 ${r.added}장을 저장했습니다. (전체 ${r.total}명)`); render(); } } catch (e) { alert('불러오기 실패: ' + e.message); } }
+function poolLine() {
+  const n = legendFaces.poolCount(), m = legendFaces.poolSummary();
+  return n ? `생성 얼굴 풀 <b>${n}</b>장 (선수 ${m.player || 0} · 감독 ${m.manager || 0} · 코치 ${m.coach || 0}) — 생성 선수·감독·코치에게 자동 배정` : '<span class="muted">생성 얼굴 풀 없음 — 생성 선수·감독·코치는 실루엣</span>';
+}
+function faceImportMsg(r) { return r.pool ? `생성 얼굴 ${r.pool}장을 얼굴 풀에 저장했습니다.` : `얼굴 ${r.added}장을 저장했습니다. (전체 ${r.total}명)`; }
+async function importFaces() { try { const r = await legendFaces.importPack(); if (r) { alert(faceImportMsg(r)); render(); } } catch (e) { alert('불러오기 실패: ' + e.message); } }
 async function exportFaces() { if (!legendFaces.count()) return alert('저장된 얼굴이 없습니다.'); try { await legendFaces.exportPack(); } catch (e) { alert('내보내기 실패: ' + e.message); } }
 async function clearFaces() { if (confirm('사용자 사진을 모두 지울까요? 원본 사진은 남습니다. 먼저 내보내기로 백업해 두세요.')) { await legendFaces.clearCustom(); render(); } }
 async function importLogos() { try { const r = await legendLogos.importPack(); if (r) { alert(`로고 ${r.added}개를 저장했습니다. (전체 ${r.total}개)`); render(); } } catch (e) { alert('불러오기 실패: ' + e.message); } }
