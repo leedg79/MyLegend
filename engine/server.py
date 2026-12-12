@@ -98,11 +98,14 @@ class Handler(SimpleHTTPRequestHandler):
     def reply(self,obj,status=200):
         data=json.dumps(obj,ensure_ascii=False,allow_nan=False).encode();self.send_response(status);self.send_header('Content-Type','application/json; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
     def do_GET(self):
+        if self.path=='/api/face-export':
+            with LOCK: payload=portraits.export_custom()
+            self.send_response(200);self.send_header('Content-Type','application/zip');self.send_header('Content-Disposition','attachment; filename=LEGEND-custom-faces.zip');self.send_header('Content-Length',str(len(payload)));self.end_headers();self.wfile.write(payload);return
         if self.path.startswith('/api/portrait/'):
-            ident=self.path.removeprefix('/api/portrait/')
+            ident=self.path.split('?',1)[0].removeprefix('/api/portrait/')
             if not portraits.ID.fullmatch(ident):return self.reply({'error':'Invalid portrait ID'},400)
             payload,ctype=portraits.read(ident)
-            self.send_response(200);self.send_header('Content-Type',ctype);self.send_header('Content-Length',str(len(payload)));self.send_header('Cache-Control','no-cache');self.end_headers();self.wfile.write(payload);return
+            self.send_response(200);self.send_header('Content-Type',ctype);self.send_header('Content-Length',str(len(payload)));self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(payload);return
         if not self.path.startswith('/api/'):return super().do_GET()
         with LOCK:
             try:
@@ -115,6 +118,14 @@ class Handler(SimpleHTTPRequestHandler):
         with LOCK:
             try:
                 n=int(self.headers.get('Content-Length',0))
+                if self.path.startswith('/api/face-set/'):
+                    if not 0<n<=portraits.MAX_IMAGE:raise ValueError('이미지 크기 오류')
+                    portraits.register(self.path.removeprefix('/api/face-set/'),self.rfile.read(n));return self.reply({'ok':True})
+                if self.path.startswith('/api/face-reset/'):
+                    portraits.reset(self.path.removeprefix('/api/face-reset/'));return self.reply({'ok':True})
+                if self.path=='/api/face-import':
+                    if not 0<n<=portraits.MAX_ARCHIVE:raise ValueError('ZIP 크기 오류')
+                    return self.reply({'count':portraits.import_custom(self.rfile.read(n))})
                 if not 0<n<100000:raise ValueError('요청 크기 오류')
                 b=json.loads(self.rfile.read(n));d=mutate(load(),self.path.removeprefix('/api/'),b);v=view(d);save(d);self.reply(v)
             except Exception as e:self.reply({'error':str(e)},400)

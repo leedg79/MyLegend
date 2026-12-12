@@ -1,4 +1,4 @@
-# LEGEND
+# LEGEND (V23 웹판)
 
 축구선수 성장 RPG. 파이썬 V44 엔진을 브라우저 안(Pyodide)에서 그대로 돌리므로 서버 없이 GitHub Pages에서 실행된다.
 
@@ -18,10 +18,23 @@
 얼굴 사진은 저장소에 올라가지 않는다. 게임 화면에서 얼굴을 누르면 사진을 바꿀 수 있고, 바꾼 사진은 즉시 얼굴 DB에 저장된다.
 페이스팩 zip 구조는 기존과 같다: `LEGEND-facepack/portraits/<선수ID>.webp|png|jpg` (+ manifest.csv 등은 그대로 보관했다가 내보낼 때 다시 넣음).
 
+## V23 변경 (V22 기준)
+
+- 시작 흐름: 로고 → 타이틀(새로하기·이어하기·아카이브·설정) → 선수 생성 → 인트로 → 홈
+- 선수 생성: 이름, 국적, 생일(2002년 고정·월일 선택), 키·몸무게·주발 숙련도(프로필 표시만), 1·2포지션, 시작 리그·구단
+- 세이브 슬롯 10개, 은퇴 시 아카이브에 기록 보관
+- 가로 화면 전용, 화면 전체 스크롤 없음(넘치는 칸만 내부 스크롤), 두 번 탭 확대 금지
+- 홈 대시보드, 능력치 20개 한 화면, 팀·인물 이름 터치 시 해당 화면 이동, 상단 뒤로가기
+- 얼굴 DB: 원본/사용자 사진/백업 분리, 768px WebP 저장, 원본 복원
+- 엔진 계산식은 V22(V44) 그대로. 새 선수 생성만 web_bridge.py에서 server.fresh() 순서를 따라 구성
+
 ## 폴더 구조
 
 - `index.html`, `integration.js`, `style.css`, `integration.css` — 게임 화면(legend-v04 통합 UI)
-- `app/web.js` — 엔진 워커 연결, 얼굴 DB 불러오기·수정·내보내기
+- `app/web.js` — 엔진 워커 연결, 얼굴 DB, 선수 DB 불러오기, 파일 저장
+- `app/start.js` — 시작 화면·선수 생성·슬롯·아카이브
+- `app/intro.js`, `app/land.json` — 인트로(해안선: Natural Earth / world-atlas, ISC)
+- `app/ui.js` — 게임 화면(홈·능력치·팀/선수/인물·설정)
 - `app/worker.mjs` — Pyodide로 엔진 실행, 세이브 저장
 - `app/engine.zip` — `engine/` 폴더를 묶은 실행용 파일 (직접 고치지 말 것)
 - `engine/` — 파이썬 엔진 원본(server.py, V44 engine) + `web_bridge.py`(server.py의 HTTP 부분 대체). DB는 제외(.gitignore)

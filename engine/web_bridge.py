@@ -1,46 +1,182 @@
 """Browser bridge: replaces server.py's HTTP layer when the engine runs inside Pyodide.
 
-The game state lives in memory as a dict. JavaScript keeps the JSON text in IndexedDB.
-On any error the in-memory state is rebuilt from the last saved text so a half-finished
-action never leaks into the save.
+The game state lives in memory as a dict. JavaScript keeps the JSON text in IndexedDB
+(one text per save slot). On any error the in-memory state is rebuilt from the last saved
+text so a half-finished action never leaks into the save.
+
+Additions for the web build (V23):
+- new_career(): player creation (name, nationality, birthday, body, feet, positions, club)
+- summary(): short description of a save for the slot list
+- retire(): career record for the archive
+- clubs()/club()/player(): read-only lookups for name links. Hidden values (OVR, PA,
+  attributes of other players) are never returned.
 """
 import json
+import secrets
+import sqlite3
+from contextlib import closing
+from dataclasses import asdict
+from datetime import date
+
 import server
+import career_market as cm
+import competitions as comp
+from economy import state as economy_state, save as economy_save
+from role_growth import profile as role_profile
+from scouting_bridge import refresh as refresh_scouting
+from social import SocialState, LANG
+from weekly import WeeklyCareer
 
 _state = None
 _text = None
+
+# ---------------------------------------------------------------- creation data
+
+# Position chosen on screen -> (engine role group, match slot).
+# The engine plays 4-2-3-1 for AM and 4-3-3 otherwise (competitions.py), slots follow tactics.SHAPES.
+POSITIONS = {
+    'GK': ('GK', 0), 'CB': ('CB', 2), 'LB': ('FB', 1), 'RB': ('FB', 4),
+    'DM': ('DM', 5), 'CM': ('CM', 6), 'AM': ('AM', 7),
+    'LW': ('WG', 8), 'RW': ('WG', 10), 'ST': ('ST', 9),
+}
+# Nationality shown to the player -> social-system country code (decides language and home friends).
+NATIONS = {
+    '대한민국': 'KR', '일본': 'JP', '스페인': 'ES', '잉글랜드': 'EN', '스코틀랜드': 'SC',
+    '독일': 'DE', '이탈리아': 'IT', '프랑스': 'FR', '네덜란드': 'NL', '포르투갈': 'PT',
+    '튀르키예': 'TR', '브라질': 'PT', '아르헨티나': 'ES', '우루과이': 'ES', '멕시코': 'ES',
+    '콜롬비아': 'ES', '미국': 'EN', '오스트레일리아': 'EN', '아일랜드': 'EN', '오스트리아': 'DE',
+    '스위스': 'DE', '벨기에': 'FR', '세네갈': 'FR', '코트디부아르': 'FR',
+}
+LEAGUE_COUNTRY = {'ENG': 'EN', 'ESP': 'ES', 'GER': 'DE', 'ITA': 'IT', 'FRA': 'FR',
+                  'NED': 'NL', 'POR': 'PT', 'SCO': 'SC', 'TUR': 'TR', 'KOR': 'KR'}
+START_OVR = 58
+BIRTH_YEAR = 2002
 
 
 def _dump(obj):
     return json.dumps(obj, ensure_ascii=False, allow_nan=False)
 
 
+def _profile(d):
+    return d.get('profile') or {'hero_id': 'hero-demo'}
+
+
+def _view(d):
+    v = server.view(d)
+    v['profile'] = _profile(d)
+    return v
+
+
+def options():
+    """Choices for the creation screen."""
+    return {'positions': list(POSITIONS), 'nations': list(NATIONS), 'birth_year': BIRTH_YEAR}
+
+
+def _check_birthday(text):
+    day = date.fromisoformat(text)
+    if day.year != BIRTH_YEAR:
+        raise ValueError('생년은 2002년으로 고정입니다')
+    return day.isoformat()
+
+
+def _number(body, key, low, high):
+    value = body.get(key)
+    if type(value) not in (int, float) or not low <= value <= high:
+        raise ValueError(f'{key} 값 오류')
+    return value
+
+
+def new_career_state(body):
+    name = str(body.get('name', '')).strip()[:24]
+    if not name:
+        raise ValueError('이름을 입력하세요')
+    nation = body.get('nation')
+    if nation not in NATIONS:
+        raise ValueError('국적 오류')
+    pos1, pos2 = body.get('pos1'), body.get('pos2') or body.get('pos1')
+    if pos1 not in POSITIONS or pos2 not in POSITIONS:
+        raise ValueError('포지션 오류')
+    club_id = body.get('club')
+    club = cm.clubs().get(club_id)
+    if not club or club['league'] not in comp_leagues():
+        raise ValueError('구단 오류')
+    birthday = _check_birthday(str(body.get('birthday', '')))
+    height = _number(body, 'height', 150, 210)
+    weight = _number(body, 'weight', 45, 110)
+    foot_r = _number(body, 'foot_right', 1, 5)
+    foot_l = _number(body, 'foot_left', 1, 5)
+
+    hero_id = 'hero-' + secrets.token_hex(4)
+    group1, slot = POSITIONS[pos1]
+    group2 = POSITIONS[pos2][0]
+    attributes = role_profile(hero_id, [group1, group2], START_OVR)
+    club_country = LEAGUE_COUNTRY[club['league'][:3]]
+
+    c = WeeklyCareer(name=name, position=group1, slot=slot, attributes=attributes,
+                     social_club_id=club_id, social_country=club_country, booster_enabled=False)
+    s = SocialState(country=NATIONS[nation], birthday=birthday)
+    s.initialize()
+    c.update_social(s)
+    s = c.social_state()
+    economy_save(s, economy_state(s))
+    c.update_social(s)
+
+    d = dict(career=asdict(c), season_start=c.attributes.copy(), tp_gains={}, last=None)
+    refresh_scouting(d, c)
+    cm.tick(d, c)
+    comp.advance(d, c, 0, False, c.social_state().date)
+    d['profile'] = dict(hero_id=hero_id, nation=nation, birthday=birthday, height=height, weight=weight,
+                        foot_right=foot_r, foot_left=foot_l, pos1=pos1, pos2=pos2,
+                        start_club=club_id, schema=23)
+    return d
+
+
+def comp_leagues():
+    with closing(sqlite3.connect(server.DB)) as db:
+        return {r[0] for r in db.execute('select id from league where active=1')}
+
+
+# ---------------------------------------------------------------- session
+
 def boot(save_text):
-    """Load the save passed in from IndexedDB, or start a new career. Returns the save text if a new one was made."""
+    """Make the given save current (None = no career loaded)."""
     global _state, _text
     if save_text:
         _state = json.loads(save_text)
         _text = save_text
-        return None
-    _state = server.fresh()
-    _text = _dump(_state)
-    return _text
+    else:
+        _state = _text = None
 
 
 def _restore():
     global _state
-    _state = json.loads(_text) if _text else server.fresh()
+    _state = json.loads(_text) if _text else None
+
+
+def _need_state():
+    if _state is None:
+        raise ValueError('진행 중인 커리어가 없습니다')
+    return _state
 
 
 def get(path):
     """Returns (status, json_text)."""
     try:
         if path == 'state':
-            return 200, _dump(server.view(_state))
+            return 200, _dump(_view(_need_state()))
         if path == 'roster':
-            return 200, _dump(server.roster_view(server.DB, _state['career']['social_club_id']))
+            return 200, _dump(server.roster_view(server.DB, _need_state()['career']['social_club_id']))
         if path == 'save':
+            _need_state()
             return 200, _text
+        if path == 'options':
+            return 200, _dump(options())
+        if path == 'clubs':
+            return 200, _dump(clubs())
+        if path.startswith('club/'):
+            return 200, _dump(club(path[5:]))
+        if path.startswith('player/'):
+            return 200, _dump(player(path[7:]))
         return 404, _dump({'error': 'Not found'})
     except Exception as e:
         return 400, _dump({'error': str(e)})
@@ -53,8 +189,13 @@ def post(path, body_text):
         if len(body_text) >= 100000:
             raise ValueError('요청 크기 오류')
         body = json.loads(body_text or '{}')
-        d = server.mutate(_state, path, body)
-        v = server.view(d)
+        if path == 'new':
+            d = new_career_state(body)
+        else:
+            d = server.mutate(_need_state(), path, body)
+            if 'profile' in _state and 'profile' not in d:
+                d['profile'] = _state['profile']
+        v = _view(d)
         text = _dump(d)
         _state, _text = d, text
         return 200, _dump(v), text
@@ -70,9 +211,91 @@ def import_save(save_text):
         d = json.loads(save_text)
         if not isinstance(d, dict) or 'career' not in d:
             raise ValueError('LEGEND 저장 파일이 아닙니다')
-        v = server.view(d)
+        v = _view(d)
         text = _dump(d)
         _state, _text = d, text
         return 200, _dump(v), text
     except Exception as e:
         return 400, _dump({'error': '불러오기 실패: ' + str(e)}), None
+
+
+# ---------------------------------------------------------------- slot list / archive
+
+def _ovr(v):
+    return v['player']['ovr']
+
+
+def summary():
+    """Short card for the slot list."""
+    v = _view(_need_state())
+    p = v['player']
+    return _dump(dict(name=p['name'], ovr=p['ovr'], age=p['age'], position=_profile(_state).get('pos1') or p['role'],
+                      club=v['club'], date=v['date'], season=v['season'], hero_id=_profile(_state)['hero_id']))
+
+
+def retire():
+    """Build the archive record of the current career."""
+    d = _need_state()
+    v = _view(d)
+    prof = _profile(d)
+    names = {k: x['name'] for k, x in cm.clubs().items()}
+    seasons = {}
+    for m in v['records']['matches']:
+        key = (m.get('season'), m.get('club'))
+        s = seasons.setdefault(key, dict(season=m.get('season'), club=names.get(m.get('club'), m.get('club')),
+                                         apps=0, goals=0, assists=0, rating=0.0))
+        s['apps'] += 1
+        s['goals'] += m['stats'].get('goals', 0)
+        s['assists'] += m['stats'].get('assists', 0)
+        s['rating'] += m['stats'].get('rating_sum', 0)
+    rows = []
+    for s in seasons.values():
+        s['rating'] = round(s['rating'] / s['apps'], 2) if s['apps'] else None
+        rows.append(s)
+    rows.sort(key=lambda s: (s['season'] or 0))
+    career = v['records']['career']
+    attrs = {r['label']: r['base'] for g in v['player']['groups'].values() for r in g}
+    record = dict(
+        hero_id=prof['hero_id'], name=v['player']['name'], nation=prof.get('nation'), birthday=prof.get('birthday'),
+        positions=[prof.get('pos1'), prof.get('pos2')], height=prof.get('height'), weight=prof.get('weight'),
+        retired_on=v['date'], age=v['player']['age'], final_club=v['club'], final_ovr=_ovr(v),
+        totals=dict(apps=career['totals'].get('appearances'), goals=career['totals'].get('goals'),
+                    assists=career['totals'].get('assists'), minutes=career['totals'].get('minutes'),
+                    rating=career.get('average_rating')),
+        seasons=rows, attributes=attrs,
+        rp_earned=v['reward_growth'].get('rp_earned'), tp_earned=v['reward_growth'].get('tp_earned'),
+    )
+    return _dump(record)
+
+
+# ---------------------------------------------------------------- public lookups (no hidden values)
+
+def clubs():
+    active = comp_leagues()
+    return [dict(id=k, name=x['name'], league=x['league']) for k, x in cm.clubs().items() if x['league'] in active]
+
+
+def club(club_id):
+    info = cm.clubs().get(club_id)
+    if not info:
+        raise ValueError('구단 정보 없음')
+    rows = server.roster_view(server.DB, club_id)
+    roster = [{k: r[k] for k in ('id', 'name', 'nation', 'start_age', 'tier', 'positions')} for r in rows]
+    return dict(id=club_id, name=info['name'], league=info['league'], roster=roster)
+
+
+def player(player_id):
+    with closing(sqlite3.connect(server.DB)) as db:
+        db.row_factory = sqlite3.Row
+        r = db.execute('select p.id,p.name,p.nation,p.birth_date,p.start_age,p.club_id,p.tier,p.positions,'
+                       'r.height,r.weight,r.foot,r.exact_positions from player p '
+                       'left join real_source r on r.player_id=p.id where p.id=?', (player_id,)).fetchone()
+    if not r:
+        raise ValueError('선수 정보 없음')
+    out = dict(r)
+    c = cm.clubs().get(out['club_id'])
+    out['club'] = c['name'] if c else None
+    if _state is not None:
+        year = date.fromisoformat(_state['career']['social']['day']).year
+        out['age_now'] = out['start_age'] + max(0, year - 2018)
+    return out

@@ -1,1 +1,39 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>LEGEND</title><meta name="theme-color" content="#101722"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="LEGEND"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="integration.css"><link rel="stylesheet" href="app/web.css"></head><body><header><div class="brand">LEGEND</div><button onclick="back()" aria-label="뒤로">‹</button><nav id="nav"></nav><div id="status"></div><button class="primary" id="advance" onclick="advance()">주간 진행</button></header><main id="main"><div class="bootmsg"><div class="spinner"></div><p>엔진 불러오는 중…</p></div></main><dialog id="modal"></dialog><script src="vendor/fflate/fflate.min.js"></script><script src="app/web.js"></script><script src="integration.js"></script></body></html>
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>LEGEND</title>
+<meta name="theme-color" content="#0d141d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LEGEND">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="integration.css">
+<link rel="stylesheet" href="app/web.css">
+</head>
+<body class="in-start">
+<div id="start" class="startscreen"></div>
+<header id="gamebar">
+  <button class="backbtn" onclick="back()" aria-label="뒤로">‹</button>
+  <div class="brand">LEGEND</div>
+  <nav id="nav"></nav>
+  <div id="status"></div>
+  <button class="primary" id="advance" onclick="advance()">주간 진행</button>
+</header>
+<main id="main"></main>
+<dialog id="modal"></dialog>
+<div id="rotate"><div><b>가로 화면으로 돌려 주세요</b><p>LEGEND는 가로 화면 전용입니다.</p></div></div>
+<script src="vendor/fflate/fflate.min.js"></script>
+<script src="app/web.js"></script>
+<script src="integration.js"></script>
+<script src="app/ui.js"></script>
+<script src="app/intro.js"></script>
+<script src="app/start.js"></script>
+</body>
+</html>
