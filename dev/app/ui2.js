@@ -200,7 +200,7 @@ function personSheet(id) {
       </div>
       <div class="sheet-col">
         <h3>연락</h3><div class="actions col-actions">
-          ${btn('그냥 오랜만에 연락해봤어요', `contact('${r.id}','social_text')`)}${btn('할 얘기가 있어요. 통화 가능하세요?', `callDialog('${r.id}')`)}${btn('시간되면 한번 봐요', `bookDialog('${r.id}')`)}
+          ${btn('할 얘기가 있어요. 통화 가능하세요?', `callDialog('${r.id}')`)}${btn('시간되면 한번 봐요', `bookDialog('${r.id}')`)}
           ${p.specials.map(k => btn(esc(k.label), `specialDialog('${r.id}','${k.id}')`)).join('')}
           ${data.talk?.person === id ? btn('하던 대화 이어가기', `continueTalk('${r.id}')`, 'primary') : ''}</div>
         ${window.peopleMenu ? peopleMenu(id) : ''}
