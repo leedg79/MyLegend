@@ -492,6 +492,8 @@ function layoutBubbles() {
   const map = document.querySelector('.bubblemap');
   if (!map) return;
   const w = map.clientWidth, h = map.clientHeight, R = Math.min(w, h) / 2 - 18;
+  // 타원: 세로 반지름 R, 가로 반지름 Rx(좌우로 비례해 넓힘). 같은 친밀도 = 같은 타원 위
+  const Rx = Math.max(R, Math.min(w / 2 - 44, R * 2.3)), ex = Rx / R;
   const k = Math.max(.62, Math.min(1.1, R / 120));
   const me = map.querySelector('.bubble.self');
   if (me) me.style.width = me.style.height = Math.round(64 * k) + 'px';
@@ -503,14 +505,14 @@ function layoutBubbles() {
     el.classList.toggle('tiny', sz < 22);
   });
   const dist = v => R * (.3 + .7 * (1 - Math.max(0, Math.min(100, v)) / 100));
-  map.querySelectorAll('.bring').forEach(el => { const d = dist(+el.dataset.ring) * 2; el.style.width = el.style.height = d + 'px'; });
+  map.querySelectorAll('.bring').forEach(el => { const d = dist(+el.dataset.ring) * 2; el.style.width = d * ex + 'px'; el.style.height = d + 'px'; });
   const items = [...map.querySelectorAll('.bubble[data-id]')].map(el => ({ el, id: el.dataset.id, r: dist(+el.dataset.int), a: bubbleAngle(el.dataset.id), s: el.offsetWidth }));
   // 같은 거리(친밀도)는 지키고, 겹치는 버블은 원을 따라 각도만 벌린다
   for (let it = 0; it < 60; it++) {
     let moved = false;
     for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
       const p = items[i], q = items[j];
-      const dx = p.r * Math.cos(p.a) - q.r * Math.cos(q.a), dy = p.r * Math.sin(p.a) - q.r * Math.sin(q.a);
+      const dx = ex * (p.r * Math.cos(p.a) - q.r * Math.cos(q.a)), dy = p.r * Math.sin(p.a) - q.r * Math.sin(q.a);
       const need = (p.s + q.s) / 2 + 2, d = Math.hypot(dx, dy);
       if (d >= need) continue;
       let diff = Math.atan2(Math.sin(q.a - p.a), Math.cos(q.a - p.a)) || 0.01;
@@ -520,7 +522,7 @@ function layoutBubbles() {
     if (!moved) break;
   }
   for (const { el, id, r, a } of items) {
-    const x = w / 2 + Math.cos(a) * r, y = h / 2 + Math.sin(a) * r;
+    const x = w / 2 + Math.cos(a) * r * ex, y = h / 2 + Math.sin(a) * r;
     const old = bubblePos.get(id);
     if (old && (Math.abs(old[0] - x) > .5 || Math.abs(old[1] - y) > .5)) {
       el.style.transition = 'none'; el.style.left = old[0] + 'px'; el.style.top = old[1] + 'px';

@@ -83,6 +83,10 @@ def _view(d):
     v['ovr_exact'] = _ovr_float(c)
     v['skill_labels'] = _skill_progress.CATALOGUE
     v['leaders'] = _leaders_view(d, c)
+    v['press'] = _press_report(d, c)
+    if v.get('scouting') is not None:
+        v['scouting']['media'] = v['press']
+        v['scouting']['media_note'] = v['press'].get('summary') if v['press'] else v['scouting'].get('media_note')
     v['hero_sys'] = hs.public(d)
     v['hero_sys']['familiarity'] = hs.familiarity(d, c.social_club_id)
     v['hero_sys']['injury_days'] = c.social_state().injury_days
@@ -293,6 +297,13 @@ import player_stats as ps
 import skill_progress as _skill_progress
 import hero_systems as hs
 import relation_perf as rp
+import media_rich
+import media_world as _mw
+import scouting_bridge as _scb
+
+# 기사·SNS는 media_rich가 주간 진행 끝에 만든다(외부 AI 없이 상황별 문장 풀)
+_mw.advance = lambda *a, **k: None
+_mw.public = media_rich.public
 import reward_growth as _rg
 import social_world as _social_world
 ps.install()
@@ -383,6 +394,97 @@ def _sync_hero(d):
         ps.sync_hero(d, d['profile']['hero_id'], d['career'].get('history'))
 
 
+GRADES = [(97, 'S'), (92, 'A+'), (85, 'A'), (77, 'A-'), (68, 'B+'), (58, 'B'), (48, 'B-'), (38, 'C+'), (28, 'C'), (18, 'C-'), (8, 'D+'), (0, 'D')]
+
+
+def _grade(x):
+    return next(g for t, g in GRADES if x >= t)
+
+
+_PRESS_CACHE = {}
+
+
+def _press_report(d, c):
+    """Press scouting of the hero: compared with players of a similar age in the hero's league this season."""
+    hl = _hero_league(d, c)
+    if not hl:
+        return None
+    code = hl[0]
+    seasons = [k for k, comps in ps.state(d)['seasons'].items() if code in comps]
+    if not seasons:
+        return dict(summary='시즌 기록이 쌓이면 언론 평가가 나옵니다.', lines=[], grade_now=None, grade_future=None)
+    season = max(seasons, key=int)
+    rows = ps.state(d)['seasons'][season][code]
+    hid = _profile(d)['hero_id']
+    key = (season, code, len(rows), c.week)
+    if key in _PRESS_CACHE:
+        return _PRESS_CACHE[key]
+    hero = rows.get(hid)
+    if not hero or hero[ps.APPS] < 3:
+        out = dict(summary='출전 3경기 이상부터 언론 평가가 나옵니다.', lines=[], grade_now=None, grade_future=None, league=code)
+        _PRESS_CACHE[key] = out
+        return out
+    years = _years_passed(d)
+    ages = {}
+    for club_id in {r[ps.CLUB] for r in rows.values()}:
+        for row in cm.roster(club_id) if club_id else []:
+            ages[row[0]] = row[3] + years
+    ages[hid] = c.age
+    def met(r):
+        apps = max(1, r[ps.APPS])
+        return (r[ps.RATING] / 10 / apps, (r[ps.GOALS] + r[ps.ASSISTS]) / max(1, r[ps.MINS] / 90), r[ps.MINS])
+    pool = [(pid, met(r)) for pid, r in rows.items() if r[ps.APPS] >= 3]
+    near = [x for x in pool if abs(ages.get(x[0], c.age) - c.age) <= 2]
+    peers = near if len(near) >= 8 else pool
+    mine = met(hero)
+    def pct(i):
+        vals = [m[i] for pid, m in peers if pid != hid]
+        if not vals:
+            return 50
+        return round(100 * (sum(1 for v in vals if v < mine[i]) + .5 * sum(1 for v in vals if v == mine[i])) / len(vals))
+    pr, pg, pm = pct(0), pct(1), pct(2)
+    comp_now = .5 * pr + .3 * pg + .2 * pm
+    peer_age = sum(ages.get(pid, c.age) for pid, _ in peers) / max(1, len(peers))
+    hist = d.get('profile', {}).get('ovr_hist') or []
+    growth = (hist[-1][2] - hist[0][2]) if len(hist) > 1 else 0
+    comp_future = max(0, min(100, comp_now + max(-15, min(20, (peer_age - c.age) * 8)) + max(-10, min(15, growth * 3))))
+    top = lambda p: f'상위 {max(1, 100 - p)}%'
+    lines = [f'평균 평점 {mine[0]:.2f} — {top(pr)}', f'90분당 공격 포인트 {mine[1]:.2f} — {top(pg)}', f'출전 시간 {int(mine[2])}분 — {top(pm)}']
+    strong = max((pr, '경기력'), (pg, '결정력'), (pm, '꾸준한 출전'))[1]
+    weak = min((pr, '경기력'), (pg, '공격 기여'), (pm, '출전 시간'))[1]
+    summary = (f'{compname(code)} {c.age}세 전후 {len(peers)}명과 비교한 평가. 강점은 {strong}, 보완점은 {weak}. '
+               f'현재 {_grade(comp_now)}, 잠재 {_grade(comp_future)}.')
+    out = dict(league=code, season=int(season), peers=len(peers), grade_now=_grade(comp_now), grade_future=_grade(comp_future),
+               lines=lines, summary=summary, pct=dict(rating=pr, ga=pg, minutes=pm))
+    _PRESS_CACHE.clear()
+    _PRESS_CACHE[key] = out
+    return out
+
+
+def compname(code):
+    base, _, tier = code.partition(' : ')
+    names = {'ENG1': '잉글랜드 1부', 'ENG2': '잉글랜드 2부', 'ESP1': '스페인 1부', 'ESP2': '스페인 2부', 'GER1': '독일 1부', 'GER2': '독일 2부',
+             'ITA1': '이탈리아 1부', 'ITA2': '이탈리아 2부', 'FRA1': '프랑스 1부', 'FRA2': '프랑스 2부', 'NED1': '네덜란드 1부',
+             'POR1': '포르투갈 1부', 'TUR1': '튀르키예 1부', 'SCO1': '스코틀랜드 1부', 'KOR1': 'K리그1'}
+    return names.get(base, base) + (f' {tier}' if tier else '')
+
+
+media_rich.comp_name = lambda code: compname(code)
+
+
+def _hero_market_row(d):
+    c = WeeklyCareer(**d['career'])
+    s = c.social_state()
+    e = economy_state(s)
+    club = cm.clubs().get(c.social_club_id, {})
+    value = (_scb.public_view(d, c).get('market') or {}).get('value') or 0
+    end = (e.contract or {}).get('end_year')
+    years = max(0, end - s.date.year) if end else 0
+    prof = d.get('profile', {})
+    return [prof.get('hero_id'), c.name, c.age, prof.get('nation', ''), c.social_club_id, club.get('name', ''), club.get('league', ''),
+            c.position, round(value), round((e.annual_salary or 0) / 52), years, cm.market_state(d, c)['tier']]
+
+
 def _rel_name(c, ident):
     try:
         return c.social_state().profile(ident)['name']
@@ -403,8 +505,13 @@ def _ensure_rel(d):
 def _advance_with_stats(d, body):
     c = WeeklyCareer(**d['career'])
     _s0 = c.social_state()
-    rel_before = dict(tier=cm.market_state(d, c)['tier'], club=c.social_club_id, fame=_s0.fame, injured=_s0.injured,
-                      ovr=rp.after_ovr(d) or None, hist=len(c.history or []))
+    _m0 = cm.market_state(d, c)
+    _e0 = economy_state(_s0)
+    rel_before = dict(tier=_m0['tier'], club=c.social_club_id, fame=_s0.fame, injured=_s0.injured,
+                      ovr=rp.after_ovr(d) or None, hist=len(c.history or []),
+                      offers=len(_m0.get('offers') or []), contract=(_e0.contract or {}).get('end_year'), ads=len(_e0.ads or []),
+                      debuted=any(x.get('tier') == 2 and (x.get('stats') or {}).get('appearances') for x in c.history or []),
+                      scored=any((x.get('stats') or {}).get('goals') for x in c.history or []))
     before = date.fromisoformat(d['career']['social']['day'])
     end = before + timedelta(days=7)
     rev = (d.get('npc_market') or {}).get('rev', 0)
@@ -432,7 +539,25 @@ def _advance_with_stats(d, body):
     rp.weekly(d, c, rel_before, date.fromisoformat(d['career']['social']['day']),
               (c.history or [])[rel_before['hist']:], d.get('last') or {})
     d['career'] = asdict(c)
+    _media_week(d, rel_before)
     return d
+
+
+def _media_week(d, before):
+    c = WeeklyCareer(**d['career'])
+    s = c.social_state()
+    m = cm.market_state(d, c)
+    e = economy_state(s)
+    week = (c.history or [])[before['hist']:]
+    club = cm.clubs().get(c.social_club_id, {})
+    info = dict(matches=week, tier_before=before['tier'], tier_after=m['tier'],
+                injury_days=s.injury_days if s.injured and not before['injured'] else 0,
+                offers_new=len(m.get('offers') or []) > before['offers'],
+                contract_new=bool(e.contract) and (e.contract or {}).get('end_year') != before['contract'],
+                sponsor_new=len(e.ads or []) > before['ads'],
+                debut=not before['debuted'] and any(x.get('tier') == 2 and (x.get('stats') or {}).get('appearances') for x in week),
+                first_goal=not before['scored'] and any((x.get('stats') or {}).get('goals') for x in week))
+    media_rich.weekly(d, c, info, club.get('name', ''), club.get('league', ''))
 
 # 인물 목록(social.catalogue)은 고정 시드로 매번 같은 결과를 만든다. 한 번 만들어 두고 복사본을 돌려준다(속도).
 import social as _social
@@ -661,7 +786,10 @@ def get(path):
                 card['career'] = _career_rows(_state, pid)
             return 200, _dump(card)
         if path == 'market':
-            return 200, _dump(npc_market.market_list(years_passed=_years_passed(_state), d=_state))
+            res = npc_market.market_list(years_passed=_years_passed(_state), d=_state)
+            if _state is not None:
+                res = dict(res, rows=sorted(res['rows'] + [_hero_market_row(_state)], key=lambda r: -r[8]), hero=_profile(_state)['hero_id'])
+            return 200, _dump(res)
         if path == 'transfers':
             return 200, _dump(npc_market.recent(_need_state(), 3000))
         if path == 'tactics':

@@ -433,3 +433,23 @@ tr.dim td { opacity: .55; }
 .free-tag { font-size: 11px; vertical-align: 2px; }
 [hidden] { display: none !important; }
 @media (max-height: 400px) { .attr-in { min-height: 27px; } .attr-in button, .attr-in input { height: 24px; min-height: 24px; } }
+
+/* ---- V34 뉴스 · SNS */
+.news { margin: 2px 0 6px; }
+.news-src { font-size: 11px; color: var(--gold); letter-spacing: .02em; }
+.news h3 { margin: 2px 0 4px; font-size: 15px; color: #eef2f7; border: none; }
+.news p { margin: 0; font-size: 13px; line-height: 1.5; color: #c9d4e0; white-space: normal; }
+ul.sns { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+ul.sns li { font-size: 12.5px; padding: 4px 8px; border-radius: 6px; background: #17222e; border-left: 3px solid #4b5d71; display: flex; gap: 6px; align-items: baseline; }
+ul.sns li b { color: #8fa3b8; font-weight: 600; font-size: 11.5px; flex: none; }
+ul.sns li .likes { margin-left: auto; color: #8494a5; font-size: 11px; flex: none; }
+ul.sns li.t-praise, ul.sns li.t-hype { border-left-color: #c9a646; }
+ul.sns li.t-joke { border-left-color: #6fa8dc; }
+ul.sns li.t-analysis { border-left-color: #7f8fa3; }
+ul.sns li.t-worry { border-left-color: #9a7fd1; }
+ul.sns li.t-critic { border-left-color: #d98b5f; }
+ul.sns li.t-mock, ul.sns li.t-rival { border-left-color: #d9605f; }
+.news-pop .popup { max-width: min(560px, 92vw); max-height: 86vh; overflow: auto; text-align: left; }
+tr.me-row td { background: rgba(201,166,70,.12); }
+.dash.media-dash { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.media-dash .scroll { overflow: auto; min-height: 0; flex: 1; }

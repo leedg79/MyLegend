@@ -122,6 +122,12 @@ function careerTable(rows) {
     `<tr><td>${seasonLabel(r.season)}</td><td class="ell">${clubLink(r.club_name, r.club)}</td><td>${r.apps}</td><td>${r.goals}</td><td>${r.assists}</td><td>${r.rating != null ? r.rating.toFixed(2) : '—'}</td></tr>`).join('')}
     ${rows.length > 1 ? `<tr class="hl"><td>통산</td><td></td><td>${tot.apps}</td><td>${tot.goals}</td><td>${tot.assists}</td><td></td></tr>` : ''}</tbody></table>`;
 }
+function pressBox() {
+  const p = data.press;
+  if (!p) return '<p class="muted small">시즌 기록이 쌓이면 언론 평가가 나옵니다.</p>';
+  return `${p.grade_now ? `<div class="chips"><span>현재 <b>${esc(p.grade_now)}</b></span><span>잠재 <b>${esc(p.grade_future)}</b></span><span>비교 <b>${p.peers}명</b></span></div>` : ''}
+    <p class="small">${esc(p.summary || '')}</p>${(p.lines || []).length ? `<ul class="feed small">${p.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}`;
+}
 function heroSheet() {
   const p = data.player, pf = data.profile || {}, sc = data.scouting?.club || {}, a = data.assets || {};
   const contract = a.contract && Object.keys(a.contract).length ? a.contract : null;
@@ -134,6 +140,7 @@ function heroSheet() {
       <div class="sheet-col">
         <h3>구단 스카우팅 리포트</h3>
         <div class="chips"><span>현재 <b>${esc(sc.current || 'N/A')}</b></span><span>장래 <b>${sc.future ? esc(sc.future.join(' ~ ')) : 'N/A'}</b></span><span>관찰 <b>${sc.observations ?? 0}회</b></span></div>
+        <h3>언론 스카우팅 리포트</h3>${pressBox()}
         <h3>계약 · 가치</h3>
         <div class="chips"><span>시장가치 <b>${euro(data.scouting?.market?.value)}</b></span>
           <span>기본 주급 <b>${contract ? euro(contract.salary / 52) : '정식 계약 없음'}</b></span>
@@ -209,7 +216,7 @@ function snapshot(d) {
     events: d.career_market.events.length, offers: Object.keys(d.career_market.offers || {}),
     renewal: !!d.career_market.renewal, sponsor: !!d.career_market.sponsor,
     inbox: new Set(d.social_world.inbox.map(e => e.id)), missions: new Set(d.social_world.missions.map(m => m.title)),
-    rewards: d.reward_growth.history.length, media: d.media_world.batches.length, bond: !!d.skill_progress.pending,
+    rewards: d.reward_growth.history.length, media: d.media_world.n ?? d.media_world.batches.length, bond: !!d.skill_progress.pending,
     transfers: d.npc_transfers?.count || 0,
     heroLog: d.hero_sys?.log_n || 0, canUp: canUpgrade(d), relN: d.rel_perf?.n || 0,
   };
@@ -279,7 +286,7 @@ function notifications(before) {
   data.social_world.missions.filter(m => !before.missions.has(m.title)).forEach(m => out.push(['미션', m.title]));
   if (data.skill_progress.pending && !before.bond) out.push(['인연', '새로운 인연 이벤트가 생겼습니다.']);
   data.reward_growth.history.slice(before.rewards).forEach(e => out.push(['보상', `${e.type} · ${e.success === false ? '실패' : '달성'}${e.tp != null ? ` · ${e.tp} TP` : e.rp != null ? ` · ${e.rp} RP` : ''}`]));
-  if (data.media_world.batches.length > before.media) out.push(['언론', '새 기사가 나왔습니다. 일상 > 언론·SNS']);
+
   const hlog = data.hero_sys?.log || [];
   const fresh = Math.max(0, (data.hero_sys?.log_n || 0) - before.heroLog);
   (fresh ? hlog.slice(-fresh) : []).forEach(e =>
@@ -303,6 +310,24 @@ function notifications(before) {
 }
 // 알림은 한 창에 모아서 보여준다(주간 진행마다 여러 번 터치하지 않도록). 중요 알림은 위쪽에 강조.
 const IMPORTANT = ['콜업', '이적 제안', '계약', '스폰서', '성장', '우리 구단', '부상', '노화', '스킬'];
+const TONE_KO = { praise: '칭찬', hype: '기대', joke: '농담', analysis: '분석', critic: '비판', mock: '조롱', rival: '상대 팬', worry: '걱정' };
+function commentList(b, n) {
+  const list = (b.comments_rich || (b.comments || []).map(t => ({ text: t, user: '팬', likes: 0, tone: 'analysis' }))).slice(0, n);
+  return `<ul class="sns">${list.map(c => `<li class="t-${c.tone}"><b>@${esc(c.user)}</b> ${esc(c.text)}<span class="likes">♥ ${c.likes}</span></li>`).join('')}</ul>`;
+}
+function newsCard(b, n = 6) {
+  return `<div class="news"><div class="news-src">${esc(b.outlet || '기사')} · ${b.week + 1}주차</div><h3>${esc(b.headline || '')}</h3><p>${esc(b.article)}</p></div>${commentList(b, n)}`;
+}
+async function showNews(before) {
+  const n = (data.media_world.n ?? 0) - before.media;
+  if (n <= 0) return;
+  const fresh = data.media_world.batches.slice(-Math.min(n, 2));
+  for (const b of fresh) await popup(`<h2>${b.type === 'injury' || b.type === 'rumor' ? '속보' : '뉴스'}</h2>${newsCard(b, 4)}`, 'small news-pop');
+}
+function mediaPanel() {
+  const m = data.media_world;
+  return `<div class="dash media-dash"><section class="panel col">${publicityPanel()}</section><section class="panel col"><h2>언론 · SNS</h2><div class="scroll">${m.batches.slice().reverse().map(b => newsCard(b)).join('<hr>') || '<p class="muted">아직 기사가 없습니다.</p>'}</div></section></div>`;
+}
 async function showNotifications(list) {
   if (!list.length) return;
   const sorted = list.slice().sort((a, b) => IMPORTANT.includes(b[0]) - IMPORTANT.includes(a[0]));
@@ -319,6 +344,7 @@ advance = async function () {
   if (data.date === before.date) return;          // 실패(오류 알림은 action이 처리)
   await popup(weekResultHtml(before), 'week');
   await showNotifications(notifications(before));
+  await showNews(before);
 };
 // 행동(업무·대화 등) 뒤의 알림
 const _action = action;
@@ -403,7 +429,8 @@ function marketScreen() {
       <button class="mini" onclick="setMarket('mode','moves')">최근 이적 기록</button>
     </div>
     <div class="market-list scroll"><table class="compact"><thead><tr><th>#</th><th></th><th>선수</th><th>나이</th><th>국적</th><th>구단</th><th>포지션</th><th>시장가치</th><th>주급</th><th>계약</th></tr></thead><tbody>
-      ${rows.slice(0, v.limit).map((r, i) => `<tr><td class="muted">${i + 1}</td><td>${portrait(r[C.id], 'face-thumb no-face-edit', r[C.name])}</td><td>${playerLink(r[C.id], r[C.name])}</td><td>${r[C.age]}</td><td>${esc(r[C.nation])}</td><td>${clubLink(r[C.club], r[C.club_id])}</td><td>${esc(ROLE_KO[r[C.role]] || r[C.role])}</td><td class="gold">${euro(r[C.value])}</td><td>${euro(r[C.weekly_wage])}</td><td>${r[C.years]}년</td></tr>`).join('')}
+      ${rows.slice(0, v.limit).map((r, i) => { const me = r[C.id] === market.hero;
+        return `<tr class="${me ? 'hl me-row' : ''}"><td class="muted">${i + 1}</td><td>${portrait(r[C.id], 'face-thumb no-face-edit', r[C.name])}</td><td>${me ? `<a class="lk" onclick="openPlayer(heroId())">${esc(r[C.name])}</a> <span class="tag">나</span>` : playerLink(r[C.id], r[C.name])}</td><td>${r[C.age]}</td><td>${esc(r[C.nation])}</td><td>${clubLink(r[C.club], r[C.club_id])}</td><td>${esc(ROLE_KO[r[C.role]] || r[C.role])}</td><td class="gold">${euro(r[C.value])}</td><td>${r[C.weekly_wage] ? euro(r[C.weekly_wage]) : '미계약'}</td><td>${r[C.years] ? r[C.years] + '년' : '—'}</td></tr>`; }).join('')}
     </tbody></table>${rows.length > v.limit ? `<div class="actions"><button onclick="marketView.limit+=150;render()">더 보기 (${(rows.length - v.limit).toLocaleString()}명 남음)</button></div>` : ''}</div>
     <p class="muted small">시장가치·주급·계약은 엔진 이적시장 모듈의 잠정 산정값입니다.</p></div>`;
 }
@@ -435,7 +462,7 @@ function heroScouting() {
       <div class="chips"><span>현재 <b>${esc(r.current || 'N/A')}</b></span><span>장래 <b>${r.future ? esc(r.future.join(' ~ ')) : 'N/A'}</b></span><span>관찰 <b>${r.observations ?? 0}회</b></span></div>
       <div class="radar-box scout-radar">${radar(data.hero_areas || {}, r.areas || {}, 200)}</div>
       <p class="muted small">${(r.opinions || []).map(esc).join(' · ') || '특이 의견 없음'}</p></section>
-    <section class="panel col"><h2>언론 평가</h2><p>${esc(s.media_note || '')}</p>${publicityPanel()}</section>
+    <section class="panel col"><h2>언론 스카우팅</h2>${pressBox()}${publicityPanel()}</section>
     <section class="panel col">${marketPanel()}</section></div>`;
 }
 function skillScreen() {
