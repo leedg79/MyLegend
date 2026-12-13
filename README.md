@@ -138,7 +138,7 @@
 - `index.html`, `integration.js`, `style.css`, `integration.css` — 게임 화면(legend-v04 통합 UI)
 - `app/web.js` — 엔진 워커 연결, 얼굴 DB, 선수 DB 불러오기, 파일 저장
 - `app/start.js` — 시작 화면·선수 생성·슬롯·아카이브
-- `app/intro.js`, `app/land.json` — 인트로(해안선: Natural Earth / world-atlas, ISC)
+- `app/intro.js`, `app/intro.mp4` — 인트로 영상(사용자 제공, V35부터)
 - `app/ui.js` — 게임 화면(홈·능력치·팀/선수/인물·설정)
 - `app/worker.mjs` — Pyodide로 엔진 실행, 세이브 저장
 - `app/engine.zip` — `engine/` 폴더를 묶은 실행용 파일 (직접 고치지 말 것)

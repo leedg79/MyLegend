@@ -1,0 +1,8 @@
+/* LEGEND V35 — Claude가 GPT UI 위에 덧붙이는 작은 수정 (마지막에 읽힘) */
+/* 홈 프로필: 사진 칸을 넓힘(40% → 50%) */
+.studio-home .studio-identity.hero { grid-template-columns: 50% 50%; }
+.studio-home .studio-identity .hero-face { width: 100%; }
+/* 인트로 영상 */
+.intro-video { display: flex; align-items: center; justify-content: center; }
+.intro-video video { width: 100%; height: 100%; object-fit: cover; background: #000; }
+.intro-sound { position: absolute; left: calc(12px + var(--safe-l, 0px)); bottom: 12px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3); color: #eee; font-size: 12px; min-height: 32px; }
