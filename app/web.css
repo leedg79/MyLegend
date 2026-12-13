@@ -416,3 +416,20 @@ tr.dim td { opacity: .55; }
 .ah-line { font-size: 11.5px; color: #b9c6d6; }
 .ah-chips { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
 .ah-chips .small-chips, .ah-chips .skill-chips { margin: 0; display: contents; }
+
+/* ---- V33 능력치 자유 입력 */
+.attr-step { flex: 1; min-height: 0; }
+.attr-grid { height: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 1.05fr; gap: 6px; }
+.attr-grid > .panel { min-height: 0; overflow: auto; padding: 6px 8px; }
+.attr-grid h2 { font-size: 13px; margin: 0 0 3px; }
+.attr-in { display: grid; grid-template-columns: minmax(0, 1fr) 26px 44px 26px 26px; align-items: center; gap: 3px; min-height: 30px; font-size: 12px; }
+.attr-in button { min-height: 26px; height: 26px; padding: 0; font-size: 15px; }
+.attr-in input { width: 44px; height: 26px; text-align: center; padding: 0; font-size: 14px; font-weight: 700; }
+.attr-in small { font-size: 10.5px; text-align: right; } .attr-in small.up { color: #7ccf8a; } .attr-in small.down { color: #e57b6f; }
+.attr-prev { display: flex; flex-direction: column; gap: 4px; }
+.prev-ovr { font-size: 13px; } .prev-ovr b { font-size: 20px; color: var(--gold); }
+.attr-prev .radar-box { flex: 1; min-height: 0; } .attr-prev .radar6 { max-height: 100%; width: auto; }
+.attr-prev .col-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; } .attr-prev .col-actions button { min-height: 28px; font-size: 12px; padding: 0 4px; }
+.free-tag { font-size: 11px; vertical-align: 2px; }
+[hidden] { display: none !important; }
+@media (max-height: 400px) { .attr-in { min-height: 27px; } .attr-in button, .attr-in input { height: 24px; min-height: 24px; } }

@@ -17,7 +17,7 @@
   const hooks = { progress() {}, ready() {}, fatal() {}, needDb() {} };
 
   function startWorker() {
-    worker = new Worker('app/worker.mjs?v=667feae6be', { type: 'module' });
+    worker = new Worker('app/worker.mjs?v=20a3e5e51c', { type: 'module' });
     worker.onmessage = ev => {
       const m = ev.data;
       if (m.type === 'reply') { const w = waiting.get(m.id); waiting.delete(m.id); w && w(m); }

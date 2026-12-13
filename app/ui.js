@@ -119,7 +119,7 @@ function heroProfile() {
   return `<div class="hero">
     ${portrait(heroId(), 'hero-face', p.name)}
     <div class="hero-info">
-      <div class="hero-name">${esc(p.name)}</div>
+      <div class="hero-name">${esc(p.name)}${pf.free_mode ? ' <span class="tag">자유 모드</span>' : ''}</div>
       <div class="hero-ovr"><b>${p.ovr}</b><small>OVR</small></div>
       <div class="kv"><span>소속</span>${clubLink(data.club, data.career_market.club_id)}</div>
       <div class="kv"><span>단계</span>${esc(data.career_market.tier)} · ${data.career_market.selected ? '출전 후보' : '선발 제외'}</div>

@@ -185,6 +185,7 @@ function personSheet(id) {
         <h3>나와의 일정</h3>
         ${appts.length || inbox.length ? `<ul class="feed">${appts.map(a => `<li><span class="tag">약속</span>${esc(w.people[a.person]?.topics.find(t => t.id === a.topic)?.label || '만남')} · ${a.week === data.week ? '<b>이번 주</b>' : (a.week - data.week) + '주 후'}${a.week === data.week ? `<span class="li-actions">${btn('만나기', `meeting('${a.id}')`)}</span>` : ''}</li>`).join('')}
           ${inbox.map(e => `<li><span class="tag">${({ text: '문자', call: '전화', meet: '만남' })[e.kind] || e.kind}</span>받은 연락<span class="li-actions">${btn(e.kind === 'call' ? '받기' : '수락', `incoming('${e.id}','${e.kind}')`)}${btn('거절', `action('social_inbox',{id:'${e.id}',decision:'decline'})`)}</span></li>`).join('')}</ul>` : '<p class="muted small">예정된 약속이나 대기 중인 연락 없음</p>'}
+        ${pi.elastic ? `<p class="muted small">반응 성향: ${esc(pi.elastic)}</p>` : ''}
         ${relReasons(id)}
         <h3>최근 일</h3>
         <ul class="feed">${p.events.slice(-6).reverse().map(e => `<li><span class="tag">${esc(e.day.slice(5))}</span>${esc(e.text)}</li>`).join('') || '<li class="muted">기록 없음</li>'}</ul>

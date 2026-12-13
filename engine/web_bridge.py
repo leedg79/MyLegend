@@ -316,6 +316,8 @@ def _multiplier_with_focus(d, start, days=7):
 
 
 def _change_with_bonus(r, **kw):
+    # 사람마다 다른 관계 탄성(반응 크기 × 긍정/부정 탄력, 0.5~2배)과 매번 다른 효과 크기(0.5~1.5배)
+    kw = rp.elastic(r, kw)
     if _state is not None:
         bonus = hs.relation_bonus(_state)
         if bonus != 1:
@@ -502,7 +504,7 @@ def people_info(c, d=None):
         stage = '업무 관계' if group == 'CLUB' else ('' if group == 'FAM' else rel.get('status', ''))
         out[ident] = dict(category=category, title=title, sub=sub, stage=stage, age=p.get('age'), sex=p.get('sex'),
                           club=ident.split(':')[1] if group == 'CLUB' else None, mood=_mood(mem.get(ident)),
-                          mbti=p.get('mbti'), group=group)
+                          mbti=p.get('mbti'), group=group, elastic=rp.describe_elastic(rel.get('elastic')))
     return out
 
 
@@ -549,6 +551,20 @@ def new_career_state(body):
     group1, slot = POSITIONS[pos1]
     group2 = POSITIONS[pos2][0]
     attributes = role_profile(hero_id, [group1, group2], START_OVR)
+    free_mode = False
+    custom = body.get('attrs')
+    if isinstance(custom, dict) and custom:
+        # 생성 화면에서 직접 정한 능력치(1~99). 미리보기 기본값과 하나라도 다르면 자유 모드
+        seed = 'hero-' + str(body.get('seed', ''))[:16]
+        default = role_profile(seed, [group1, group2], START_OVR)
+        chosen = {}
+        for k in attributes:
+            try:
+                chosen[k] = max(1, min(99, int(round(float(custom.get(k, default[k]))))))
+            except (TypeError, ValueError):
+                raise ValueError('능력치 값 오류')
+        free_mode = chosen != default
+        attributes = chosen
     club_country = LEAGUE_COUNTRY[club['league'][:3]]
 
     c = WeeklyCareer(name=name, position=group1, slot=slot, attributes=attributes,
@@ -566,10 +582,27 @@ def new_career_state(body):
     comp.advance(d, c, 0, False, c.social_state().date)
     d['profile'] = dict(hero_id=hero_id, nation=nation, birthday=birthday, height=height, weight=weight,
                         foot_right=foot_r, foot_left=foot_l, pos1=pos1, pos2=pos2,
-                        start_club=club_id, schema=23)
+                        start_club=club_id, schema=23, free_mode=free_mode)
     _ovr_mark(d)
     _ensure_rel(d)
     return d
+
+
+def preview(query):
+    """Creation screen: default attributes for the positions, and OVR/areas for the given attributes."""
+    from urllib.parse import parse_qs
+    q = {k: v[0] for k, v in parse_qs(query).items()}
+    pos1, pos2 = q.get('pos1'), q.get('pos2') or q.get('pos1')
+    if pos1 not in POSITIONS or pos2 not in POSITIONS:
+        raise ValueError('포지션 오류')
+    group1, _ = POSITIONS[pos1]
+    default = role_profile('hero-' + q.get('seed', '')[:16], [group1, POSITIONS[pos2][0]], START_OVR)
+    attrs = default
+    if q.get('attrs'):
+        raw = json.loads(q['attrs'])
+        attrs = {k: max(1, min(99, int(round(float(raw.get(k, default[k])))))) for k in default}
+    return dict(defaults=default, attrs=attrs, ovr=round(comp_mod.role_score(attrs, group1), 2),
+                default_ovr=round(comp_mod.role_score(default, group1), 2), areas=npc_market.hero_areas(attrs))
 
 
 def comp_leagues():
@@ -608,6 +641,8 @@ def get(path):
     try:
         if path == 'state':
             return 200, _dump(_view(_need_state()))
+        if path.startswith('preview?'):
+            return 200, _dump(preview(path.split('?', 1)[1]))
         if path == 'roster':
             return 200, _dump(server.roster_view(server.DB, _need_state()['career']['social_club_id']))
         if path == 'save':
@@ -732,6 +767,7 @@ def retire():
     career = v['records']['career']
     attrs = {r['label']: r['base'] for g in v['player']['groups'].values() for r in g}
     record = dict(
+        free_mode=bool(prof.get('free_mode')),
         hero_id=prof['hero_id'], name=v['player']['name'], nation=prof.get('nation'), birthday=prof.get('birthday'),
         positions=[prof.get('pos1'), prof.get('pos2')], height=prof.get('height'), weight=prof.get('weight'),
         retired_on=v['date'], age=v['player']['age'], final_club=v['club'], final_ovr=_ovr(v),

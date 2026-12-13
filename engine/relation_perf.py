@@ -7,7 +7,9 @@ respect = recognises your ability and achievements.
    family: intimacy, trust, respect 70-80 each; everyone else: intimacy and trust 20-40, respect 20-60.
    Existing saves are shifted by (new initial - old engine default) so earned progress is kept.
 2) Weekly performance (after each advance), positive and negative:
-   manager/assistant: per match respect += 1.2 x (rating - 6.8) + 0.4 per goal/assist; trust +0.8 if the last 4 ratings
+   (V33) rating baseline by level: youth 6.3, reserve 6.5, first team 6.8.
+   (V33) every change is scaled by the person's elasticity (size x positive/negative, 0.5-2.0) and a 0.5-1.5 random factor.
+   manager/assistant: per match respect += 1.2 x (rating - baseline) + 0.4 per goal/assist; trust +0.8 if the last 4 ratings
    are all 6.8+, -0.5 if one of them is below 6.0; training 4+ sessions +0.2, 0-1 sessions -0.3.
    domain coaches: respect += 0.25 x attribute points gained in their domain this week; trust by training attendance.
    medical: trust +0.2 per week without injury, -0.5 when injured.  director/owner: respect += 0.8 x OVR change,
@@ -52,11 +54,56 @@ def _rng(d, *parts):
 
 # ---------------------------------------------------------------- 1) initial values
 
+def _elastic_for(d, s, ident):
+    rng = _rng(d, 'elastic', ident)
+    try:
+        p = s.profile(ident)
+    except KeyError:
+        p = {}
+    size = max(.6, min(1.6, rng.gauss(1.0, .22)))
+    mbti = str(p.get('mbti') or '')
+    if len(mbti) == 4:
+        size *= 1.1 if mbti[2] == 'F' else .9
+    pos = rng.uniform(.7, 1.4)
+    neg = rng.uniform(.7, 1.4) * (1 + ((p.get('values') or {}).get('안정', 60) - 60) / 200)
+    return dict(size=round(size, 3), pos=round(pos, 3), neg=round(max(.7, min(1.5, neg)), 3))
+
+
+_noise = Random()
+
+
+def elastic(r, kw):
+    """Scale intimacy/trust/respect changes by the person's elasticity and a 0.5-1.5 random factor."""
+    e = r.get('elastic')
+    out = {}
+    for k, v in kw.items():
+        if k in ('intimacy', 'trust', 'respect') and v:
+            m = 1.0
+            if e:
+                m = max(.5, min(2.0, e['size'] * (e['pos'] if v > 0 else e['neg'])))
+            v = v * m * _noise.uniform(.5, 1.5)
+        out[k] = v
+    return out
+
+
+def describe_elastic(e):
+    if not e:
+        return ''
+    size, pos, neg = e['size'], e['size'] * e['pos'], e['size'] * e['neg']
+    a = '크게 반응하는 편' if size >= 1.15 else '덤덤한 편' if size <= .85 else '보통으로 반응'
+    b = '칭찬·좋은 일에 민감' if pos >= 1.2 else '좋은 일엔 무던' if pos <= .85 else ''
+    c = '실망·나쁜 일에 민감' if neg >= 1.2 else '나쁜 일엔 무던' if neg <= .85 else ''
+    return ' · '.join(x for x in (a, b, c) if x)
+
+
 def ensure_init(d, s):
     """s: SocialState. Returns True if anything changed."""
     st = state(d)
     changed = False
     for ident, r in s.relationships.items():
+        if 'elastic' not in r:
+            r['elastic'] = _elastic_for(d, s, ident)
+            changed = True
         if ident in st['init']:
             continue
         fam = ident.startswith('FAM')
@@ -112,10 +159,12 @@ def weekly(d, c, before, after_day, week_matches, row):
     st = state(d)
     acc = _Acc()
     club = c.social_club_id
-    ratings = [m['stats'].get('rating_sum', 0) / max(1, m['stats'].get('appearances', 1)) for m in week_matches if m['stats'].get('appearances')]
+    BASE = {0: 6.3, 1: 6.5, 2: 6.8}
+    rate = lambda m: m['stats'].get('rating_sum', 0) / max(1, m['stats'].get('appearances', 1))
+    ratings = [(rate(m), BASE.get(m.get('tier'), 6.8)) for m in week_matches if m['stats'].get('appearances')]
     goals = sum(m['stats'].get('goals', 0) for m in week_matches)
     assists = sum(m['stats'].get('assists', 0) for m in week_matches)
-    recent = [m['stats'].get('rating_sum', 0) / max(1, m['stats'].get('appearances', 1)) for m in (c.history or [])[-4:] if m['stats'].get('appearances')]
+    recent = [(rate(m), BASE.get(m.get('tier'), 6.8)) for m in (c.history or [])[-4:] if m['stats'].get('appearances')]
     sessions = int(row.get('sessions') or 0)
     gains = row.get('gains') or {}
     d_ovr = (after_ovr(d) - before['ovr']) if before.get('ovr') is not None else 0
@@ -134,13 +183,13 @@ def weekly(d, c, before, after_day, week_matches, row):
             if sessions:
                 acc.add(ident, '함께 훈련', intimacy=.1)
             if role in ('manager', 'assistant'):
-                for x in ratings:
-                    acc.add(ident, f'경기 평점 {x:.1f}', respect=1.2 * (x - 6.8))
+                for x, base in ratings:
+                    acc.add(ident, f'경기 평점 {x:.1f}(기준 {base})', respect=1.2 * (x - base))
                 if goals or assists:
                     acc.add(ident, f'{goals}골 {assists}도움', respect=.4 * (goals + assists))
-                if len(recent) >= 4 and min(recent) >= 6.8 and ratings:
-                    acc.add(ident, '4경기 연속 평점 6.8 이상', trust=.8)
-                elif ratings and recent and min(recent) < 6.0:
+                if len(recent) >= 4 and all(x >= b for x, b in recent) and ratings:
+                    acc.add(ident, '4경기 연속 기준 평점 이상', trust=.8)
+                elif ratings and recent and min(x - b for x, b in recent) < -.8:
                     acc.add(ident, '최근 부진한 경기', trust=-.5)
             if role in DOMAIN:
                 pts = sum(gains.get(k, 0) for k in DOMAIN[role])
@@ -228,7 +277,12 @@ def _apply(d, c, s, acc):
         if not total:
             continue
         r.setdefault('respect', r.get('affinity', 20))
+        old = {k: r.get(k, 0) for k in total}
         sw.change(r, **total)
+        total = {k: round(r.get(k, 0) - old[k], 2) for k in total}
+        total = {k: v for k, v in total.items() if abs(v) >= .01}
+        if not total:
+            continue
         reasons = list(dict.fromkeys(acc.why.get(ident, [])))
         entry = dict(week=c.week, person=ident, delta=total, why=' · '.join(reasons[:3]))
         st['log'].append(entry)

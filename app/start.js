@@ -108,8 +108,12 @@ window.legendStart = (function () {
     const days = Array.from({ length: 31 }, (_, i) => i + 1);
     const feet = side => [1, 2, 3, 4, 5].map(n => `<label class="seg"><input type="radio" name="foot_${side}" value="${n}" ${n === (side === 'right' ? 5 : 2) ? 'checked' : ''}><span>${n}</span></label>`).join('');
     const leagues = LEAGUE_ORDER.filter(l => clubs.some(c => c.league === l));
-    show(`<form class="sub-screen create" onsubmit="event.preventDefault();legendStart.create(${slot})">
-      <div class="sub-head"><button type="button" onclick="legendStart.title()">‹</button><h1>새 선수 만들기 <small class="muted">슬롯 ${slot}</small></h1><button class="primary" type="submit">시작하기</button></div>
+    formSeed = Math.random().toString(16).slice(2, 10);
+    attrState = null;
+    show(`<form class="sub-screen create" onsubmit="event.preventDefault();legendStart.submit(${slot})">
+      <div class="sub-head step1"><button type="button" onclick="legendStart.title()">‹</button><h1>새 선수 만들기 <small class="muted">슬롯 ${slot} · 1/2 기본 정보</small></h1><button class="primary" type="submit">다음: 능력치 ›</button></div>
+      <div class="sub-head step2" hidden><button type="button" onclick="legendStart.step(1)">‹</button><h1>능력치 정하기 <small class="muted">2/2 · 1~99 자유 입력</small> <span class="tag free-tag" hidden>자유 모드</span></h1><button class="primary" type="submit">시작하기</button></div>
+      <div class="attr-step" hidden></div>
       <div class="create-grid">
         <section class="panel">
           <label class="row">이름<input name="name" maxlength="24" required placeholder="선수 이름" autocomplete="off"></label>
@@ -138,6 +142,70 @@ window.legendStart = (function () {
     const list = clubs.filter(c => c.league === league).sort((a, b) => a.name.localeCompare(b.name));
     sel.innerHTML = list.map(c => `<option value="${c.id}" ${c.id === pick ? 'selected' : ''}>${e(c.name)}</option>`).join('');
   }
+  // ---------------------------------------------------------- 능력치 자유 입력 (2단계)
+  let formSeed = '', attrState = null, previewTimer = null;
+  const ATTR_GROUPS = {
+    기술: [['touch', '퍼스트터치'], ['dribble', '드리블'], ['kick', '킥 테크닉'], ['shooting', '슈팅'], ['heading', '헤딩'], ['tackle', '태클'], ['step', '스텝']],
+    정신: [['vision', '시야'], ['decisions', '판단력'], ['concentration', '집중력'], ['composure', '침착성'], ['creativity', '창의성'], ['leadership', '리더십']],
+    신체: [['pace', '주력'], ['acceleration', '가속력'], ['agility', '민첩성'], ['strength', '힘'], ['stamina', '지구력'], ['recovery', '회복력'], ['jump', '탄력']],
+  };
+  function positions() {
+    const f = new FormData(document.querySelector('.create'));
+    return [f.get('pos1'), f.get('pos2') || f.get('pos1')];
+  }
+  function step(n) {
+    const root = document.querySelector('.create');
+    root.querySelector('.step1').hidden = n !== 1;
+    root.querySelector('.step2').hidden = n !== 2;
+    root.querySelector('.create-grid').hidden = n !== 1;
+    root.querySelector('.attr-step').hidden = n !== 2;
+  }
+  async function submit(slot) {
+    const root = document.querySelector('.create');
+    if (!root.querySelector('.attr-step').hidden) return create(slot);
+    if (!new FormData(root).get('name').trim()) return alert('이름을 입력하세요.');
+    const pos = positions().join('/');
+    if (!attrState || attrState.pos !== pos) {
+      const pv = await legendApi(`preview?pos1=${pos.split('/')[0]}&pos2=${pos.split('/')[1]}&seed=${formSeed}`);
+      attrState = { pos, defaults: pv.defaults, attrs: { ...pv.defaults }, pv };
+    }
+    renderAttrStep();
+    step(2);
+  }
+  function renderAttrStep() {
+    const st = attrState, el = document.querySelector('.attr-step');
+    const col = ([g, rows]) => `<section class="panel"><h2>${g}</h2>${rows.map(([k, label]) => {
+      const v = st.attrs[k], d = st.defaults[k];
+      return `<div class="attr-in"><span>${label}</span><button type="button" onclick="legendStart.bump('${k}',-1)">−</button>
+        <input type="number" min="1" max="99" value="${v}" data-k="${k}" onchange="legendStart.setAttr('${k}',this.value)">
+        <button type="button" onclick="legendStart.bump('${k}',1)">+</button><small class="${v > d ? 'up' : v < d ? 'down' : ''}">${v !== d ? (v > d ? '+' : '') + (v - d) : ''}</small></div>`;
+    }).join('')}</section>`;
+    el.innerHTML = `<div class="attr-grid">${Object.entries(ATTR_GROUPS).map(col).join('')}
+      <section class="panel attr-prev"><h2>미리보기</h2>
+        <div class="prev-ovr">OVR <b>${st.pv.ovr.toFixed(2)}</b> <small class="muted">기본 ${st.pv.default_ovr.toFixed(2)}</small></div>
+        <div class="radar-box">${typeof radar === 'function' ? radar(st.pv.areas, {}, 170) : ''}</div>
+        <div class="actions col-actions"><button type="button" onclick="legendStart.allAttr(5)">전체 +5</button><button type="button" onclick="legendStart.allAttr(-5)">전체 −5</button><button type="button" onclick="legendStart.resetAttr()">되돌리기</button></div>
+        <p class="muted small">기본값은 포지션에 맞춘 OVR 58 수준입니다. 하나라도 바꾸면 ‘자유 모드’로 기록됩니다.</p></section></div>`;
+    const changed = Object.keys(st.defaults).some(k => st.attrs[k] !== st.defaults[k]);
+    document.querySelector('.create .free-tag').hidden = !changed;
+  }
+  function setAttr(k, v) {
+    attrState.attrs[k] = Math.max(1, Math.min(99, Math.round(Number(v) || 1)));
+    refreshPreview();
+  }
+  function bump(k, d) { setAttr(k, attrState.attrs[k] + d); }
+  function allAttr(d) { for (const k in attrState.attrs) attrState.attrs[k] = Math.max(1, Math.min(99, attrState.attrs[k] + d)); refreshPreview(); }
+  function resetAttr() { attrState.attrs = { ...attrState.defaults }; refreshPreview(); }
+  function refreshPreview() {
+    renderAttrStep();
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(async () => {
+      const [p1, p2] = attrState.pos.split('/');
+      attrState.pv = await legendApi(`preview?pos1=${p1}&pos2=${p2}&seed=${formSeed}&attrs=${encodeURIComponent(JSON.stringify(attrState.attrs))}`);
+      renderAttrStep();
+    }, 180);
+  }
+
   async function create(slot) {
     const f = new FormData(document.querySelector('.create'));
     const pad = n => String(n).padStart(2, '0');
@@ -148,10 +216,10 @@ window.legendStart = (function () {
       height: Number(f.get('height')), weight: Number(f.get('weight')),
       foot_right: Number(f.get('foot_right')), foot_left: Number(f.get('foot_left')),
       pos1: f.get('pos1'), pos2: f.get('pos2') || null, club: f.get('club'),
+      seed: formSeed, attrs: attrState?.attrs,
     };
     if (!body.name) return alert('이름을 입력하세요.');
-    const btnStart = document.querySelector('.create button[type=submit]');
-    btnStart.disabled = true;
+    document.querySelectorAll('.create button[type=submit]').forEach(b => b.disabled = true);
     let made = null, failed = null, introDone = false;
     const enterIfReady = () => {
       if (failed) { alert(failed); form(slot); return; }
@@ -168,7 +236,7 @@ window.legendStart = (function () {
       const list = await legendEngine.archive();
       show(`<div class="sub-screen"><div class="sub-head"><button onclick="legendStart.title()">‹</button><h1>아카이브 <small class="muted">은퇴한 선수 ${list.length}명</small></h1></div>
         <div class="archive-grid">${list.map((r, i) => `<div class="slot" onclick="legendStart.record(${i})">${facePortrait(r.hero_id, 'slot-face no-face-edit', r.name)}
-          <div class="slot-info"><b>${e(r.name)}</b><br><small>${e(r.final_club)} · ${r.age}세 은퇴 · ${e(r.retired_on)}</small><br><small>${r.totals.apps ?? 0}경기 ${r.totals.goals ?? 0}골 ${r.totals.assists ?? 0}도움</small></div></div>`).join('') || '<p class="muted">은퇴한 선수가 없습니다. 게임 안의 시스템 > 설정에서 은퇴할 수 있습니다.</p>'}</div></div>`);
+          <div class="slot-info"><b>${e(r.name)}</b>${r.free_mode ? ' <span class="tag">자유 모드</span>' : ''}<br><small>${e(r.final_club)} · ${r.age}세 은퇴 · ${e(r.retired_on)}</small><br><small>${r.totals.apps ?? 0}경기 ${r.totals.goals ?? 0}골 ${r.totals.assists ?? 0}도움</small></div></div>`).join('') || '<p class="muted">은퇴한 선수가 없습니다. 게임 안의 시스템 > 설정에서 은퇴할 수 있습니다.</p>'}</div></div>`);
       window.__archive = list;
     });
   }
@@ -247,6 +315,6 @@ window.legendStart = (function () {
     legendIntro.preload().catch(() => {});
   }
 
-  return { boot, title, slots, load, removeSlot, newGame, overwrite, form, fillClubs, create, archive, record, deleteRecord, settings, faces, importSaveFile, importDb, toTitle, currentSlot: () => currentSlot };
+  return { boot, title, slots, load, removeSlot, newGame, overwrite, form, fillClubs, create, submit, step, setAttr, bump, allAttr, resetAttr, archive, record, deleteRecord, settings, faces, importSaveFile, importDb, toTitle, currentSlot: () => currentSlot };
 })();
 document.addEventListener('DOMContentLoaded', () => legendStart.boot());
