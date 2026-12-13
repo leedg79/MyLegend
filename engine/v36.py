@@ -85,7 +85,7 @@ def prune_offers(d, c):
 # The engine checks `hours_used + h > 6` in many places, so the week starts with hours_used = 6 - free.
 DAY_FREE = dict(club=8, match=8, weekend=16, injured=12)
 SESSION_HOURS = 2
-REST_BLOCK, REST_FATIGUE = 8, 2.0       # each unused 8 hours at the end of the week: fatigue -2 (provisional)
+REST_BLOCK, REST_FATIGUE = 8, 1.0       # each 8 unused hours of match-free weekend days: fatigue -1 (max -4 a week)
 WEEK_GAIN_CAP = 7.0                      # most intimacy one person can give per week through interactions
 SAME_WEEK_FACTOR = .5                    # 2nd and later interactions with the same person in a week
 
@@ -233,7 +233,10 @@ def before_action(d, c, path, body):
     if path == 'advance':
         t = time_state(d)
         start_week(d, c)
-        t['unused'] = max(0, t['free'] - spent(d, c))
+        # only time left on match-free weekend days counts as rest; hours spent are taken from weekdays first
+        days = week_days(d, c)
+        weekend = sum(x['free'] for x in days if x['kind'] == 'weekend')
+        t['unused'] = max(0, min(weekend, t['free'] - spent(d, c)))
     _ctx['week'] = c.week
 
 

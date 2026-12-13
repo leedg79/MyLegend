@@ -107,10 +107,10 @@ def _friend(s):
 
 def _trigger_D(d, c, s, rng):
     friends = _friend(s)
-    if not friends or s.cash < 5000:
+    if not friends or s.cash < 800:
         return None
     giver = friends[0] if rng.random() < .6 else rng.choice(friends)
-    amount = int(max(2000, min(60000, s.cash * rng.uniform(.2, .4))) // 1000 * 1000)
+    amount = int(max(200, min(60000, s.cash * rng.uniform(.2, .4))) // 100 * 100)
     quality = rng.choices(['sound', 'risky', 'scam'], [.45, .38, .17])[0]
     return dict(giver=giver, facts=dict(amount=amount, quality=quality, **QD.D_TEXT[quality]))
 
@@ -118,10 +118,11 @@ def _trigger_D(d, c, s, rng):
 def _trigger_E(d, c, s, rng):
     import career_market as cm
     m = cm.market_state(d, c)
-    known = s.fame >= 8 or m.get('recognition', 0) >= 5 or m.get('tier', 0) >= 1
+    apps = sum(1 for x in (c.history or []) if (x.get('stats') or {}).get('appearances'))
+    known = s.fame >= 8 or m.get('recognition', 0) >= 5 or m.get('tier', 0) >= 1 or apps >= 6   # youth: local press after a few games
     bad = [x for x in (c.history or [])[-3:] if (x.get('stats') or {}).get('appearances')]
     slump = bool(bad) and sum((x['stats'].get('rating_sum', 0) / max(1, x['stats'].get('appearances', 1))) for x in bad) / len(bad) < 6.4
-    if not known or (not slump and rng.random() > .5):
+    if not known or (not slump and rng.random() > .7):
         return None
     src = rng.choices(['misquote', 'insider', 'rival'], [.4, .3, .3])[0]
     headline = QD.TEMPLATES['E']['headlines'][src].format(name=c.name)
@@ -155,7 +156,7 @@ def _trigger_A(d, c, s, rng):
                                         cause_rough=QD.A_TEXT['rough'][cause], coach_view=QD.A_TEXT['coach'][cause]))
 
 
-TRIGGERS = dict(D=(_trigger_D, .10), E=(_trigger_E, .08), A=(_trigger_A, .30))
+TRIGGERS = dict(D=(_trigger_D, .25), E=(_trigger_E, .20), A=(_trigger_A, .45))
 
 
 def weekly(d, c):
