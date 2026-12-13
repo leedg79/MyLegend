@@ -17,7 +17,7 @@
   const hooks = { progress() {}, ready() {}, fatal() {}, needDb() {} };
 
   function startWorker() {
-    worker = new Worker('app/worker.mjs?v=80b13d1404', { type: 'module' });
+    worker = new Worker('app/worker.mjs?v=b0e29ec37f', { type: 'module' });
     worker.onmessage = ev => {
       const m = ev.data;
       if (m.type === 'reply') { const w = waiting.get(m.id); waiting.delete(m.id); w && w(m); }
@@ -194,7 +194,7 @@
     }
   }).observe(document.documentElement, { childList: true, subtree: true });
 
-  const faceKey = id => String(id).replace(/:/g, '_');
+  const faceKey = id => String(id).replace(/^PLY:/, '').replace(/:/g, '_');   // V36: real-player contacts use the player's own face
   window.faceKey = faceKey;
   window.facePortrait = (id, cls = 'face-thumb', name = '') =>
     `<img class="${cls} face" data-face="${escText(faceKey(id))}" data-name="${escText(name)}" src="${FALLBACK}" alt="">`;

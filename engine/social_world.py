@@ -5,7 +5,7 @@ import skill_progress as sp
 import dialogue_engine as de
 
 TOPICS={'lunch':('점심 식사',2,25),'dinner':('저녁 식사',2,50),'cafe':('카페',1,10),'training':('개인 훈련',2,0),'advice':('커리어 상담',1,0),'therapy':('심리 상담',1,60),'contract':('계약 상담',1,0),'interview':('인터뷰',1,0),'finance':('자산 상담',1,0),'date':('데이트',2,40),'travel':('여행',6,200),'family':('가족 방문',2,20),'hobby':('취미 활동',2,20)}
-GRID={'FAM':['family'],'FRD':['hobby'],'CLUB':['advice','training'],'WFC':['training'],'AGT':['contract','advice'],'DOC':['therapy','training'],'LAW':['finance'],'BIZ':['finance'],'MED':['interview'],'SPM':['training'],'SPF':['training']}
+GRID={'PLY':['training','hobby'],'FAM':['family'],'FRD':['hobby'],'CLUB':['advice','training'],'WFC':['training'],'AGT':['contract','advice'],'DOC':['therapy','training'],'LAW':['finance'],'BIZ':['finance'],'MED':['interview'],'SPM':['training'],'SPF':['training']}
 CHAINS={'CLUB':('신뢰를 쌓는 훈련','training','훈련 20회','sessions',20,'teamwork'),'AGT':('커리어 계획','advice','경기 3회 출전','appearances',3,'confidence'),'DOC':('꾸준한 자기관리','training','훈련 20회','sessions',20,'discipline'),'WFC':('함께 성장하기','training','경기 3회 출전','appearances',3,'teamwork')}
 
 def state(d):
@@ -73,7 +73,8 @@ def weekly(d,s,week,sessions=0,appearances=0,seed=41):
         if not r.get('active'):continue
         r,m=person(w,s,i);de.cool(m);days=(s.date-__import__('datetime').date.fromisoformat(r['last'])).days
         if days>28:change(r,intimacy=-.35,trust=-.08)
-        m['active']=r['intimacy']>=55 or r['status'] in ('가족','연인','약혼','배우자');active.append(i)
+        m['active']=r['intimacy']>=55 or r['status'] in ('가족','연인','약혼','배우자')
+        if not (i.startswith('PLY:') and r['intimacy']<30):active.append(i)   # V36: barely-known players do not send messages
     for a in w['appointments']:
         if a['status']=='booked' and a['week']<week:
             a['status']='missed'

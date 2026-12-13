@@ -24,11 +24,12 @@ MENUS = {
     'TUT': ['tutor_enroll', 'language_check'],
     'MED': ['interview'],
     'BIZ': ['invest_talk', 'collab'],
-    'ACT': ['promo', 'hangout'], 'MOD': ['promo', 'hangout'], 'SNG': ['promo', 'hangout'],
-    'SPM': ['workout', 'promo'], 'SPF': ['workout', 'promo'], 'WFC': ['workout', 'hangout'],
-    'CIV': ['hangout', 'counsel'],
+    'ACT': ['promo', 'hangout', 'invite'], 'MOD': ['promo', 'hangout', 'invite'], 'SNG': ['promo', 'hangout', 'invite'],
+    'SPM': ['workout', 'promo', 'invite'], 'SPF': ['workout', 'promo', 'invite'], 'WFC': ['workout', 'hangout', 'invite'],
+    'CIV': ['hangout', 'counsel', 'invite'],
     'FAM': ['counsel', 'invite', 'support'],
     'FRD': ['hangout', 'counsel', 'invite'],
+    'PLY': ['train_together', 'hangout', 'counsel', 'invite'],
 }
 LABELS = {
     'agent_sign': '에이전트 계약 요청', 'market_probe': '이적 시장 타진', 'renewal_talk': '재계약 협상 요청',
@@ -38,11 +39,12 @@ LABELS = {
     'interview': '인터뷰 응하기', 'invest_talk': '투자 상담', 'collab': '광고·협업 제안',
     'promo': '홍보 협업', 'hangout': '같이 놀기 (2시간)', 'workout': '함께 운동 (2시간)',
     'counsel': '고민 상담', 'invite': '경기 초대', 'support': '생활 지원 요청',
+    'train_together': '함께 개인 훈련 (2시간)',
 }
 COOLDOWN = {'agent_sign': 4, 'market_probe': 8, 'renewal_talk': 8, 'sponsor_search': 8, 'image': 4, 'rehab': 2,
             'condition': 1, 'hire_medical': 4, 'contract_review': 2, 'hire_legal': 4, 'tutor_enroll': 4,
             'language_check': 1, 'interview': 3, 'invest_talk': 4, 'collab': 8, 'promo': 6, 'hangout': 1,
-            'workout': 1, 'counsel': 2, 'invite': 4, 'support': 12}
+            'workout': 1, 'counsel': 2, 'invite': 4, 'support': 12, 'train_together': 1}
 HOURS = {'rehab': 2, 'condition': 1, 'hangout': 2, 'workout': 2, 'counsel': 1, 'invite': 0}
 PROBE_WEEKS = 8
 
@@ -70,7 +72,26 @@ def _cool_id(s, ident, kind):
 
 def family_role(s, p):
     diff = p['age'] - s.age
-    return 'grand' if diff >= 40 else 'parent' if diff >= 18 else 'sibling'
+    return 'grand' if diff >= 40 else 'parent' if diff >= 18 else 'sibling' if diff > 0 else 'sibling_young'
+
+
+def _fill(text, p):
+    """{me}: how an older sibling calls themself, {bro}: how a younger one calls the hero (the hero is male)."""
+    me = '형' if p.get('sex') == 'M' else '누나'
+    bro = '형' if p.get('sex') == 'M' else '오빠'
+    gp = '할아버지' if p.get('sex') == 'M' else '할머니'
+    return text.replace('{me}', me).replace('{bro}', bro).replace('{gp}', gp)
+
+
+def _say(d, p, lines, rng):
+    """Pick a line this person has not said in their last few results."""
+    said = state(d).setdefault('said', {}).setdefault(p['id'], [])
+    lines = [_fill(x, p) for x in lines]
+    fresh = [x for x in lines if x not in said] or lines
+    text = rng.choice(fresh)
+    said.append(text)
+    del said[:-8]
+    return text
 
 
 def probe_active(d, c):
@@ -89,8 +110,12 @@ def public(d, c):
             items = MENUS[g]
             if g == 'AGT' and s.contracts.get('agent') != ident:
                 items = ['agent_sign', 'image']      # 내 에이전트가 아니면 계약 요청과 상담만
-            if g == 'FAM' and family_role(s, s.profile(ident)) == 'sibling':
+            if g == 'FAM' and family_role(s, s.profile(ident)) in ('sibling', 'sibling_young'):
                 items = [k for k in items if k != 'support']
+            if g == 'PLY':
+                p = s.profile(ident)
+                # 같은 팀 동료는 경기 초대가 의미 없고, 다른 팀 선수와는 개인 훈련을 같이 하지 않는다
+                items = [k for k in items if k != ('invite' if p.get('club') == c.social_club_id else 'train_together')]
             menus[ident] = [dict(kind=k, label=LABELS[k], wait=_wait(w, _cool_id(s, ident, k), k, c.week)) for k in items]
     return dict(menus=menus, last=w['last'], probe=probe_active(d, c))
 
@@ -151,13 +176,13 @@ def _agent_sign(d, c, s, r, mem, p, rng):
         return None, '불가', '이미 다른 에이전트와 계약 중이시잖아요. 정리되면 다시 이야기하시죠.'
     if not _chance(r, mem, p, .30 + s.fame / 200, rng):
         sw.change(r, intimacy=-.5)
-        return True, '거절', '아직은 함께하기 이르다고 봅니다. 조금 더 성장한 모습을 보여 주세요.'
+        return True, '거절', _say(d, p, R['agent_refuse'], rng)
     s.contracts['agent'] = p['id']
     m = cm.market_state(d, c)
     rep, _, _ = cm.scouting_for(m, c, c.social_club_id)
     m['renewal'] = {'club': c.social_club_id, 'options': [cm.terms_for(c, c.social_club_id, rep, 0, x) for x in (.6, .75, .9)]}
     sw.change(r, trust=3, intimacy=1)
-    return True, '계약', '좋습니다. 오늘부터 제가 선수님 커리어를 맡겠습니다. 구단과 계약 조건부터 정리해 두었어요. 축구 > 계약에서 확인해 주세요.'
+    return True, '계약', _say(d, p, R['agent_sign'], rng) + ' 구단과 계약 조건부터 정리해 두었어요. 축구 > 계약에서 확인해 주세요.'
 
 
 def _is_my_agent(s, p):
@@ -168,7 +193,7 @@ def _market_probe(d, c, s, r, mem, p, rng):
     if c.age < 18:
         return None, '불가', '규정상 만 18세 전에는 이적 협상을 시작할 수 없습니다. 지금은 성장에 집중하시죠.'
     state(d)['probe_until'] = c.week + PROBE_WEEKS
-    return True, '진행', f'관심 있는 구단들에 조용히 의사를 타진해 보겠습니다. 앞으로 {PROBE_WEEKS}주 동안 제안이 들어올 가능성이 높아집니다.'
+    return True, '진행', _say(d, p, R['probe'], rng).format(weeks=PROBE_WEEKS)
 
 
 def _renewal_talk(d, c, s, r, mem, p, rng):
@@ -181,8 +206,8 @@ def _renewal_talk(d, c, s, r, mem, p, rng):
         reasons = cm.renewal_reasons(cm.true_score(c.attributes, c.position), base['ovr'], cm.hero_value(d, c, rep), base['value'], e.annual_salary, 0, 0, m['tier'] > base['tier'])
     if not e.contract or e.contract['end_year'] - s.date.year <= 1 or reasons:
         m['renewal'] = {'club': c.social_club_id, 'options': [cm.terms_for(c, c.social_club_id, rep, 0, x) for x in (.6, .75, .9)]}
-        return True, '제안 확보', '구단과 이야기해서 새 조건 세 가지를 받아 왔습니다. 축구 > 계약에서 비교해 보세요.'
-    return True, '보류', '지금 계약을 바꿀 명분이 약합니다. 성장이나 출전 기록이 더 쌓이면 다시 밀어붙이죠.'
+        return True, '제안 확보', _say(d, p, R['renew_ok'], rng)
+    return True, '보류', _say(d, p, R['renew_hold'], rng)
 
 
 def _sponsor_search(d, c, s, r, mem, p, rng):
@@ -191,19 +216,19 @@ def _sponsor_search(d, c, s, r, mem, p, rng):
     if m.get('sponsor') or e.ads:
         return None, '진행 중', '이미 검토 중인 스폰서가 있습니다. 그것부터 결정하시죠.'
     if s.fame < 10 and m['recognition'] < 10:
-        return True, '보류', '아직 인지도가 부족해서 브랜드들이 관심을 보이지 않네요. 경기에서 이름을 알려 주세요.'
+        return True, '보류', _say(d, p, R['sponsor_low'], rng)
     if not _chance(r, mem, p, .25 + s.fame / 150, rng):
-        return True, '실패', '몇 곳에 연락해 봤는데 이번에는 반응이 없었습니다.'
+        return True, '실패', _say(d, p, R['sponsor_fail'], rng)
     m['sponsor'] = {'brand': rng.choice(['신생 스포츠웨어', '스포츠 음료 브랜드', '축구화 브랜드', '헬스케어 브랜드']), 'industry': 'sportswear',
                     'annual': sponsor_quote(s.fame, m['recognition'], m['fan_count'], 50, 70)}
-    return True, '제안 확보', f'{m["sponsor"]["brand"]}에서 연 €{round(m["sponsor"]["annual"]):,} 조건을 제시했습니다. 축구 > 계약에서 확인하세요.'
+    return True, '제안 확보', _say(d, p, R['sponsor_ok'], rng).format(brand=m['sponsor']['brand'], annual=f"{round(m['sponsor']['annual']):,}")
 
 
 def _image(d, c, s, r, mem, p, rng):
     m = cm.market_state(d, c)
     m['recognition'] = round(m['recognition'] + .5, 2)
     tips = ['SNS는 경기 이야기 위주로, 사생활은 아끼세요.', '인터뷰에서는 동료 이야기를 먼저 꺼내는 게 좋습니다.', '지금은 실력으로 이름을 알릴 때입니다. 과한 노출은 피하죠.']
-    return True, '상담', rng.choice(tips)
+    return True, '상담', _say(d, p, R['image'], rng)
 
 
 def _rehab(d, c, s, r, mem, p, rng):
@@ -214,7 +239,7 @@ def _rehab(d, c, s, r, mem, p, rng):
     s.injury_days -= cut
     if s.injury_days <= 0:
         s.injury_days, s.injured = 0, False
-    return True, '진행', f'재활 세션으로 회복 기간이 {cut}일 줄었습니다.'
+    return True, '진행', _say(d, p, R['rehab'], rng).format(cut=cut)
 
 
 def _condition(d, c, s, r, mem, p, rng):
@@ -223,7 +248,7 @@ def _condition(d, c, s, r, mem, p, rng):
     e.stress = max(0, e.stress - 6)
     e.happiness = min(100, e.happiness + 2)
     economy_save(s, e)
-    return True, '완료', '근육 긴장이 많이 풀렸네요. 수면 시간만 지켜 주세요.'
+    return True, '완료', _say(d, p, R['condition'], rng)
 
 
 def _hire(role):
@@ -234,7 +259,7 @@ def _hire(role):
         except Exception as ex:
             return None, '불가', f'지금은 계약할 수 없습니다: {ex}'
         s.__dict__.update(c.social_state().__dict__)
-        return True, '계약', '좋습니다. 오늘부터 전담으로 맡겠습니다.'
+        return True, '계약', _say(d, p, R['hire'], rng)
     return run
 
 
@@ -275,13 +300,13 @@ def _interview(d, c, s, r, mem, p, rng):
         e.stress = min(100, e.stress + 5)
         economy_save(s, e)
         sw.change(r, trust=-1)
-        return True, '말실수', '기사가 생각보다 자극적으로 나갔네요. 다음엔 표현을 조금 더 다듬어 보죠.'
+        return True, '말실수', _say(d, p, R['interview_bad'], rng)
     gain = 1.5 + s.fame / 40
     m['recognition'] = round(m['recognition'] + gain, 2)
     if pub:
         pub['recognition'] = m['recognition']
     sw.change(r, trust=1, intimacy=.5)
-    return True, '좋은 반응', f'인터뷰 반응이 좋습니다. 인지도가 {gain:.1f} 올랐어요.'
+    return True, '좋은 반응', _say(d, p, R['interview_ok'], rng).format(gain=f'{gain:.1f}')
 
 
 def _invest_talk(d, c, s, r, mem, p, rng):
@@ -296,30 +321,31 @@ def _collab(d, c, s, r, mem, p, rng):
     if m.get('sponsor'):
         return None, '진행 중', '이미 검토 중인 광고 건이 있다고 들었어요. 그 건이 끝나면 다시 이야기하죠.'
     if s.fame < 15 or not _chance(r, mem, p, .2 + s.fame / 150, rng):
-        return True, '보류', '좋은 제안이지만 아직은 시기가 아닌 것 같아요. 조금 더 알려지면 꼭 같이 해요.'
+        return True, '보류', _say(d, p, R['collab_hold'], rng)
     m['sponsor'] = {'brand': f'{p["name"]}의 브랜드', 'industry': 'business', 'annual': sponsor_quote(s.fame, m['recognition'], m['fan_count'], 45, 60) * .6}
     return True, '제안', f'제 브랜드 광고 모델을 맡아 주세요. 연 €{round(m["sponsor"]["annual"]):,}입니다. 축구 > 계약에서 승인할 수 있어요.'
 
 
 def _promo(d, c, s, r, mem, p, rng):
     if not _chance(r, mem, p, .35, rng):
-        return True, '거절', '이번에는 일정이 맞지 않네요. 다음에 기회가 되면 같이 해요.'
+        return True, '거절', _say(d, p, R['promo_no'], rng)
     m = cm.market_state(d, c)
     gain = 1 + p.get('fame', 0) / 40
     m['recognition'] = round(m['recognition'] + gain, 2)
     sw.change(r, intimacy=1)
-    return True, '성공', f'같이 올린 게시물 반응이 좋아요. 인지도가 {gain:.1f} 올랐습니다.'
+    return True, '성공', _say(d, p, R['promo_ok'], rng).format(gain=f'{gain:.1f}')
 
 
 def _relax(stress, happy, hours, text):
-    def run(d, c, s, r, mem, p, rng):
+    def run(d, c, s, r, mem, p, rng, text=text):
+        text = text or HANGOUT
         _use_hours(s, hours)
         e = economy_state(s)
         e.stress = max(0, e.stress - stress)
         e.happiness = min(100, e.happiness + happy)
         economy_save(s, e)
         sw.change(r, intimacy=1.5, trust=.5)
-        return True, '즐거운 시간', rng.choice(text)
+        return True, '즐거운 시간', _say(d, p, text, rng)
     return run
 
 
@@ -331,7 +357,15 @@ def _workout(d, c, s, r, mem, p, rng):
     e.stress = max(0, e.stress - 3)
     economy_save(s, e)
     sw.change(r, intimacy=1, respect=.5)
-    return True, '완료', '같이 땀 흘리니까 확실히 다르네요. (지구력·민첩성 경험치 +3)'
+    return True, '완료', _say(d, p, R['workout'], rng)
+
+
+def _train_together(d, c, s, r, mem, p, rng):
+    _use_hours(s, 2)
+    for k in ('touch', 'kick'):
+        c.axp[k] += 2
+    sw.change(r, intimacy=1, respect=.5)
+    return True, '완료', _say(d, p, R['train_together'], rng)
 
 
 def _counsel(d, c, s, r, mem, p, rng):
@@ -342,23 +376,33 @@ def _counsel(d, c, s, r, mem, p, rng):
     e.happiness = min(100, e.happiness + 3)
     economy_save(s, e)
     sw.change(r, intimacy=1, trust=1)
-    return True, '위로', rng.choice(_family_lines(s, p, 'counsel') or COUNSEL.get(p.get('group'), COUNSEL['other']))
+    return True, '위로', _say(d, p, _family_lines(s, p, 'counsel') or COUNSEL.get(p.get('group'), COUNSEL['other']), rng)
+
+
+INVITE_KIND = {'PLY': 'athlete', 'ACT': 'celeb', 'MOD': 'celeb', 'SNG': 'celeb', 'SPM': 'athlete', 'SPF': 'athlete', 'WFC': 'athlete', 'CIV': 'CIV'}
 
 
 def _invite(d, c, s, r, mem, p, rng):
+    g = p.get('group')
+    kind = INVITE_KIND.get(g)
+    # 지인은 친밀도에 따라 수락 여부가 갈린다(가족·친구는 항상 온다).
+    if g not in ('FAM', 'FRD') and rng.random() >= min(.95, .40 + r['intimacy'] / 100):
+        sw.change(r, intimacy=-.3)
+        return True, '거절', _say(d, p, DECLINE.get(kind, DECLINE['other']), rng)
     e = economy_state(s)
     e.happiness = min(100, e.happiness + 4)
     economy_save(s, e)
     sw.change(r, intimacy=2, trust=.5)
-    return True, '수락', rng.choice(_family_lines(s, p, 'invite') or INVITE.get(p.get('group'), INVITE['other']))
+    pool = _family_lines(s, p, 'invite') or INVITE.get(g) or INVITE.get(kind) or INVITE['other']
+    return True, '수락', _say(d, p, pool, rng)
 
 
 FAMILY_LINES = {
     ('parent', 'counsel'): ['힘들 땐 언제든 집에 와. 엄마 아빠는 항상 네 편이야.', '결과보다 네가 다치지 않는 게 더 중요해.', '너무 혼자 짊어지지 마. 잘 먹고 잘 자는 게 먼저다.', '네 나이 때는 흔들리는 게 당연해. 천천히 가도 돼.'],
-    ('grand', 'counsel'): ['허허, 우리 강아지 고생이 많구나. 할아버지는 네가 공 차는 것만 봐도 좋다.', '세상일 다 지나가게 돼 있어. 몸 상하지 않게 해라.', '이기고 지는 건 다 한때다. 사람이 먼저야.'],
-    ('sibling', 'counsel'): ['야, 너 충분히 잘하고 있어. 누나가 보증한다.', '힘들면 그냥 나한테 다 말해. 엄마한테는 비밀로 해 줄게.', '너 요즘 얼굴 반쪽이야. 맛있는 거 사 줄 테니까 나와.', '그 정도면 누구라도 힘들지. 털어놔서 다행이다.'],
+    ('grand', 'counsel'): ['허허, 우리 강아지 고생이 많구나. {gp}는 네가 공 차는 것만 봐도 좋다.', '세상일 다 지나가게 돼 있어. 몸 상하지 않게 해라.', '이기고 지는 건 다 한때다. 사람이 먼저야.'],
+    ('sibling', 'counsel'): ['야, 너 충분히 잘하고 있어. {me}가 보증한다.', '힘들면 그냥 나한테 다 말해. 엄마한테는 비밀로 해 줄게.', '너 요즘 얼굴 반쪽이야. 맛있는 거 사 줄 테니까 나와.', '그 정도면 누구라도 힘들지. 털어놔서 다행이다.'],
     ('parent', 'invite'): ['꼭 갈게! 관중석에서 제일 크게 응원할 거야.', '휴가 내서라도 간다. 다치지만 마라.', '네 유니폼 입고 갈게. 부끄러워하지 마라.'],
-    ('grand', 'invite'): ['허허, 할아버지가 직접 가서 봐야지. 표 꼭 챙겨 놔라.', '동네 사람들한테 자랑 좀 해야겠다. 다 같이 가마.'],
+    ('grand', 'invite'): ['허허, {gp}가 직접 가서 봐야지. 표 꼭 챙겨 놔라.', '동네 사람들한테 자랑 좀 해야겠다. 다 같이 가마.'],
     ('sibling', 'invite'): ['당연히 가지! 골 넣으면 세리머니 나한테 해라.', '친구들 데리고 갈게. 사인 유니폼 하나만 챙겨 줘.', '응원 피켓 만들어 갈 거야. 각오해.'],
 }
 COUNSEL = {
@@ -394,6 +438,24 @@ HANDLERS = dict(
     rehab=_rehab, condition=_condition, hire_medical=_hire('medical'), contract_review=_contract_review, hire_legal=_hire('legal'),
     tutor_enroll=_tutor_enroll, language_check=_language_check, interview=_interview, invest_talk=_invest_talk, collab=_collab,
     promo=_promo, workout=_workout,
-    hangout=_relax(6, 4, 2, ['오늘 진짜 재밌었다. 다음에 또 보자!', '덕분에 머리가 좀 맑아졌어.', '역시 너랑 놀면 시간 가는 줄 모르겠다.']),
-    counsel=_counsel, invite=_invite, support=_support,
+    hangout=_relax(6, 4, 2, None),
+    counsel=_counsel, invite=_invite, support=_support, train_together=_train_together,
 )
+
+
+# ---------------------------------------------------------------- V36 extra lines
+def _merge():
+    import talk_lines as X
+    for k, v in X.FAMILY_LINES.items():
+        cur = FAMILY_LINES.setdefault(k, [])
+        cur.extend(x for x in v if x not in cur)
+    for src, dst in ((X.COUNSEL, COUNSEL), (X.INVITE, INVITE)):
+        for k, v in src.items():
+            cur = dst.setdefault(k, [])
+            cur.extend(x for x in v if x not in cur)
+    globals()['DECLINE'] = X.DECLINE
+    globals()['R'] = X.RESULTS
+    globals()['HANGOUT'] = X.HANGOUT
+
+
+_merge()

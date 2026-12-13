@@ -21,7 +21,10 @@ import dialogue_engine as de
 def voice(p, hero_age, intimacy):
     g, diff = p.get('group'), p.get('age', hero_age) - hero_age
     if g == 'FAM':
-        return ('grand', 'polite') if diff >= 40 else ('family', 'polite') if diff >= 18 else ('sibling', 'casual')
+        # V36: younger siblings have their own voice (they never talk like an elder)
+        return ('grand', 'polite') if diff >= 40 else ('family', 'polite') if diff >= 18 else ('sibling', 'casual') if diff > 0 else ('sibling_young', 'casual')
+    if g == 'PLY':
+        return ('teammate', 'polite') if diff >= 2 else ('teammate', 'casual') if diff > -2 else ('teammate_junior', 'casual')
     if g == 'CLUB':
         return 'club', 'polite'
     if g in ('FRD', 'WFC') or (g in ('CIV', 'SPM', 'SPF', 'ACT', 'MOD', 'SNG') and abs(diff) <= 3):
@@ -58,12 +61,30 @@ def fill(text, p, hero_age):
         if j in ('가', '는'):
             j = {'가': '이', '는': '은'}[j] if _has_batchim(me) else j
         return me + j
-    return re.sub(r'\{me\}(가|는|도|한테)?', sub, text).replace('{son}', '아들')
+    bro = '오빠' if p.get('sex') == 'F' else '형'
+    return re.sub(r'\{me\}(가|는|도|한테)?', sub, text).replace('{son}', '아들').replace('{bro}', bro)
 
 
-def _pick(table, style, rng):
+def recent_lines(mem, n=12):
+    """Lines this person said recently (stored in their event log), so the next pick avoids them."""
+    out = set()
+    for ev in (mem or {}).get('events', [])[-n:]:
+        for t in (ev.get('text'), (ev.get('follow') or {}).get('text')):
+            if t:
+                out.add(t)
+        out.update(ev.get('open') or ())
+    return out
+
+
+def _pick(table, style, rng, avoid=None, p=None, hero_age=None):
     lines = table.get(style) or table.get({'grand': 'family'}.get(style, style))
-    return rng.choice(lines) if lines else None
+    if not lines:
+        return None
+    if avoid and p is not None:
+        fresh = [x for x in lines if fill(x, p, hero_age) not in avoid]
+        if fresh:
+            lines = fresh
+    return rng.choice(lines)
 
 
 # ---------------------------------------------------------------- context lines (one at most)
@@ -287,7 +308,7 @@ FOLLOW = {
     },
     ('personal', 'bad'): {
         'family': ['…그래도 밥은 챙겨 먹고 다니지? 무슨 일 있는 거 아니지?', '{me}가 뭐 서운하게 한 거 있니?'],
-        'grand': ['허허, 무슨 일이 있는 게로구나. 할아버지한테는 말해 봐라.'],
+        'grand': ['허허, 무슨 일이 있는 게로구나. {me}한테는 말해 봐라.'],
         'sibling': ['너 요즘 무슨 일 있어? 솔직히 말해 봐.', '너 진짜 왜 그래? 무슨 일 있지?'],
         'club': ['요즘 무슨 일 있나. 평소 너답지 않다.'],
         'friend': ['너 요즘 무슨 일 있지? 그냥 말해.', '야, 나한테 서운한 거 있냐?'],
@@ -335,7 +356,7 @@ CLOSE = {
         'club': ['웃을 여유가 있다니 다행이군. 그래도 방심하지 마라.'], 'friend': ['하하, 너답다. 그래 나중에 봐.'],
         'pro': ['여유가 있으시네요. 좋습니다.'], 'celeb': ['하하, 재밌는 분이네요.'], 'celeb_close': ['하하, 진짜 못 말려요.']},
     ('warm', 'bad'): {
-        'family': ['…그래, 그렇게 말해 주니 고맙다. 힘들면 언제든 말해.'], 'grand': ['그래, 다 지나간다. 힘들면 할아버지한테 와라.'],
+        'family': ['…그래, 그렇게 말해 주니 고맙다. 힘들면 언제든 말해.'], 'grand': ['그래, 다 지나간다. 힘들면 {me}한테 와라.'],
         'sibling': ['…뭐, 그렇게 말하니까 좀 풀린다. 힘들면 말해.'],
         'club': ['…솔직하게 말해 줘서 다행이다. 필요하면 내 방 문은 열려 있다.'], 'friend': ['…알았어. 힘들면 나한테 말해.'],
         'pro': ['…말씀해 주셔서 감사해요. 제가 도울 수 있는 건 돕겠습니다.'],
@@ -385,12 +406,13 @@ def opening(p, r, mem, s, week, career, scene):
     rng = Random(f'{s.seed}:{week}:{p["id"]}:open:{len(mem.get("events", []))}')
     lines = []
     ctx = _ctx(s, mem, career)
+    avoid = recent_lines(mem)
     # 분노·부상은 항상, 그 밖의 최근 일은 일부 인물만 먼저 꺼낸다(모두가 같은 얘기를 하지 않도록).
     if ctx and (ctx in ('angry', 'injury') or rng.random() < .55):
-        line = _pick(CONTEXT[ctx], style, rng)
+        line = _pick(CONTEXT[ctx], style, rng, avoid, p, s.age)
         if line:
             lines.append(line)
-    lines.append(_pick(OPEN[scene], style, rng))
+    lines.append(_pick(OPEN[scene], style, rng, avoid, p, s.age))
     choices = [dict(id=str(i), label=rng.choice(ANSWERS[scene][i][reg])) for i in range(3)]
     return dict(style=style, reg=reg, scene=scene, lines=[fill(x, p, s.age) for x in lines], choices=choices)
 
@@ -399,8 +421,9 @@ def follow(p, r, mem, s, week, scene, reaction, event_id):
     style, reg = voice(p, s.age, r.get('intimacy', 0))
     rng = Random(f'{s.seed}:{week}:{p["id"]}:follow:{event_id}')
     good = 'good' if reaction in ('warm', 'neutral') else 'bad'
-    react = _pick(REACT[reaction], style, rng)
-    question = _pick(FOLLOW[(THEME[scene], good)], style, rng)
+    avoid = recent_lines(mem)
+    react = _pick(REACT[reaction], style, rng, avoid, p, s.age)
+    question = _pick(FOLLOW[(THEME[scene], good)], style, rng, avoid, p, s.age)
     choices = [dict(id=t, label=rng.choice(TONE_ANSWERS[good][t][reg])) for t in TONES]
     return dict(style=style, reg=reg, react=fill(react, p, s.age), question=fill(question, p, s.age), choices=choices, good=good)
 
@@ -418,4 +441,36 @@ def close(p, r, mem, s, week, tone, good, event_id):
         delta = dict(intimacy=.5) if v.get('자율', 60) >= 60 else {}
     else:
         delta = dict(conflict=1.5, trust=-.5)
-    return fill(_pick(CLOSE[(tone, good)], style, rng), p, s.age), delta
+    return fill(_pick(CLOSE[(tone, good)], style, rng, recent_lines(mem), p, s.age), p, s.age), delta
+
+
+# ---------------------------------------------------------------- V36 extra lines
+def _merge():
+    import talk_lines as X
+    for name in ('CONTEXT', 'OPEN', 'REACT', 'FOLLOW', 'CLOSE'):
+        base, extra = globals()[name], getattr(X, name)
+        for key, styles in extra.items():
+            tbl = base.setdefault(key, {})
+            for style, lines in styles.items():
+                cur = tbl.setdefault(style, [])
+                cur.extend(x for x in lines if x not in cur)
+    for name, extra in list(X.TOPUP.items()) + list(X.TOPUP2.items()):
+        base = globals()[name]
+        for key, styles in extra.items():
+            tbl = base.setdefault(key, {})
+            for style, lines in styles.items():
+                cur = tbl.setdefault(style, [])
+                cur.extend(x for x in lines if x not in cur)
+    for scene, opts in X.ANSWERS.items():
+        for i, regs in enumerate(opts):
+            for reg, lines in regs.items():
+                cur = ANSWERS[scene][i][reg]
+                cur.extend(x for x in lines if x not in cur)
+    for good, tones in X.TONE_ANSWERS.items():
+        for tone, regs in tones.items():
+            for reg, lines in regs.items():
+                cur = TONE_ANSWERS[good][tone][reg]
+                cur.extend(x for x in lines if x not in cur)
+
+
+_merge()

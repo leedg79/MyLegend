@@ -77,3 +77,104 @@
   }
   SCREENS.선수.능력치 = fmAttributes;
 })();
+
+// ---------------------------------------------------------------- 선수 › 에이전트 (V36)
+// 계약한 에이전트의 얼굴·정보·관계와 업무 요청 버튼, 계약 가능한 에이전트 목록(등급 제한)을 실제 엔진 데이터로 보여 준다.
+(() => {
+  const arg = x => esc(JSON.stringify(String(x)));
+  const row = (k, v) => `<div class="u8-row"><span>${esc(k)}</span><b>${v == null || v === '' ? '—' : esc(String(v))}</b></div>`;
+  const box = (t, b, cls = '') => `<section class="panel u8-panel ${cls}"><h2>${t}</h2><div class="u8-scroll">${b}</div></section>`;
+  const meter = (n, v) => `<div class="u8-meter"><span>${n}</span><b>${v == null ? '—' : Math.round(v)}</b><div><i style="width:${Math.max(0, Math.min(100, +v || 0))}%"></i></div></div>`;
+  const GRADE_NOTE = { S: '세계 정상급 선수 담당', A: '상위권 선수 담당', B: '중견 선수 담당', C: '신인·하위권 선수 담당' };
+  const gradeTag = g => g ? `<span class="v36-grade g${g}">${g}</span>` : '';
+  const eur = n => n == null ? '—' : '€' + Math.round(n).toLocaleString('ko-KR');
+  function mine(a) {
+    const known = !!data.social_world?.people?.[a.id];
+    return `<div class="u8-agenthero v36-agenthero">${portrait(a.id, 'u8-agentface v36-agentface', a.name)}<div>
+      <button class="u4-link" onclick="openPerson(${arg(a.id)})">${esc(a.name)}</button> ${gradeTag(a.grade)}
+      ${row('에이전시', a.agency)}${row('국적', a.nation)}${row('나이', a.age)}${row('전문 분야', a.specialty ? a.specialty + ' 전문' : null)}</div></div>
+      ${meter('친밀도', a.intimacy)}${meter('신뢰도', a.trust)}${meter('존중도', a.respect)}
+      ${row('수수료', a.fee + '% (연봉 기준)')}${row('담당 선수', a.clients + '명')}${row('에이전트 인맥', a.network + '명')}
+      <div class="u8-actions">${known ? `<button onclick="callDialog(${arg(a.id)})">☎ 통화</button><button onclick="bookDialog(${arg(a.id)})">♙ 만남</button>` : ''}</div>`;
+  }
+  function work(a) {
+    if (!a) return '<p class="muted">에이전트와 계약하면 이적 시장 타진, 재계약 협상, 스폰서 발굴, 이미지 관리를 맡길 수 있습니다.</p>';
+    const items = (a.work || []).map(x => `<div class="u8-job"><b>${esc(x.label)}</b>${x.wait ? `<small>${x.wait}주 후 가능</small>` : `<button onclick="peopleAction(${arg(a.id)},${arg(x.kind)})">요청</button>`}</div>`).join('');
+    const cm = data.career_market || {};
+    const st = [];
+    if (a.probe_weeks) st.push(`이적 시장 타진 중 · ${a.probe_weeks}주 남음`);
+    if (cm.renewal) st.push('재계약안 도착 · 축구 › 계약에서 확인');
+    if (cm.sponsor) st.push('스폰서 제안 도착 · 축구 › 계약에서 확인');
+    if ((cm.offers || []).length) st.push(`이적 제안 ${cm.offers.length}건`);
+    const c = data.assets?.contract;
+    return items + '<h3>진행 상황</h3>' + (st.length ? st.map(x => `<div class="u8-job"><b>${esc(x)}</b></div>`).join('') : '<p class="muted">진행 중인 업무 없음</p>')
+      + row('선수 계약', c?.salary ? eur(c.salary) + ' / 년' : '미체결') + row('계약 만료', c?.end_year ? `${c.end_year}년 ${c.end_month || ''}월` : null);
+  }
+  function market(a) {
+    const u = data.ui_v4 || {}, band = u.agent_band || {}, list = u.agent_candidates || [];
+    const head = `<div class="v36-band">${gradeTag(band.grade)}<div><b>내 시장 등급 ${esc(band.grade || '—')}</b><small>선수 가치 ${eur(band.value)} · 세계 ${band.rank ? band.rank.toLocaleString('ko-KR') + '위' : '—'}</small><small>${esc(GRADE_NOTE[band.grade] || '')} 이하 등급 에이전트와 계약할 수 있습니다.</small></div></div>`;
+    if (a) return head + '<p class="muted">계약 중에는 다른 에이전트와 계약할 수 없습니다. 등급이 바뀌어도 지금 에이전트와의 계약은 유지됩니다.</p>';
+    const rows = list.map(x => {
+      const act = !x.eligible ? `<small class="v36-lock">${x.grade}급 · 등급 부족</small>`
+        : x.offer ? `<button onclick="action('agent_accept',{id:${arg(x.id)}})">계약</button>`
+        : `<button onclick="peopleAction(${arg(x.id)},'agent_sign')">계약 요청</button>`;
+      return `<div class="u8-contact">${portrait(x.id, 'face-thumb', x.name)}<div><button class="u4-link" onclick="openPerson(${arg(x.id)})">${esc(x.name)}</button> ${gradeTag(x.grade)}<small>${esc(x.specialty || '')} 전문${x.offer ? ' · 먼저 제안함' : ''}</small></div>${act}</div>`;
+    }).join('');
+    return head + '<h3>아는 에이전트 · 받은 제안</h3>' + (rows || '<p class="muted">아는 에이전트가 없습니다. 실력과 인지도가 오르면 제안이 옵니다.</p>');
+  }
+  function agentScreen() {
+    const a = data.ui_v4?.agent || null;
+    return `<div class="u8-agent">${box('내 에이전트', a ? mine(a) : '<p class="v36-empty">계약된 에이전트 없음</p>')}${box('업무 요청', work(a))}${box(a ? '시장 등급' : '에이전트 계약', market(a))}</div>`;
+  }
+  SCREENS.선수.에이전트 = agentScreen;
+})();
+
+// ---------------------------------------------------------------- 실제 선수와의 관계 (V36)
+// 선수 화면: 아는 선수면 관계 값과 인물 화면 버튼, 모르는 선수면 소개해 줄 수 있는 사람과 소개 요청 버튼.
+// 인간관계 화면: 선수가 먼저 만나자고 한 연락(동료·에이전트를 통해)을 연락 목록 맨 위에 보여 준다.
+(() => {
+  const arg = x => esc(JSON.stringify(String(x)));
+  const gradeTag = g => g ? `<span class="v36-grade g${g}">${g}</span>` : '';
+  function relBox(id, rel) {
+    const ag = rel.agent ? `<div class="kv"><span>에이전트</span>${esc(rel.agent.name)} ${gradeTag(rel.agent.grade)} · ${esc(rel.agent.agency || '')}</div>` : '';
+    if (rel.known) {
+      return `<h3>나와의 관계</h3>${ag}<div class="chips"><span>${esc(rel.status || '')}</span><span>친밀 <b>${Math.round(rel.intimacy)}</b></span><span>신뢰 <b>${Math.round(rel.trust)}</b></span><span>존중 <b>${Math.round(rel.respect)}</b></span></div>
+        <div class="actions">${btn('인물 화면 · 상호작용', `openPerson(${arg(rel.id)})`)}</div>
+        <p class="muted small">친밀도 80 이상이 되면 인간관계 지도에도 나타납니다.</p>`;
+    }
+    const list = (rel.connectors || []).map(x => `<div class="v36-conn">${portrait(x.id, 'face-thumb', x.name)}<div><b>${esc(x.name)}</b><small>${esc(x.why)} · 성공 가능성 ${Math.round(x.chance * 100)}%</small></div>${rel.wait ? `<small class="muted">${rel.wait}주 후</small>` : `<button onclick="v36Intro(${arg(id)},${arg(x.id)})">소개 요청</button>`}</div>`).join('');
+    return `<h3>나와의 관계</h3>${ag}<p class="muted small">아직 연락처가 없는 선수입니다. 이 선수를 아는 사람에게 소개를 부탁할 수 있습니다(여유 시간 1시간).</p>
+      ${list || '<p class="muted small">지금은 소개해 줄 수 있는 사람이 없습니다. 같은 팀 동료나 에이전트와 가까워지면 길이 생깁니다.</p>'}`;
+  }
+  const oldSheet = playerSheet;
+  playerSheet = function (id) {
+    const p = oldSheet(id);
+    const rel = playerCache.get(id)?.relation;
+    if (!rel || rel.error) return p;
+    p.body = p.body.replace('<p class="muted">연락처 확보 후 상호작용 가능</p>', '') + `<div class="v36-rel">${relBox(id, rel)}</div>`;
+    return p;
+  };
+  window.v36Intro = async (target, via) => {
+    await action('player_people', { kind: 'intro', target, via });
+    try { playerCache.set(target, await api('player/' + target)); } catch (e) { /* keep old card */ }
+    render();
+    const last = data.player_people?.last;
+    if (last && last.target === target && last.text) dialog(`<h2>소개 요청 · ${last.ok ? '성공' : '실패'}</h2><p>${esc(last.text)}</p>`);
+  };
+  window.v36Incoming = async (target, accept) => {
+    await action('player_people', { kind: 'incoming', target, accept });
+    playerCache.delete(target);
+    const last = data.player_people?.last;
+    if (accept && last && last.target === target && last.text) dialog(`<h2>새로운 만남</h2><p>${esc(last.text)}</p>`);
+  };
+  const oldRelations = relations;
+  relations = function () {
+    let html = oldRelations();
+    const inc = data.player_people?.incoming || [];
+    if (!inc.length) return html;
+    const items = inc.map(x => `<li><span class="tag">선수</span>${esc(x.name || '')} <small class="muted">· ${esc(x.via_name)}의 소개로 만나자고 함</small>
+      <span class="li-actions">${btn('만나기', `v36Incoming(${arg(x.target)},true)`)}${btn('거절', `v36Incoming(${arg(x.target)},false)`)}</span></li>`).join('');
+    html = html.replace('<ul class="feed">', '<ul class="feed">' + items).replace('<li class="muted">새 연락 없음</li>', '');
+    return html;
+  };
+})();
