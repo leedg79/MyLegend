@@ -154,7 +154,7 @@ function lastResult() {
 }
 const MISSION_STATUS = { offered: '제안 받음', active: '진행 중', complete: '완료' };
 const MISSION_METRIC = {
-  sessions: n => `팀 훈련 ${n}회 참여 — 주간 진행 때 실시한 팀 훈련 횟수만큼 올라갑니다(훈련 설정에서 주 최대 5회).`,
+  sessions: n => `훈련 ${n}회 참여 — 주간 진행 때 실제로 받은 구단 훈련과 개인 훈련 횟수만큼 올라갑니다(구단 훈련 주 10회, 부상 중에는 0회).`,
   appearances: n => `경기 ${n}회 출전 — 소속 팀 경기에 출전한 횟수만큼 올라갑니다.`,
 };
 function missionItem(m) {
@@ -178,9 +178,8 @@ function missionInfo(id) {
     ${m.status === 'offered' ? `<div class="actions">${btn('수락', `$('modal').close();action('social_mission',{id:'${m.id}',accept:true})`, 'primary')}${btn('거절', `$('modal').close();action('social_mission',{id:'${m.id}',accept:false})`)}</div>` : ''}`);
 }
 function weekPlan() {
-  const plan = getTrainingPlan();
-  const names = plan.types.slice(0, plan.sessions).map(t => sessionNames[t]);
-  return `<p>팀 훈련 ${plan.sessions}회 · ${names.join(' · ') || '휴식'}</p>`;
+  const b = data.body;
+  return `<p>구단 훈련 주 10회${b?.extras?.length ? ` + 개인 ${b.extras.length}회` : ''} · 피로 ${fmt(b?.risk?.fatigue)}${b?.current ? ` · <b class="bad">부상 ${b.current.remaining}일</b>` : ''}</p>`;
 }
 function lifeHighlights() {
   const w = data.social_world, l = data.life_world, items = [];
@@ -407,33 +406,80 @@ function personScreen(id) {
   </div>`;
 }
 
-// ---------------------------------------------------------------- 훈련 계획 (화면을 떠나도 유지)
-function planKey() { return 'legend-training-' + heroId(); }
-function getTrainingPlan() {
-  if (trainingPlan && trainingPlan.hero === heroId()) return trainingPlan;
-  let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(planKey())); } catch {}
-  trainingPlan = saved || { sessions: 5, types: data.reward_growth.sessions.slice(0, 5) };
-  trainingPlan.hero = heroId();
-  return trainingPlan;
+// ---------------------------------------------------------------- 훈련 (V35: 구단 훈련 주 10회 + 개인 추가 훈련)
+let trainingCache = null;
+function getTrainingPlan() { return { sessions: data.body?.last_week?.sessions ?? 10, types: [] }; }
+function trainingData() {
+  if (!trainingCache || trainingCache.key !== data.week + ':' + data.date) {
+    const key = data.week + ':' + data.date;
+    trainingCache = { key, loading: true };
+    api('training').then(x => { trainingCache = Object.assign(x, { key }); render(); })
+      .catch(e => { trainingCache = { key, error: e.message }; render(); });
+  }
+  return trainingCache;
 }
-function setTrainingPlan(patch) {
-  Object.assign(getTrainingPlan(), patch);
-  try { localStorage.setItem(planKey(), JSON.stringify(trainingPlan)); } catch {}
+function setExtra(day, slot, type) {
+  const t = trainingData();
+  const list = (t.extras || []).filter(e => !(e.day === day && e.slot === slot));
+  if (type) list.push({ day, slot, type });
+  trainingCache = null;
+  action('training_plan', { extras: list });
 }
-function setSession(i, value) { const t = getTrainingPlan().types.slice(); t[i] = value; setTrainingPlan({ types: t }); }
+const SLOT_KO = { am: '오전', pm: '오후', eve: '저녁', day: '종일' };
+function trainingDayRow(day, t) {
+  const types = t.types || [];
+  const extra = (slot) => {
+    const cur = (t.extras || []).find(e => e.day === day.weekday && e.slot === slot);
+    return `<select class="xtra" onchange="setExtra(${day.weekday},'${slot}',this.value)"><option value="">${SLOT_KO[slot]} —</option>${types.map(x => `<option value="${x.id}" ${cur?.type === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
+  };
+  const cells = [];
+  if (day.match) cells.push(`<span class="tsl match">경기${day.slots[0].expected_minutes ? ` · 예상 ${day.slots[0].expected_minutes}분` : ''}</span>`);
+  else {
+    for (const slot of ['am', 'pm', 'eve']) {
+      const sl = day.slots.find(x => x.slot === slot);
+      if (sl && sl.kind === 'club') cells.push(`<span class="tsl ${sl.intensity}">${SLOT_KO[slot]} ${esc(sl.name)}</span>`);
+      else if (day.weekday < 5 ? slot === 'eve' : true) cells.push(extra(slot));
+    }
+  }
+  return `<tr><th>${esc(day.day_ko)} <small class="muted">${esc(day.date.slice(5))}</small></th><td class="tcells">${cells.join('')}</td><td class="num">${fmt(day.fatigue_end)}</td></tr>`;
+}
+function bodyPanel() {
+  const b = data.body;
+  if (!b) return '<p class="muted">정보 없음</p>';
+  const r = b.risk, cur = b.current, ro = b.retire_offer;
+  return `<table class="compact"><tbody>
+    <tr><th>피로</th><td>${fmt(r.fatigue)} / 100 · 컨디션 ${fmt(b.condition)} (배율 ×${r.fatigue_mult})</td></tr>
+    <tr><th>고정 위험</th><td>${fmt(r.fixed)}% <small class="muted">시즌 기준 · 예방 효과 반영</small></td></tr>
+    <tr><th>유동 위험</th><td>${fmt(r.floating)}</td></tr>
+    <tr><th>지금 위험</th><td>경기 1회 ${r.match_p}% · 훈련 1회 ${r.training_p}%</td></tr>
+    <tr><th>예방</th><td>예방 ${r.protection.prevention}% · 자기관리 ${r.protection.discipline}% · 의료진 ${r.protection.medical}%</td></tr>
+    <tr><th>부상</th><td>${cur ? `<b class="bad">${esc(cur.detail)}</b> · ${esc(cur.severity_ko || '')} · ${cur.remaining}일 남음` : '없음'}</td></tr>
+  </tbody></table>
+  ${ro && ro.status === 'pending' ? `<p class="bad">의료진이 은퇴를 권유했습니다.</p><div class="actions">${btn('재활하고 계속 뛰기', "action('retire_advice',{retire:false})", 'primary')}${btn('은퇴 결정', "action('retire_advice',{retire:true})")}</div>` : ''}
+  ${ro && ro.status === 'retire' ? '<p class="muted small">은퇴를 결정했습니다. 설정 → 은퇴에서 커리어를 마무리하세요.</p>' : ''}`;
+}
 function training() {
-  const plan = getTrainingPlan(), all = data.reward_growth.sessions;
+  const t = trainingData();
+  if (t.loading) return grid(panel('주간 훈련', '<p class="muted">불러오는 중…</p>'), panel('몸 상태', bodyPanel()));
+  if (t.error) return grid(panel('주간 훈련', `<p class="bad">${esc(t.error)}</p>`), panel('몸 상태', bodyPanel()));
+  const f = t.forecast, gains = Object.entries(f.gains || {});
+  const lw = t.last_week;
   return grid(
-    panel('주간 훈련', `<label>팀 훈련 횟수 <select onchange="setTrainingPlan({sessions:Number(this.value)});render()">${[0, 1, 2, 3, 4, 5].map(i => `<option ${i === plan.sessions ? 'selected' : ''}>${i}</option>`).join('')}</select></label>
-      <div class="sessions">${plan.types.slice(0, plan.sessions).map((k, i) => `<label>${i + 1}차 <select onchange="setSession(${i},this.value)">${all.map(t => `<option value="${t}" ${t === k ? 'selected' : ''}>${sessionNames[t]}</option>`).join('')}</select></label>`).join('')}</div>
-      <p class="muted">설정은 저장되어 다음 주에도 유지됩니다.</p>${btn('주간 진행', 'advance()', 'primary')}`),
-    panel('최근 획득 AXP', data.last ? `<div class="scroll">${table(['능력치', 'AXP'], Object.values(data.player.groups).flat().map(r => [r.label, fmt(data.last.axp_earned?.[r.key])]))}</div>` : '<p class="muted">기록 없음</p>'),
-    panel('주간 기록', `<div class="scroll">${table(['주차', '훈련', '경기', '성장'], data.weekly_history.slice().reverse().map(w => [w.week, w.sessions ?? '—', w.matches ?? '—', Object.keys(w.gains || {}).length]))}</div>`));
+    panel(`주간 훈련 <small class="muted">${esc(t.group)} 프리셋 ${t.preset}/${t.presets}</small>`, `<div class="scroll"><table class="compact ttable"><thead><tr><th>요일</th><th>오전·오후·저녁 <small class="muted">(빈 칸은 개인 훈련)</small></th><th>피로</th></tr></thead><tbody>${f.schedule.days.map(d => trainingDayRow(d, t)).join('')}</tbody></table></div>
+      ${btn('주간 진행', 'advance()', 'primary')}`),
+    panel('다음 주 예상', `<table class="compact"><tbody>
+      <tr><th>훈련</th><td>${f.sessions}회 · ${Object.entries(f.by_category).map(([k, v]) => `${esc(k)} ${v}`).join(' · ')}</td></tr>
+      <tr><th>AXP</th><td>${fmt(f.axp_total)}${gains.length ? ' · 상승 ' + gains.map(([k, v]) => `${esc(attrName(k))} +${v}`).join(', ') : ''}</td></tr>
+      <tr><th>전술 숙련</th><td>${Math.round(f.familiarity.now * 100)}% → ${Math.round(f.familiarity.after * 100)}%</td></tr>
+      <tr><th>피로</th><td>${fmt(f.fatigue_start)} → ${fmt(f.fatigue_end)}</td></tr>
+      <tr><th>부상 위험</th><td>${f.week_injury_p}%</td></tr></tbody></table>
+      <div class="scroll staff-adv">${(f.staff || []).map(s => `<p><b>${personLink(s.id, s.name)}</b> <small class="muted">${esc(s.job)}</small><br>${esc(s.text)}</p>`).join('')}</div>`),
+    panel('몸 상태', bodyPanel() + (lw ? `<p class="muted small">지난주: 훈련 ${lw.sessions}회 · 피로 ${fmt(lw.fatigue_start)}→${fmt(lw.fatigue_end)}${lw.injuries?.length ? ' · 부상 ' + lw.injuries.map(i => esc(i.detail)).join(', ') : ''}</p>` : '')));
 }
+function attrName(k) { return Object.values(data.player.groups).flat().find(r => r.key === k)?.label || k; }
 function advance() {
-  const plan = getTrainingPlan();
-  return action('advance', { sessions: plan.sessions, session_types: plan.types.slice(0, plan.sessions), play_match: true });
+  trainingCache = null;
+  return action('advance', { play_match: true });
 }
 
 // ---------------------------------------------------------------- 설정

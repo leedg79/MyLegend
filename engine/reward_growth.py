@@ -16,7 +16,9 @@ SESSIONS={
  'speed':{'pace':3,'acceleration':3,'agility':2},
  'strength':{'strength':3,'jump':2,'stamina':2},
  'finishing':{'shooting':3,'heading':2,'kick':1},
- 'defending':{'tackle':3,'step':2,'strength':1}}
+ 'defending':{'tackle':3,'step':2,'strength':1},
+ 'prevention':{'agility':2,'strength':1,'recovery':1},
+ 'analysis':{'decisions':2,'vision':2,'concentration':1}}
 DEFAULT=list(SESSIONS)[:5]
 from item_shop import CATALOG
 SHOP={k:(v['name'],v.get('multiplier'),v['price']) for k,v in CATALOG.items()}
@@ -69,6 +71,16 @@ def use(d,c,key):
   social=c.social_state()
   if social.injury_days<=0:raise ValueError('부상 상태 아님')
   social.injury_days=ceil(social.injury_days*(1-item['injury']));social.injured=social.injury_days>0;c.update_social(social)
+ elif 'fatigue' in item:
+  import injury_engine as ie
+  b=ie.state(d)
+  if b['fatigue']<=0:raise ValueError('피로 없음')
+  b['fatigue']=round(b['fatigue']*(1-item['fatigue']),1)
+ elif 'prevention' in item:
+  import injury_engine as ie
+  b=ie.state(d)
+  if b['prevention']>=ie.PREVENTION_CAP*100:raise ValueError('예방 효과 최대')
+  b['prevention']=round(b['prevention']+item['prevention'],2)
  elif 'multiplier' in item:
   if s['active'] and date.fromisoformat(s['active']['end'])>today:raise ValueError('부스터 사용 중')
   s['active']=dict(key=key,start=today.isoformat(),end=(today+timedelta(days=30)).isoformat(),multiplier=item['multiplier'])
@@ -89,7 +101,7 @@ def weekly(d,c,sessions,records):
  if rng.random()<25/52 and (sessions or minutes):
   i=rng.choices(range(4),[.30,.50,.15,.05])[0]; reward=[50,100,150,250][i]
   match=minutes>0 and rng.random()<.5
-  target=([20,45,70,90] if match else [1,3,4,5])[i]
+  target=([20,45,70,90] if match else [2,6,8,10])[i]
   success=(minutes>=target and rating>=[0,6,6.5,7.5][i]) if match else sessions>=target
   # Training assessment has stochastic evaluation even when attendance is sufficient.
   if not match:success=success and rng.random()<[.99,.92,.75,.55][i]

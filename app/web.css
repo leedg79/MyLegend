@@ -453,3 +453,12 @@ ul.sns li.t-mock, ul.sns li.t-rival { border-left-color: #d9605f; }
 tr.me-row td { background: rgba(201,166,70,.12); }
 .dash.media-dash { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 .media-dash .scroll { overflow: auto; min-height: 0; flex: 1; }
+
+/* V35 training schedule */
+.ttable td.tcells { display: flex; flex-wrap: wrap; gap: 3px; }
+.tsl { font-size: 11px; padding: 2px 5px; border-radius: 4px; background: #1c2a3a; white-space: nowrap; }
+.tsl.high { background: #3a2a1c; }
+.tsl.recovery, .tsl.prevention { background: #1c3a2a; }
+.tsl.match { background: #3a1c24; font-weight: 600; }
+select.xtra { font-size: 11px; padding: 1px 2px; max-width: 92px; }
+.staff-adv p { margin: 4px 0; font-size: 12px; }

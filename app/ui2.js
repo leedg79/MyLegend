@@ -263,9 +263,10 @@ function weekResultHtml(before) {
       <span class="wk-me">${me ? `${me.minutes}분 · ${me.stats.goals ? `<b class="gold">${me.stats.goals}골</b> ` : ''}${me.stats.assists ? `<b class="gold">${me.stats.assists}도움</b> ` : ''}평점 ${fmt(me.stats.rating_sum)}` : '<span class="muted">출전 안 함</span>'}</span></div>`;
   }).join('');
   const extra = mine.filter(m => !results.some(f => f.date === m.date)).map(m => `<div class="wk-row"><span class="wk-res">${m.score[0] > m.score[1] ? '승' : m.score[0] < m.score[1] ? '패' : '무'}</span><span class="wk-main">${esc(m.date.slice(5))} · ${esc(compName(m.competition))}<br><b>vs ${esc(m.opponent)} ${m.score.join(' : ')}</b></span><span class="wk-me">${m.minutes}분 · ${m.stats.goals ? `<b class="gold">${m.stats.goals}골</b> ` : ''}${m.stats.assists ? `<b class="gold">${m.stats.assists}도움</b> ` : ''}평점 ${fmt(m.stats.rating_sum)}</span></div>`).join('');
-  const plan = getTrainingPlan();
-  return `<h2>${esc(before.date)} → ${esc(data.date)}</h2>${rows + extra || '<p class="muted">이번 주는 경기가 없었습니다.</p>'}
-    <p class="muted small">훈련 ${plan.sessions}회 · 능력치 상승 ${Object.keys(data.last?.gains || {}).length}개 항목</p>`;
+  const lw = data.body?.last_week;
+  const inj = lw?.injuries?.length ? `<p class="bad">부상: ${lw.injuries.map(i => esc(i.detail) + ' (' + esc(i.severity_ko) + ', ' + i.days + '일)').join(', ')}</p>` : '';
+  return `<h2>${esc(before.date)} → ${esc(data.date)}</h2>${rows + extra || '<p class="muted">이번 주는 경기가 없었습니다.</p>'}${inj}
+    <p class="muted small">훈련 ${lw?.sessions ?? 0}회 · 피로 ${fmt(lw?.fatigue_start)}→${fmt(lw?.fatigue_end)} · 능력치 상승 ${Object.keys(data.last?.gains || {}).length}개 항목</p>`;
 }
 function notifications(before) {
   const out = [], cm = data.career_market;
@@ -337,9 +338,9 @@ async function showNotifications(list) {
 advance = async function () {
   if (busy) return;
   const before = snapshot(data);
-  const plan = getTrainingPlan();
   const done = progressPopup();
-  await action('advance', { sessions: plan.sessions, session_types: plan.types.slice(0, plan.sessions), play_match: true });
+  trainingCache = null;
+  await action('advance', { play_match: true });
   done();
   if (data.date === before.date) return;          // 실패(오류 알림은 action이 처리)
   await popup(weekResultHtml(before), 'week');

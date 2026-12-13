@@ -91,6 +91,7 @@ def _view(d):
     v['hero_sys']['familiarity'] = hs.familiarity(d, c.social_club_id)
     v['hero_sys']['injury_days'] = c.social_state().injury_days
     v['buffs'] = _buffs(d)
+    v['body'] = _body_view(d, c)
     st = rp.state(d)
     v['rel_perf'] = dict(n=st['n'], week=[dict(e, name=_rel_name(c, e['person'])) for e in rp.week_summary(d, c)])
     v['rel_recent'] = {i: rp.recent_for(d, i, 5) for i in {e['person'] for e in st['log'][-200:]}}
@@ -710,6 +711,7 @@ def new_career_state(body):
                         start_club=club_id, schema=23, free_mode=free_mode)
     _ovr_mark(d)
     _ensure_rel(d)
+    migrate(d)
     return d
 
 
@@ -744,6 +746,7 @@ def boot(save_text):
     if save_text:
         _state = json.loads(save_text)
         _text = save_text
+        migrate(_state)
         _sync_hero(_state)
         _ensure_rel(_state)
     else:
@@ -794,6 +797,11 @@ def get(path):
             return 200, _dump(npc_market.recent(_need_state(), 3000))
         if path == 'tactics':
             return 200, _dump(tactics())
+        if path == 'training' or path.startswith('training?'):
+            return 200, _dump(_training_view(_need_state(), path.split('?', 1)[1] if '?' in path else ''))
+        if path == 'injury':
+            d = _need_state()
+            return 200, _dump(_body_view(d, WeeklyCareer(**d['career']), full=True))
         return 404, _dump({'error': 'Not found'})
     except Exception as e:
         return 400, _dump({'error': str(e)})
@@ -847,6 +855,7 @@ def import_save(save_text):
         d = json.loads(save_text)
         if not isinstance(d, dict) or 'career' not in d:
             raise ValueError('LEGEND 저장 파일이 아닙니다')
+        migrate(d)
         _sync_hero(d)
         _ensure_rel(d)
         v = _view(d)
@@ -946,3 +955,60 @@ def player(player_id):
 def role_score_attrs(attrs, role):
     """Same ranking the engine uses to pick starters (competitions.lineups)."""
     return comp_mod.role_score(attrs, role)
+
+
+# ---------------------------------------------------------------- V35 training / fatigue / injury
+
+SAVE_VERSION = 35
+
+
+def migrate(d):
+    """V34 -> V35: keep everything, add safe defaults. Unknown past injuries are not invented."""
+    if not isinstance(d, dict) or 'career' not in d:
+        return d
+    if 'body' not in d:
+        import injury_engine as ie
+        b = ie.state(d)
+        cond = (d.get('hero_sys') or {}).get('condition')
+        if isinstance(cond, (int, float)):
+            b['fatigue'] = round(max(0.0, min(100.0, 100.0 - cond)), 1)
+    import training_plan as tplan
+    tplan.plan_state(d)
+    d['save_version'] = max(SAVE_VERSION, d.get('save_version') or 0)
+    return d
+
+
+def _body_view(d, c, full=False):
+    import body_week as bw, injury_engine as ie, training_plan as tplan
+    v = bw.injury_view(d, c)
+    s = c.social_state()
+    cur = v['current']
+    if cur is not None:
+        cur = dict(cur, remaining=s.injury_days) if s.injured and s.injury_days > 0 else None
+    elif s.injured and s.injury_days > 0:
+        cur = dict(id=None, detail='부상(세부 기록 없음)', severity_ko='기록 없음', part=None, remaining=s.injury_days, legacy=True)
+    v['current'] = cur
+    lw_ = bw.last_week(d)
+    v['last_week'] = lw_ if full else (dict({k: lw_.get(k) for k in ('week', 'sessions', 'fatigue_start', 'fatigue_end', 'injuries', 'by_category')}) if lw_ else None)
+    v['extras'] = tplan.plan_state(d)['extras'] if 'training_plan' in d else []
+    v['condition'] = hs.condition(d)
+    if not full:
+        v.pop('history', None)
+        v.pop('severity_table', None)
+    return v
+
+
+def _training_view(d, query):
+    import body_week as bw, training_plan as tplan
+    from urllib.parse import parse_qs
+    c = WeeklyCareer(**d['career'])
+    q = {k: v[-1] for k, v in parse_qs(query).items()}
+    extras = None
+    if q.get('extras'):
+        extras = tplan.validate_extras(json.loads(q['extras']))
+    fc = bw.forecast(d, c, extras)
+    g, idx, _ = tplan.preset(c.position, c.week)
+    return dict(forecast=fc, last_week=bw.last_week(d), extras=tplan.plan_state(dict(training_plan=(d.get('training_plan') or {})))['extras'],
+                types=[dict(id=k, name=v[0], category=v[1], intensity=v[2]) for k, v in tplan.TYPES.items()],
+                slots=dict(club='월~금 오전·오후', extra='평일 저녁, 경기 없는 주말 오전·오후·저녁'),
+                group=g, preset=idx + 1, presets=len(tplan.PRESETS[g]))
