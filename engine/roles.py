@@ -46,3 +46,13 @@ def short(p, grade=None):
     if p.get('group') in ('FAM', 'CLUB', 'FRD', 'CIV', 'MED', 'ACT', 'MOD', 'SNG'):
         return p.get('job') or ''
     return label(p, grade)[0]
+
+
+def josa(name, pair):
+    """Korean particle after a name. pair = 'form after a final consonant/form after a vowel', e.g. '이/가', '과/와', '을/를'.
+    Names in Latin letters get both forms, e.g. 'Manchester City이(가)'."""
+    a, b = pair.split('/')
+    ch = (name or '')[-1:]
+    if ch and '가' <= ch <= '힣':
+        return name + (a if (ord(ch) - 0xAC00) % 28 else b)
+    return f'{name}{a}({b})' if a == '이' else f'{name}{b}({a})'

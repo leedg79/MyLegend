@@ -8,6 +8,7 @@ Kept in one module so web_bridge only calls a few entry points:
 import agents_world as aw
 import people_world
 import player_people as pp
+import quest_world as qw
 from economy import state as economy_state
 
 AGENT_FEE = 10          # % of salary (economy.agent_rate default .10)
@@ -201,6 +202,17 @@ BLOCKED = {'social_text': '문자는 받은 연락에 답장만 할 수 있습�
            'talk': '문자는 받은 연락에 답장만 할 수 있습니다. 통화나 만남을 이용해 주세요.'}
 
 
+def quest_action(d, c, body):
+    kind, qid = body.get('kind'), body.get('id')
+    if kind == 'accept':
+        return qw.accept(d, c, qid, body.get('accept') is True)
+    if kind == 'act':
+        return qw.act(d, c, qid, body.get('action'))
+    if kind == 'choose':
+        return qw.choose(d, c, qid, body.get('choice'))
+    raise ValueError('알 수 없는 요청입니다')
+
+
 def player_action(d, c, body):
     kind = body.get('kind')
     target = str(body.get('target') or '')
@@ -269,6 +281,7 @@ def after_week(d, c):
     pp.weekly(d, c, int(lw.get('sessions') or 0), played)
     pp.incoming_week(d, c)
     start_week(d, c)
+    qw.weekly(d, c)
     time_state(d)['prev_day'] = c.social_state().day
 
 
@@ -294,6 +307,10 @@ def view(d, c, v):
         u['capabilities'] = dict(u.get('capabilities') or {}, agent_work=True, agent_text=False)
     except Exception as e:      # the agent tab must never break the main view
         u['agent_error'] = str(e)
+    try:
+        v['quests'] = qw.public(d, c)
+    except Exception as e:
+        v['quests'] = dict(error=str(e), quests=[])
     try:
         v['player_people'] = pp.public(d, c)
     except Exception as e:

@@ -59,3 +59,16 @@
 .v36-conn>div{flex:1;min-width:0}.v36-conn small{display:block;font-size:10px;color:#b4c3d3}
 .v36-conn .face-thumb{width:30px;height:36px;object-fit:cover;flex:none}
 .v36-conn button{min-height:28px;padding:4px 8px;font-size:11px}
+/* V36 quests */
+.v36-quests{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr);gap:6px;height:100%;min-height:0;overflow:hidden}
+.v36-q{display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:6px;margin-bottom:4px;background:#192736;border:1px solid #3e5166;border-radius:4px}
+.v36-q.on{border-color:#d8bd90;background:#22344a}.v36-q>span{flex:1;min-width:0}.v36-q b{display:block;font-size:12px}
+.v36-q small{display:block;font-size:10px;color:#b4c3d3}.v36-q em{font-style:normal;font-size:10px;color:#e7c98f;flex:none}
+.v36-q.s-done em,.v36-q.s-failed em,.v36-q.s-declined em{color:#93a3b4}.v36-q .face-thumb{width:28px;height:34px;object-fit:cover;flex:none}
+.v36-q-ico{width:28px;text-align:center;font-size:18px;flex:none}
+.v36-qhead{font-size:13px;margin-bottom:4px}.v36-act{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #3b4b5d}
+.v36-act>div{flex:1;min-width:0}.v36-act b{font-size:12px;display:block}.v36-act small{display:block;font-size:10px;color:#b4c3d3}
+.v36-act .v36-hint{color:#d6b98b}.v36-act button{min-height:28px;padding:4px 10px;font-size:11px;flex:none}
+.v36-choices{display:flex;flex-wrap:wrap;gap:4px}.v36-choices button{min-height:30px;padding:4px 8px;font-size:11px}
+.v36-clues,.v36-log{margin:0;padding-left:16px;font-size:11px;line-height:1.45}.v36-log small{color:#93a3b4;margin-right:3px}
+.v36-q{justify-content:flex-start}.v36-q>span{text-align:left}

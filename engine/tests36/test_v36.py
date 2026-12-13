@@ -167,3 +167,70 @@ class Players(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Quests(unittest.TestCase):
+    def setUp(self):
+        import quest_world as qw
+        from random import Random
+        self.qw = qw
+        fresh()
+        d = wb._state
+        c = WeeklyCareer(**d['career'])
+        s = c.social_state()
+        s.cash = 50000
+        for i in ('LAW04', 'BIZ01', 'AGT05'):
+            s.register(i, 'basic')
+        s.contracts['agent'] = 'AGT05'
+        c.update_social(s)
+        d['career'] = asdict(c)
+        got = qw._trigger_D(d, c, s, Random('t'))
+        self.q = qw.start(d, c, 'D', **got)
+        d['career'] = asdict(c)
+        wb._text = wb._dump(d)
+
+    def post(self, **body):
+        st, txt, _ = wb.post('quest', json.dumps(body))
+        return st, json.loads(txt)
+
+    def test_flow(self):
+        qid = self.q['id']
+        st, v = self.post(kind='act', id=qid, action='plan')
+        self.assertEqual(st, 400)                       # must accept first
+        st, v = self.post(kind='accept', id=qid, accept=True)
+        self.assertEqual(st, 200)
+        st, v = self.post(kind='act', id=qid, action='plan')
+        self.assertEqual(st, 200)
+        st, v = self.post(kind='act', id=qid, action='plan')
+        self.assertEqual(st, 400)                       # once
+        q = next(x for x in v['quests']['quests'] if x['id'] == qid) if st == 200 else None
+        v = json.loads(wb.get('state')[1])
+        q = next(x for x in v['quests']['quests'] if x['id'] == qid)
+        self.assertEqual(len(q['clues']), 1)
+        self.assertFalse(next(c for c in q['choices'] if c['id'] == 'conditional')['available'])
+        facts = json.dumps(wb._state['quest_world']['quests'][-1]['facts'], sort_keys=True)
+        wb.import_save(wb._text)
+        self.assertEqual(json.dumps(wb._state['quest_world']['quests'][-1]['facts'], sort_keys=True), facts)
+        cash = wb._state['career']['social']['cash']
+        st, v = self.post(kind='choose', id=qid, choice='invest')
+        self.assertEqual(st, 200)
+        self.assertLess(wb._state['career']['social']['cash'], cash)
+        self.assertEqual(len(wb._state['quest_world']['payouts']), 1)
+        st, v = self.post(kind='choose', id=qid, choice='invest')
+        self.assertEqual(st, 400)                       # no double result
+
+    def test_hint_when_nobody(self):
+        qid = self.q['id']
+        self.post(kind='accept', id=qid, accept=True)
+        v = json.loads(wb.get('state')[1])
+        q = next(x for x in v['quests']['quests'] if x['id'] == qid)
+        fin = next(a for a in q['actions'] if a['id'] == 'finance')
+        self.assertFalse(fin['available'])
+        self.assertTrue(fin['hint'])
+
+    def test_expire(self):
+        d = wb._state
+        c = WeeklyCareer(**d['career'])
+        c.week += 10
+        self.qw.weekly(d, c)
+        self.assertEqual(d['quest_world']['quests'][-1]['status'], 'declined')

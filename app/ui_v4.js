@@ -178,3 +178,49 @@
     return html;
   };
 })();
+
+// ---------------------------------------------------------------- 일상 › 퀘스트 (V36 1단계: 친구 사업 · 악성 기사 · 사라진 이적 제안)
+(() => {
+  const arg = x => esc(JSON.stringify(String(x)));
+  const box = (t, b, cls = '') => `<section class="panel u8-panel ${cls}"><h2>${t}</h2><div class="u8-scroll">${b}</div></section>`;
+  const STATUS = { offered: '제안 받음', active: '진행 중', done: '완료', failed: '실패', declined: '거절' };
+  let sel = null;
+  const list = () => data.quests?.quests || [];
+  function item(q) {
+    const left = q.status === 'active' || q.status === 'offered' ? (q.weeks_left > 0 ? `${q.weeks_left}주 남음` : '이번 주 기한') : STATUS[q.status];
+    return `<button class="v36-q ${q.id === sel ? 'on' : ''} s-${q.status}" onclick="v36Quest(${arg(q.id)})">${q.giver ? portrait(q.giver, 'face-thumb', q.giver_name) : '<span class="v36-q-ico">📰</span>'}
+      <span><b>${esc(q.title)}</b><small>${esc(q.giver_name)} · ${esc(q.kind)}</small></span><em>${esc(left)}</em></button>`;
+  }
+  function detail(q) {
+    if (!q) return '<p class="muted">사건을 고르면 자세한 내용이 나옵니다. 사건은 주인공의 상황(친구·돈·기사·이적)에 따라 가끔 생깁니다.</p>';
+    const log = q.log.map(x => `<li><small>${x.week + 1}주차</small> ${esc(x.text)}</li>`).join('');
+    const clues = q.clues.length ? q.clues.map(x => `<li>${esc(x)}</li>`).join('') : '<li class="muted">아직 확인한 단서 없음</li>';
+    let act = '';
+    if (q.status === 'offered') act = `<div class="u8-actions">${btn('이야기 더 들어 보기', `v36QuestDo(${arg(q.id)},'accept',true)`, 'primary')}${btn('거절', `v36QuestDo(${arg(q.id)},'accept',false)`)}</div>`;
+    if (q.status === 'active') {
+      act = '<h3>할 수 있는 일 <small class="muted">(이번 주 면담 · 여유 시간 사용)</small></h3>' + (q.actions || []).map(a => `<div class="v36-act"><div><b>${esc(a.label)}</b><small>${a.person_name ? esc(a.person_name) + ' · ' : ''}${a.hours}시간${a.cost ? ' · €' + a.cost.toLocaleString('ko-KR') : ''}${a.note ? ' · ' + esc(a.note) : ''}</small>${a.hint ? `<small class="v36-hint">${esc(a.hint)}</small>` : ''}</div>${a.available ? `<button onclick="v36QuestDo(${arg(q.id)},'act',${arg(a.id)})">하기</button>` : ''}</div>`).join('')
+        + '<h3>결정</h3><div class="v36-choices">' + (q.choices || []).map(c => `<button ${c.available ? '' : 'disabled'} onclick="v36QuestChoose(${arg(q.id)},${arg(c.id)},${arg(c.label)})">${esc(c.label)}${c.available ? '' : ' · 근거 부족'}</button>`).join('') + '</div>';
+    }
+    const res = q.result ? `<h3>결과</h3><p>${esc(q.result.text || '')}</p>` : '';
+    return `<div class="v36-qhead"><b>${esc(q.title)}</b> <span class="tag">${esc(STATUS[q.status])}</span> <small class="muted">${q.week + 1}주차 시작 · 기한 ${q.deadline + 1}주차</small></div>
+      ${act}<h3>확보한 단서</h3><ul class="v36-clues">${clues}</ul>${res}<h3>기록</h3><ul class="v36-log">${log}</ul>`;
+  }
+  function screen() {
+    const qs = list();
+    if (sel && !qs.some(q => q.id === sel)) sel = null;
+    if (!sel) sel = (qs.find(q => q.status === 'active' || q.status === 'offered') || qs[0])?.id || null;
+    const q = qs.find(x => x.id === sel);
+    return `<div class="v36-quests">${box('사건 목록', qs.length ? qs.map(item).join('') : '<p class="muted">아직 일어난 사건이 없습니다.</p>')}${box('사건 내용', detail(q))}</div>`;
+  }
+  window.v36Quest = id => { sel = id; render(); };
+  window.v36QuestDo = (id, kind, x) => action('quest', kind === 'accept' ? { id, kind, accept: x } : { id, kind, action: x });
+  window.v36QuestChoose = (id, choice, label) => { if (confirm(`'${label}'(으)로 결정할까요? 되돌릴 수 없습니다.`)) action('quest', { id, kind: 'choose', choice }); };
+  SCREENS.일상.퀘스트 = screen;
+  if (!tabs.일상.includes('퀘스트')) tabs.일상.splice(1, 0, '퀘스트');
+  const oldAdvance = advance;
+  advance = async function () {
+    const due = (data.quests?.quests || []).filter(q => (data.quests?.due || []).includes(q.id));
+    if (due.length && !confirm(`이번 주가 기한인 사건이 있습니다: ${due.map(q => q.title).join(', ')}\n그대로 다음 주로 넘어갈까요?`)) return;
+    return oldAdvance.apply(this, arguments);
+  };
+})();

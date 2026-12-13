@@ -895,6 +895,12 @@ def post(path, body_text):
             v36.before_action(d, c, path, body)
             people_world.act(d, c, body)
             d['career'] = asdict(c)
+        elif path == 'quest':
+            d = _need_state()
+            c = WeeklyCareer(**d['career'])
+            v36.before_action(d, c, path, body)
+            v36.quest_action(d, c, body)
+            d['career'] = asdict(c)
         elif path == 'player_people':
             d = _need_state()
             c = WeeklyCareer(**d['career'])
