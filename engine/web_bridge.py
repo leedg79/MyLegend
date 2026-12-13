@@ -92,6 +92,12 @@ def _view(d):
     v['hero_sys']['injury_days'] = c.social_state().injury_days
     v['buffs'] = _buffs(d)
     v['body'] = _body_view(d, c)
+    try:
+        import ui_adapter
+        hl = _hero_league(d, c)
+        v['ui_v4'] = ui_adapter.build(d, c, v, _player_name, hl[0] if hl else None)
+    except Exception as e:  # never break the main view because of the UI adapter
+        v['ui_v4'] = dict(error=str(e))
     st = rp.state(d)
     v['rel_perf'] = dict(n=st['n'], week=[dict(e, name=_rel_name(c, e['person'])) for e in rp.week_summary(d, c)])
     v['rel_recent'] = {i: rp.recent_for(d, i, 5) for i in {e['person'] for e in st['log'][-200:]}}
@@ -527,9 +533,12 @@ def _advance_with_stats(d, body):
     finally:
         ps.ctx['d'] = None
     c = WeeklyCareer(**d['career'])
+    fam_before = hs.familiarity(d, c.social_club_id)
     if d.get('last'):
         hs.after_week(d, c, d['last'], before, date.fromisoformat(d['career']['social']['day']))
         d['career'] = asdict(c)
+    if (d.get('body') or {}).get('last_week'):
+        d['body']['last_week']['familiarity'] = dict(before=round(fam_before, 4), after=round(hs.familiarity(d, c.social_club_id), 4))
     ps.fold_old(d, comp_mod.year_for(date.fromisoformat(d['career']['social']['day'])))
     _sync_hero(d)
     _ovr_mark(d)
@@ -543,6 +552,13 @@ def _advance_with_stats(d, body):
     _media_week(d, rel_before)
     import query_v35 as qv
     qv.record_month(d, WeeklyCareer(**d['career']), _month_breakdown.pop('last', None))
+    import ui_adapter
+    c = WeeklyCareer(**d['career'])
+    try:
+        value = (scouting_view(d, c) or {}).get('market', {}).get('value')
+    except Exception:
+        value = None
+    ui_adapter.record_month(d, c, value)
     return d
 
 

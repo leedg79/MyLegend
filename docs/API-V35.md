@@ -194,3 +194,24 @@ UI는 기존과 같이 Worker를 통해 `web_bridge.get(path)` / `web_bridge.pos
 - 시장가치 변동 이력, 이적 뉴스 분류(확정·협상·이적설·만료), 에이전트 연락망·소개 요청: 다음 단계.
 - 미션 실패 패널티: 현재 엔진에 없다(`fail_penalty`로 '없음'을 표시).
 - 약속 날짜·시간·장소: 약속이 주 단위라 null이다.
+
+## 10. GPT UI10 연동 (`data.ui_v4`)
+
+`GET state`(모든 POST 응답 포함)에 `ui_v4`가 붙는다. 엔진 `ui_adapter.build()`가 실제 상태로 만든다. 값이 없는 항목은 null이고, 이때 UI는 예시 데이터가 아니라 '연동 대기'를 표시한다.
+
+| 필드 | 출처 |
+|---|---|
+| training_schedule `[7][오전,오후,추가]` | 다음 주 예측 일정(경기일 `match`, 빈 날 `rest`) |
+| training_forecast `{axp, fatigue, injury, sessions}`, training_result `{axp, familiarity, sessions}` | 예측 / 지난주 실적 |
+| coaches `[{id,name,role,advice}]` | 구단 스태프 조언 |
+| injury_regions `[8]`, injury_history `[{region,date,diagnosis,days}]` | 부위 상대 위험 지수(고정 위험 × 부위 비중 × 8, 최대 100), 부상 이력 |
+| hero_sys.fatigue / injury_risk / fixed_injury_risk / dynamic_injury_risk | 피로, 이번 주 부상 위험 %, 고정 위험(시즌 %), 유동 위험 |
+| attribute_history `{기술,정신,신체: [월별 평균]}`, market_value_history `[백만 €]`, net_worth_history `[백만 €]` | V35 이후 매달 저장 |
+| rank_history `{리그: [경기일별 순위]}`, league_players `{리그: [...]}` | 순위 재계산, 시즌 선수 기록(태클·세이브 null) |
+| next_formation, opponent_formation, head_to_head, next_analysis | 다음 경기 조회 |
+| match_position, previous_analysis | 직전 경기(평균 위치는 null) |
+| staff_effects, mission_history, appointment_effect, appointment_penalty, capabilities | 개인 스태프 효과, 완료·실패·불이행 기록, 약속 효과·불이행 감점, 지원 기능 |
+| club_details, roster_stats | 화면 쪽 `app/ui_v4.js`가 `club/<id>` 조회 결과로 채움 |
+| match_heatmap, average_position, agent_contacts, agent_work | 엔진 미지원(null) |
+
+훈련 화면의 '추가' 칸을 고르면 `app/ui_v4.js`가 `POST training_plan`(그 요일 저녁 칸)으로 저장한다.
