@@ -16,7 +16,7 @@ def weekly(d,week,contacts,seed=41):
     s['pending']=None # event expires at next weekly advance
     pool=sorted(k for k,v in contacts.items() if v.get('active') and v.get('intimacy',0)>=25 and week>=s['cooldowns'].get(k,0))
     rng=Random(int.from_bytes(sha256(f'{seed}:{week}:bond'.encode()).digest()[:8],'big'))
-    if not pool or rng.random()>=12/52:return
+    if not pool or rng.random()>=20/52:return
     person=rng.choice(pool); reward=rng.choices([3,5,8],[.3,.5,.2])[0]
     locked=[k for k in CATALOGUE if k not in s['unlocked']]
     skill=rng.choice(locked) if locked else None

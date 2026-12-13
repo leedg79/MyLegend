@@ -7,7 +7,7 @@ Each choice: required clues (any of), and the result is computed from the hidden
 
 TEMPLATES = {
     'D': dict(
-        title='친구의 사업 제안', kind='탐색형', weeks=4, cooldown=26, offered=True,
+        title='친구의 사업 제안', kind='탐색형', weeks=4, cooldown=16, offered=True,
         intro='{giver_ga} 새 사업을 시작한다며 €{amount} 투자를 부탁했다. "1년이면 두 배는 된다"고 한다.',
         actions=[
             dict(id='plan', label='사업계획과 투자 조건 자세히 듣기', who='giver', hours=1, clue='plan'),
@@ -27,7 +27,7 @@ TEMPLATES = {
         ],
     ),
     'E': dict(
-        title='악성 언론 보도', kind='탐색형', weeks=2, cooldown=30, offered=False,
+        title='악성 언론 보도', kind='탐색형', weeks=2, cooldown=20, offered=False,
         intro='부정적인 기사가 났다 — {headline} 누가, 왜 흘린 이야기일까?',
         actions=[
             dict(id='reporter', label='친한 기자에게 기사 배경 묻기', who='media', hours=1, clue='source',
@@ -53,7 +53,7 @@ TEMPLATES = {
         },
     ),
     'A': dict(
-        title='사라진 이적 제안', kind='탐색형', weeks=3, cooldown=40, offered=False,
+        title='사라진 이적 제안', kind='탐색형', weeks=3, cooldown=26, offered=False,
         intro='{giver}: "{club}에서 관심을 보였는데 갑자기 연락이 끊겼습니다. 안에서 반대가 있었던 것 같아요."',
         actions=[
             dict(id='agent', label='에이전트에게 자세히 듣기', who='agent', hours=1, clue='internal'),

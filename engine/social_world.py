@@ -134,7 +134,7 @@ def act(d,s,week,action,b):
         record(w,s,i,'meeting',text,mode='offline',topic=a['topic'],**extra);a['status']='complete'
         if a['bond']:
             e=a['bond'];p=s.profile(i);chain=CHAINS.get(p['group'])
-            if chain and rng.random()<.30 and not any(x['person']==i and x['status']=='active' for x in w['missions']):
+            if chain and rng.random()<.50 and not any(x['person']==i and x['status']=='active' for x in w['missions']):
                 title,_,desc,metric,target,skill=chain;w['missions'].append(dict(id=uid(w),person=i,title=title,description=desc,metric=metric,target=target,progress=0,deadline=week+8,reward=e['reward'],skill=skill,status='offered'))
             else:reward(d,e)
         return
