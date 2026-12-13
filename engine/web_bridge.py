@@ -91,6 +91,13 @@ def _view(d):
     v['hero_sys']['familiarity'] = hs.familiarity(d, c.social_club_id)
     v['hero_sys']['injury_days'] = c.social_state().injury_days
     v['buffs'] = _buffs(d)
+    v['body'] = _body_view(d, c)
+    try:
+        import ui_adapter
+        hl = _hero_league(d, c)
+        v['ui_v4'] = ui_adapter.build(d, c, v, _player_name, hl[0] if hl else None)
+    except Exception as e:  # never break the main view because of the UI adapter
+        v['ui_v4'] = dict(error=str(e))
     st = rp.state(d)
     v['rel_perf'] = dict(n=st['n'], week=[dict(e, name=_rel_name(c, e['person'])) for e in rp.week_summary(d, c)])
     v['rel_recent'] = {i: rp.recent_for(d, i, 5) for i in {e['person'] for e in st['log'][-200:]}}
@@ -526,9 +533,12 @@ def _advance_with_stats(d, body):
     finally:
         ps.ctx['d'] = None
     c = WeeklyCareer(**d['career'])
+    fam_before = hs.familiarity(d, c.social_club_id)
     if d.get('last'):
         hs.after_week(d, c, d['last'], before, date.fromisoformat(d['career']['social']['day']))
         d['career'] = asdict(c)
+    if (d.get('body') or {}).get('last_week'):
+        d['body']['last_week']['familiarity'] = dict(before=round(fam_before, 4), after=round(hs.familiarity(d, c.social_club_id), 4))
     ps.fold_old(d, comp_mod.year_for(date.fromisoformat(d['career']['social']['day'])))
     _sync_hero(d)
     _ovr_mark(d)
@@ -540,6 +550,15 @@ def _advance_with_stats(d, body):
               (c.history or [])[rel_before['hist']:], d.get('last') or {})
     d['career'] = asdict(c)
     _media_week(d, rel_before)
+    import query_v35 as qv
+    qv.record_month(d, WeeklyCareer(**d['career']), _month_breakdown.pop('last', None))
+    import ui_adapter
+    c = WeeklyCareer(**d['career'])
+    try:
+        value = (scouting_view(d, c) or {}).get('market', {}).get('value')
+    except Exception:
+        value = None
+    ui_adapter.record_month(d, c, value)
     return d
 
 
@@ -710,6 +729,7 @@ def new_career_state(body):
                         start_club=club_id, schema=23, free_mode=free_mode)
     _ovr_mark(d)
     _ensure_rel(d)
+    migrate(d)
     return d
 
 
@@ -744,6 +764,7 @@ def boot(save_text):
     if save_text:
         _state = json.loads(save_text)
         _text = save_text
+        migrate(_state)
         _sync_hero(_state)
         _ensure_rel(_state)
     else:
@@ -778,22 +799,52 @@ def get(path):
         if path == 'clubs':
             return 200, _dump(clubs())
         if path.startswith('club/'):
-            return 200, _dump(club(path[5:]))
+            import query_v35 as qv
+            res = club(path[5:])
+            res.update(qv.club_extra(_state, res['id'], res['roster']))
+            return 200, _dump(res)
         if path.startswith('player/'):
             pid = path[7:]
             card = npc_market.card(pid, years_passed=_years_passed(_state), d=_state) or player(pid)
             if _state is not None and isinstance(card, dict):
                 card['career'] = _career_rows(_state, pid)
             return 200, _dump(card)
-        if path == 'market':
+        if path == 'market' or path.startswith('market?'):
             res = npc_market.market_list(years_passed=_years_passed(_state), d=_state)
             if _state is not None:
                 res = dict(res, rows=sorted(res['rows'] + [_hero_market_row(_state)], key=lambda r: -r[8]), hero=_profile(_state)['hero_id'])
+            if '?' in path:
+                import query_v35 as qv
+                res = qv.market(res, _q(path))
             return 200, _dump(res)
+        if path.split('?')[0] in ('matches', 'standings', 'world', 'missions', 'assets', 'personal_staff', 'next_match'):
+            import query_v35 as qv
+            d = _need_state()
+            q = _q(path)
+            c = WeeklyCareer(**d['career'])
+            name = path.split('?')[0]
+            if name == 'matches':
+                return 200, _dump(qv.hero_matches(d, q.get('season'), q.get('competition')))
+            if name == 'standings':
+                return 200, _dump(qv.standings(d, q.get('league'), int(q.get('tier', 2)), q.get('date')))
+            if name == 'world':
+                return 200, _dump(qv.world(d))
+            if name == 'missions':
+                return 200, _dump(qv.missions(d, c))
+            if name == 'assets':
+                return 200, _dump(qv.assets(d, c))
+            if name == 'next_match':
+                return 200, _dump(qv.next_match(d, c))
+            return 200, _dump(qv.personal_staff(d, c))
         if path == 'transfers':
             return 200, _dump(npc_market.recent(_need_state(), 3000))
         if path == 'tactics':
             return 200, _dump(tactics())
+        if path == 'training' or path.startswith('training?'):
+            return 200, _dump(_training_view(_need_state(), path.split('?', 1)[1] if '?' in path else ''))
+        if path == 'injury':
+            d = _need_state()
+            return 200, _dump(_body_view(d, WeeklyCareer(**d['career']), full=True))
         return 404, _dump({'error': 'Not found'})
     except Exception as e:
         return 400, _dump({'error': str(e)})
@@ -847,6 +898,7 @@ def import_save(save_text):
         d = json.loads(save_text)
         if not isinstance(d, dict) or 'career' not in d:
             raise ValueError('LEGEND 저장 파일이 아닙니다')
+        migrate(d)
         _sync_hero(d)
         _ensure_rel(d)
         v = _view(d)
@@ -946,3 +998,91 @@ def player(player_id):
 def role_score_attrs(attrs, role):
     """Same ranking the engine uses to pick starters (competitions.lineups)."""
     return comp_mod.role_score(attrs, role)
+
+
+# ---------------------------------------------------------------- V35 training / fatigue / injury
+
+SAVE_VERSION = 35
+
+
+def migrate(d):
+    """V34 -> V35: keep everything, add safe defaults. Unknown past injuries are not invented."""
+    if not isinstance(d, dict) or 'career' not in d:
+        return d
+    if 'body' not in d:
+        import injury_engine as ie
+        b = ie.state(d)
+        cond = (d.get('hero_sys') or {}).get('condition')
+        if isinstance(cond, (int, float)):
+            b['fatigue'] = round(max(0.0, min(100.0, 100.0 - cond)), 1)
+    import training_plan as tplan
+    tplan.plan_state(d)
+    d['save_version'] = max(SAVE_VERSION, d.get('save_version') or 0)
+    return d
+
+
+def _body_view(d, c, full=False):
+    import body_week as bw, injury_engine as ie, training_plan as tplan
+    v = bw.injury_view(d, c)
+    s = c.social_state()
+    cur = v['current']
+    if cur is not None:
+        cur = dict(cur, remaining=s.injury_days) if s.injured and s.injury_days > 0 else None
+    elif s.injured and s.injury_days > 0:
+        cur = dict(id=None, detail='부상(세부 기록 없음)', severity_ko='기록 없음', part=None, remaining=s.injury_days, legacy=True)
+    v['current'] = cur
+    lw_ = bw.last_week(d)
+    v['last_week'] = lw_ if full else (dict({k: lw_.get(k) for k in ('week', 'sessions', 'fatigue_start', 'fatigue_end', 'injuries', 'by_category')}) if lw_ else None)
+    v['extras'] = tplan.plan_state(d)['extras'] if 'training_plan' in d else []
+    v['condition'] = hs.condition(d)
+    if not full:
+        v.pop('history', None)
+        v.pop('severity_table', None)
+    return v
+
+
+def _q(path):
+    from urllib.parse import parse_qs
+    return {k: v[-1] for k, v in parse_qs(path.split('?', 1)[1]).items()} if '?' in path else {}
+
+
+def _training_view(d, query):
+    import body_week as bw, training_plan as tplan
+    from urllib.parse import parse_qs
+    c = WeeklyCareer(**d['career'])
+    q = {k: v[-1] for k, v in parse_qs(query).items()}
+    extras = None
+    if q.get('extras'):
+        extras = tplan.validate_extras(json.loads(q['extras']))
+    fc = bw.forecast(d, c, extras)
+    g, idx, _ = tplan.preset(c.position, c.week)
+    return dict(forecast=fc, last_week=bw.last_week(d), extras=tplan.plan_state(dict(training_plan=(d.get('training_plan') or {})))['extras'],
+                types=[dict(id=k, name=v[0], category=v[1], intensity=v[2]) for k, v in tplan.TYPES.items()],
+                slots=dict(club='월~금 오전·오후', extra='평일 저녁, 경기 없는 주말 오전·오후·저녁'),
+                group=g, preset=idx + 1, presets=len(tplan.PRESETS[g]))
+
+
+# Monthly expense breakdown: computed with the same formula just before economy.settle_month runs
+# (the economy itself only records one 'monthly_expenses' line). Read-only copy of the formula inputs.
+_month_breakdown = {}
+import economy as _economy
+_orig_settle = _economy.Economy.settle_month
+
+
+def _settle_with_breakdown(self, s, **kw):
+    key = s.day[:7]
+    if key != self.last_month:
+        try:
+            living = _economy.living_cost(self.month_income + sum(a['annual'] / 12 for a in self.ads.values()), s.fame)
+            house = (self.house['monthly'] if self.house['rent'] else self.house['price'] * .01 / 12) if self.house else 0
+            cars = sum(a['price'] * .01 / 12 for a in self.cars.values())
+            staff = {r: _economy.staff_fee(self.annual_salary, a['grade']) / 12 for r, a in self.staff.items()}
+            _month_breakdown['last'] = dict(month=key, living=round(living, 2), house=round(house, 2), cars=round(cars, 2),
+                                            staff={k: round(v, 2) for k, v in staff.items()},
+                                            tutor=round(_economy.eur(5e6), 2) if self.tutor else 0, arrears_before=round(self.arrears, 2))
+        except Exception:
+            _month_breakdown.pop('last', None)
+    return _orig_settle(self, s, **kw)
+
+
+_economy.Economy.settle_month = _settle_with_breakdown

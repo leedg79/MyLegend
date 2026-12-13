@@ -51,21 +51,37 @@ def mutate(d,action,b):
     if action=='new':return fresh(str(b.get('name','이동규'))[:24] or '이동규')
     c=WeeklyCareer(**d['career'])
     if action=='advance':
-        sessions=b.get('sessions',5)
-        if type(sessions) is not int:raise ValueError('훈련 횟수 오류')
+        # V35: club training Mon-Fri AM/PM (10 sessions) + personal extras; legacy 'sessions'/'session_types' are ignored.
+        import training_plan as tplan, body_week as bw
         tier,selected=cm.selection(d,c)
-        if not 0<=sessions<=5:raise ValueError('훈련 횟수 오류')
-        types=b.get('session_types',rg.DEFAULT[:sessions])
-        if not isinstance(types,list) or len(types)!=sessions or any(not isinstance(x,str) or x not in rg.SESSIONS for x in types):raise ValueError('훈련 세션 오류')
+        if 'extras' in b:tplan.plan_state(d)['extras']=tplan.validate_extras(b['extras'])
+        extras=tplan.plan_state(d)['extras']
         mult=rg.multiplier(d,c.social_state().date)
         old_season=comp.year_for(c.social_state().date)
-        matches=comp.advance(d,c,tier,b.get('play_match',True) is True and selected and not c.social_state().injured,c.social_state().date+timedelta(days=7),item_effects=rg.effects(d))
-        d['last']=scheduled_week(c,matches,training_sessions=sessions,roster_tier=tier,session_types=types,shop_multiplier=mult)
-        rg.weekly(d,c,sessions,matches)
-        s=c.social_state();sw.weekly(d,s,c.week,sessions,len(matches),c.growth_seed);c.update_social(s)
+        run=bw.begin(d,c,tier,extras)
+        bw.apply_injury_to_social(c,dict(injury_days=(d['body']['current'] or {}).get('remaining',0)))
+        play=b.get('play_match',True) is True and selected and not c.social_state().injured
+        if not play:cm.market_state(d,c)['selected']=False
+        matches=comp.advance(d,c,tier,play,c.social_state().date+timedelta(days=7),item_effects=rg.effects(d))
+        run=bw.finish(d,c,run,matches)
+        types=run['attended']
+        d['last']=scheduled_week(c,matches,training_sessions=len(types),roster_tier=tier,session_types=types,shop_multiplier=mult,injury_days=run['injury_days'],session_scale=tplan.SESSION_SCALE)
+        run['axp']={k:round(v,2) for k,v in d['last']['axp_earned'].items()};run['gains']=d['last']['gains']
+        d['body']['last_week']=run
+        rg.weekly(d,c,len(types),matches)
+        s=c.social_state();sw.weekly(d,s,c.week,len(types),len(matches),c.growth_seed);c.update_social(s)
         mw.advance(d,c,matches)
         year=comp.year_for(c.social_state().date);c.season=f'{year}/{(year+1)%100:02d}'
         if year!=old_season:d['season_start']=c.attributes.copy();d['tp_gains']={}
+    elif action=='training_plan':
+        import training_plan as tplan
+        tplan.plan_state(d)['extras']=tplan.validate_extras(b.get('extras'))
+    elif action=='retire_advice':
+        import injury_engine as ie
+        o=ie.state(d)['retire_offer']
+        if not o or o.get('status')!='pending':raise ValueError('은퇴 권유 없음')
+        if type(b.get('retire')) is not bool:raise ValueError('선택 오류')
+        o['status']='retire' if b['retire'] else 'rehab'
     elif action.startswith('life_'):lw.act(d,c,action,b)
     elif action.startswith('social_'):
         s=c.social_state();sw.act(d,s,c.week,action,b);c.update_social(s)

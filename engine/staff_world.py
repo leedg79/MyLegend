@@ -246,7 +246,11 @@ def _analysis(d, c, s, r, role, sc, rng):
 def _checkup(d, c, s, r, role, sc, rng):
     if s.injured:
         return True, '부상', f'부상 회복까지 약 {s.injury_days}일 남았다. 재활 프로그램을 받을 수 있다.'
-    return True, '정상', '몸 상태는 정상이다. 무리한 훈련만 피해라.'
+    b = d.get('body') or {}
+    fat = b.get('fatigue', 0)
+    if fat > 40:
+        return True, '피로', f'피로가 {fat:.0f}까지 쌓였다. 부상 위험이 올라가니 추가 훈련을 줄이고 회복 훈련을 넣어라.'
+    return True, '정상', f'몸 상태는 정상이다(피로 {fat:.0f}). 무리한 훈련만 피해라.'
 
 
 def _rehab(d, c, s, r, role, sc, rng):

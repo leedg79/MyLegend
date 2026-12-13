@@ -1,9 +1,9 @@
 """Hero condition, injury, aging, tactical familiarity and skill effects (V30 web build).
 
 Approved by the user 2026-12-13 (numbers provisional):
-- Condition 0-100: 90 minutes played -15, +3 per day without a match. Below 70: pace/acceleration/stamina
+- V35: condition = 100 - fatigue (injury_engine). Old: 90 minutes played -15, +3 per day without a match. Below 70: pace/acceleration/stamina
   penalty in matches of round((70-c)/5), at most -6. Resilience skill: daily recovery +20/28/35/43/50%.
-- Injury: 2.5% per 90 minutes played, x1.5 when condition < 60, 3-28 days. Self-management skill: -12..-30%.
+- Injury: V35 injury_engine (season hazard). Self-management skill: injury risk -12..-30%.
 - Aging: the hero follows the same NPC aging rule (npc_aging.Curve) with the superrookie curve.
   Applied once per season start (July). Self-management skill: decline -12..-30%.
 - Tactical familiarity 0.5-1.0: 0.6 at a new club, grows with training sessions and appearances,
@@ -51,7 +51,7 @@ def describe(key, level):
     if key == 'focus':
         return f'AXP 수집 +{FOCUS[level] * 100:g}%'
     if key == 'resilience':
-        return f'경기 없는 날 컨디션 회복 +{RESILIENCE[level] * 100:g}%'
+        return f'휴식일 피로 회복 +{RESILIENCE[level] * 100:g}%'
     if key == 'discipline':
         return f'부상 확률 -{DISCIPLINE[level] * 100:g}%, 노화 하락 -{DISCIPLINE[level] * 100:g}%'
     if key == 'adaptation':
@@ -97,6 +97,11 @@ def condition_penalty(cond):
     return 0 if cond >= 70 else min(6, round((70 - cond) / 5))
 
 
+def condition(d):
+    """V35: condition = 100 - cumulative fatigue (one penalty only, never stacked with fatigue)."""
+    return round(100.0 - float((d.get('body') or {}).get('fatigue', 0.0)), 1)
+
+
 def effects(d):
     """Skill bonuses + condition penalty, {attr: delta} and a breakdown {attr: [(source, delta)]}."""
     out, parts = {}, {}
@@ -108,7 +113,7 @@ def effects(d):
         for attr, v in ((a, PRIMARY[lv]), (b, SECONDARY[lv])):
             out[attr] = out.get(attr, 0) + v
             parts.setdefault(attr, []).append((f'스킬 {CATALOGUE.get(key, key)}', v))
-    pen = condition_penalty(state(d)['condition'])
+    pen = condition_penalty(condition(d))
     if pen:
         for attr in ('pace', 'acceleration', 'stamina'):
             out[attr] = out.get(attr, 0) - pen
@@ -138,24 +143,13 @@ def after_week(d, c, row, before_day, after_day):
     minutes = float(row.get('minutes') or 0)
     matches = int(row.get('matches') or 0)
     days = (after_day - before_day).days
-    # condition
-    rec = 3 * (1 + RESILIENCE[level(d, 'resilience')])
-    s['condition'] = max(0.0, min(100.0, s['condition'] - 15 * minutes / 90 + rec * max(0, days - matches)))
-    # injury
-    if minutes > 0 and not social.injured:
-        p = .025 * minutes / 90 * (1.5 if s['condition'] < 60 else 1) * (1 - DISCIPLINE[level(d, 'discipline')])
-        r = rng(d, 'injury', week)
-        if r.random() < p:
-            days_out = r.randint(3, 28)
-            social.injury_days = days_out
-            social.injured = True
-            c.update_social(social)
-            _log(d, week, f'경기 중 부상 — {days_out}일 결장 예상', 'injury')
+    # V35: condition follows cumulative fatigue (body_week/injury_engine); the flat injury roll is removed.
+    s['condition'] = condition(d)
     # tactical familiarity at the current club
     club = c.social_club_id
     fam = s['fam'].get(club, .6)
     sessions = int(row.get('sessions') or 0)
-    gain = (.002 * sessions + .004 * matches) * (1 + ADAPT_SPEED[level(d, 'adaptation')])
+    gain = (.001 * sessions + .004 * matches) * (1 + ADAPT_SPEED[level(d, 'adaptation')])
     s['fam'][club] = round(min(1.0, fam + gain), 4)
     # language: extra tutor months for the adaptation skill
     _language(d, social, c)
@@ -217,6 +211,14 @@ def _aging(d, c, day):
         _log(d, c.week, '노화: ' + ', '.join(f'{ATTR_KO.get(k, k)} -{v}' for k, v in changes), 'aging')
 
 
+def _chains():
+    try:
+        import social_world
+        return social_world.CHAINS
+    except Exception:
+        return {}
+
+
 def public(d):
     s = state(d)
     from skill_progress import CATALOGUE, COSTS
@@ -225,8 +227,11 @@ def public(d):
     for key, name in CATALOGUE.items():
         lv = level(d, key)
         unlocked = key in sp.get('unlocked', [])
-        skills.append(dict(id=key, name=name, unlocked=unlocked, level=lv,
+        chain = [v[0] for v in _chains().values() if v[5] == key]
+        unlock = None if unlocked else ('인연 이벤트(친밀도 25 이상 인물, 주당 약 12/52 확률)에서 무작위 해금'
+                                        + (f" 또는 미션 ‘{chain[0]}’ 완료" if chain else ''))
+        skills.append(dict(id=key, name=name, unlocked=unlocked, level=lv, unlock=unlock,
                            now=describe(key, lv), next=describe(key, lv + 1) if lv < 5 else None,
                            cost=COSTS[lv] if unlocked and lv < 5 else None))
-    return dict(condition=round(s['condition'], 1), condition_penalty=condition_penalty(s['condition']),
+    return dict(condition=condition(d), condition_penalty=condition_penalty(condition(d)),
                 log=s['log'][-12:], log_n=s.get('log_n', 0), skills=skills, sp=sp.get('sp', 0))

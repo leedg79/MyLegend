@@ -1,3 +1,4 @@
+
 // LEGEND V27 — multi-turn conversations and role menus for people outside the club.
 // Overrides the single-line call/meeting dialogs from integration.js.
 (function () {
@@ -123,3 +124,4 @@ window.legendReload = function () {
   const u = new URL(location.href); u.searchParams.set('r', Date.now().toString(36));
   location.replace(u.toString());
 };
+
