@@ -1,4 +1,4 @@
-# LEGEND 엔진 API — V35 (P0: 훈련·피로·부상)
+# LEGEND 엔진 API — V35 (P0: 훈련·피로·부상 / P1·P2 조회)
 
 UI는 기존과 같이 Worker를 통해 `web_bridge.get(path)` / `web_bridge.post(path, body)`를 호출한다.
 브라우저 코드에서는 `api(path)`(GET)와 `action(path, body)`(POST, 저장됨)를 그대로 쓴다.
@@ -165,8 +165,32 @@ UI는 기존과 같이 Worker를 통해 `web_bridge.get(path)` / `web_bridge.pos
 - 과거 부상 이력은 만들어 넣지 않는다.
 - 테스트 저장소는 IndexedDB `legend-db-dev`를 쓰므로 원본 게임 세이브(`legend-db`)와 섞이지 않는다.
 
-## 8. 아직 없는 것 (P0 범위 밖)
+## 8. 조회 API (P1·P2, 모두 읽기 전용)
+
+| 요청 | 내용 |
+|---|---|
+| `GET club/<id>` | 기존 `id,name,league,roster`에 더해 `country, country_code, continent, reputation, grade(세계/대륙/국가), strength, finance{revenue,cash,transfer_budget,reserve,payroll,source}, policy{scouting_scope,scouting_accuracy,risk_aversion}, results[{competition,position,teams,played,points,won,drawn,lost,gf,ga} 또는 컵 {alive,winner}], stats_season`. `roster[].stats = {apps,minutes,goals,assists,dribbles,rating,tackles:null,saves:null}` |
+| `GET matches?season=&competition=` | 주인공 경기 기록 `rows[{id(경기 ID),date,season,competition,club,tier,opponent,score,minutes,goals,assists,shots,passes,completed,key_pass,dribbles,tackles,interceptions,rating}]`, `totals{apps,minutes,…,rating,per90{…}}`(출전 0분이면 per90은 null), `filters{seasons,competitions}` |
+| `GET standings?league=&tier=0\|1\|2&date=YYYY-MM-DD` | 해당 날짜까지 끝난 경기로 다시 계산한 순위표. `dates`(경기일 목록)로 라운드별 순위 이력을 그릴 수 있다. `table[{position,team,name,P,W,D,L,GF,GA,GD,Pts}]` |
+| `GET world` | `continents[{name, countries[{code,name,leagues[{code,division,teams}]}]}]`, `club_competitions[{code,name,season,remaining,winner}]`, `national[{code,fixtures}]`, `national_events` |
+| `GET market?q=&nation=&league=&role=&tier=&club_id=&age_min=&age_max=&value_min=&value_max=&sort=<열>&order=asc\|desc&page=&size=` | 기존 시장 목록과 열 구성이 같다. 이름·구단 검색, 필터, 정렬, 페이지(`total,page,size,pages`)를 지원한다. 쿼리가 없으면 예전 응답 그대로 |
+| `GET next_match` | 다음 경기 `match{id,date,competition,home,away}`, 엔진이 쓰는 포메이션, 양 팀 최근 5경기, 상대 전적. 결과를 미리 계산하지 않음 |
+| `GET missions` | 미션 `{…기존 필드, person{id,name,job}, condition, left, reward_text, fail_penalty}`, 약속 `{…, person, topic_name, hours, cost, when{week,date:null,time:null,place:null}, missed_penalty{intimacy:-3,trust:-5}}`, 연락함 |
+| `GET assets` | `net_worth = 현금 + 투자 평가액 + 소유 주택 + 차량 − 미납금`(임대 주택 제외), `investments[{kind,principal,value,profit,rate}]`, `snapshots[{month,net_worth,cash,investments,house,cars,arrears,income{분류:합계},expenses{living,house,cars,staff{역할:월비용},tutor}}]`, `ledger`(최근 300건, 최신순), `by_month{YYYY-MM:{분류:합계}}` |
+| `GET personal_staff` | `staff[{role,label,hired,person{id,name,job},grade,months_left,effect,monthly_fee}]`, `fees{A,B,C}` |
+
+- 스킬: `GET state`의 `hero_sys.skills[]`에 `now, next, cost`와 함께 `unlock`(해금 조건)이 붙는다.
+- 월 스냅샷은 V35로 진행한 달부터 저장된다. 그 이전 달의 세부 지출은 원장에 `monthly_expenses` 한 줄만 남아 있어서 쪼갤 수 없다.
+
+## 9. 아직 없는 것
 
 - NPC의 부상과 은퇴: 웹 세계에는 NPC 은퇴 시스템 자체가 없어서, 부상 은퇴를 붙일 대상이 아직 없다.
 - 경미한 부상을 안고 출전하거나 부상이 악화되는 규칙: 부상 중에는 출전하지 않는 기존 규칙을 유지한다.
 - 경기 직후 스태미나 80% 즉시 회복 안: 명세상 미확정이라 넣지 않았다.
+- 직전 경기의 실제 위치, 평균 위치, 히트맵: 매치엔진에서 좌표를 모으는 작업이 필요하다. 지금은 `next_match.last_match_detail`가 null이다.
+- 선수 태클·세이브 시즌 기록, 이적 선수의 구단별 분할 기록: player_stats에 해당 필드가 없어 null이다.
+- 리그 팀 점유율·슈팅·패스 성공률: NPC 간이 경기에는 이 통계가 없어 `unsupported`로 표시한다.
+- 구단 명성 등급 지역·무명: DB 구단 명성이 64/72/84 세 값뿐이라 세계·대륙·국가만 나온다.
+- 시장가치 변동 이력, 이적 뉴스 분류(확정·협상·이적설·만료), 에이전트 연락망·소개 요청: 다음 단계.
+- 미션 실패 패널티: 현재 엔진에 없다(`fail_penalty`로 '없음'을 표시).
+- 약속 날짜·시간·장소: 약속이 주 단위라 null이다.

@@ -211,6 +211,14 @@ def _aging(d, c, day):
         _log(d, c.week, '노화: ' + ', '.join(f'{ATTR_KO.get(k, k)} -{v}' for k, v in changes), 'aging')
 
 
+def _chains():
+    try:
+        import social_world
+        return social_world.CHAINS
+    except Exception:
+        return {}
+
+
 def public(d):
     s = state(d)
     from skill_progress import CATALOGUE, COSTS
@@ -219,7 +227,10 @@ def public(d):
     for key, name in CATALOGUE.items():
         lv = level(d, key)
         unlocked = key in sp.get('unlocked', [])
-        skills.append(dict(id=key, name=name, unlocked=unlocked, level=lv,
+        chain = [v[0] for v in _chains().values() if v[5] == key]
+        unlock = None if unlocked else ('인연 이벤트(친밀도 25 이상 인물, 주당 약 12/52 확률)에서 무작위 해금'
+                                        + (f" 또는 미션 ‘{chain[0]}’ 완료" if chain else ''))
+        skills.append(dict(id=key, name=name, unlocked=unlocked, level=lv, unlock=unlock,
                            now=describe(key, lv), next=describe(key, lv + 1) if lv < 5 else None,
                            cost=COSTS[lv] if unlocked and lv < 5 else None))
     return dict(condition=condition(d), condition_penalty=condition_penalty(condition(d)),

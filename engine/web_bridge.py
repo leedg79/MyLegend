@@ -541,6 +541,8 @@ def _advance_with_stats(d, body):
               (c.history or [])[rel_before['hist']:], d.get('last') or {})
     d['career'] = asdict(c)
     _media_week(d, rel_before)
+    import query_v35 as qv
+    qv.record_month(d, WeeklyCareer(**d['career']), _month_breakdown.pop('last', None))
     return d
 
 
@@ -781,18 +783,43 @@ def get(path):
         if path == 'clubs':
             return 200, _dump(clubs())
         if path.startswith('club/'):
-            return 200, _dump(club(path[5:]))
+            import query_v35 as qv
+            res = club(path[5:])
+            res.update(qv.club_extra(_state, res['id'], res['roster']))
+            return 200, _dump(res)
         if path.startswith('player/'):
             pid = path[7:]
             card = npc_market.card(pid, years_passed=_years_passed(_state), d=_state) or player(pid)
             if _state is not None and isinstance(card, dict):
                 card['career'] = _career_rows(_state, pid)
             return 200, _dump(card)
-        if path == 'market':
+        if path == 'market' or path.startswith('market?'):
             res = npc_market.market_list(years_passed=_years_passed(_state), d=_state)
             if _state is not None:
                 res = dict(res, rows=sorted(res['rows'] + [_hero_market_row(_state)], key=lambda r: -r[8]), hero=_profile(_state)['hero_id'])
+            if '?' in path:
+                import query_v35 as qv
+                res = qv.market(res, _q(path))
             return 200, _dump(res)
+        if path.split('?')[0] in ('matches', 'standings', 'world', 'missions', 'assets', 'personal_staff', 'next_match'):
+            import query_v35 as qv
+            d = _need_state()
+            q = _q(path)
+            c = WeeklyCareer(**d['career'])
+            name = path.split('?')[0]
+            if name == 'matches':
+                return 200, _dump(qv.hero_matches(d, q.get('season'), q.get('competition')))
+            if name == 'standings':
+                return 200, _dump(qv.standings(d, q.get('league'), int(q.get('tier', 2)), q.get('date')))
+            if name == 'world':
+                return 200, _dump(qv.world(d))
+            if name == 'missions':
+                return 200, _dump(qv.missions(d, c))
+            if name == 'assets':
+                return 200, _dump(qv.assets(d, c))
+            if name == 'next_match':
+                return 200, _dump(qv.next_match(d, c))
+            return 200, _dump(qv.personal_staff(d, c))
         if path == 'transfers':
             return 200, _dump(npc_market.recent(_need_state(), 3000))
         if path == 'tactics':
@@ -998,6 +1025,11 @@ def _body_view(d, c, full=False):
     return v
 
 
+def _q(path):
+    from urllib.parse import parse_qs
+    return {k: v[-1] for k, v in parse_qs(path.split('?', 1)[1]).items()} if '?' in path else {}
+
+
 def _training_view(d, query):
     import body_week as bw, training_plan as tplan
     from urllib.parse import parse_qs
@@ -1012,3 +1044,29 @@ def _training_view(d, query):
                 types=[dict(id=k, name=v[0], category=v[1], intensity=v[2]) for k, v in tplan.TYPES.items()],
                 slots=dict(club='월~금 오전·오후', extra='평일 저녁, 경기 없는 주말 오전·오후·저녁'),
                 group=g, preset=idx + 1, presets=len(tplan.PRESETS[g]))
+
+
+# Monthly expense breakdown: computed with the same formula just before economy.settle_month runs
+# (the economy itself only records one 'monthly_expenses' line). Read-only copy of the formula inputs.
+_month_breakdown = {}
+import economy as _economy
+_orig_settle = _economy.Economy.settle_month
+
+
+def _settle_with_breakdown(self, s, **kw):
+    key = s.day[:7]
+    if key != self.last_month:
+        try:
+            living = _economy.living_cost(self.month_income + sum(a['annual'] / 12 for a in self.ads.values()), s.fame)
+            house = (self.house['monthly'] if self.house['rent'] else self.house['price'] * .01 / 12) if self.house else 0
+            cars = sum(a['price'] * .01 / 12 for a in self.cars.values())
+            staff = {r: _economy.staff_fee(self.annual_salary, a['grade']) / 12 for r, a in self.staff.items()}
+            _month_breakdown['last'] = dict(month=key, living=round(living, 2), house=round(house, 2), cars=round(cars, 2),
+                                            staff={k: round(v, 2) for k, v in staff.items()},
+                                            tutor=round(_economy.eur(5e6), 2) if self.tutor else 0, arrears_before=round(self.arrears, 2))
+        except Exception:
+            _month_breakdown.pop('last', None)
+    return _orig_settle(self, s, **kw)
+
+
+_economy.Economy.settle_month = _settle_with_breakdown

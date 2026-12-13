@@ -108,8 +108,9 @@ class Game(unittest.TestCase):
             self.assertIn(i['type'], ie.PART_TYPES[i['part']])
         slots = [sl for day in lw['schedule']['days'] for sl in day['slots'] if sl['kind'] in ('club', 'extra')]
         self.assertFalse(any(sl.get('done') and sl.get('skipped') for sl in slots))
-        if inj['days'] > 7:
-            self.assertTrue(slots[-1].get('skipped') == 'injury')
+        if inj['days'] > 7:                                # every later session that week is skipped
+            idx = next(i for i, sl in enumerate(slots) if sl.get('injury') == inj['id']) if any(sl.get('injury') == inj['id'] for sl in slots) else len(slots)
+            self.assertTrue(all(sl.get('skipped') == 'injury' for sl in slots[idx + 1:]))
         self.assertEqual(sum(1 for sl in slots if sl.get('done')), lw['sessions'])
         s = WeeklyCareer(**d['career']).social_state()
         self.assertTrue(s.injured)
@@ -151,6 +152,45 @@ class Game(unittest.TestCase):
             self.assertEqual(st, 200, txt)
         self.assertEqual(wb._state['body']['prevention'], 10)
         self.assertEqual(wb._state['body']['fatigue'], 30.0)
+
+
+class Queries(unittest.TestCase):
+    def setUp(self):
+        fresh()
+        for _ in range(6):
+            self.assertEqual(wb.post('advance', '{}')[0], 200)
+
+    def test_readonly_and_ok(self):
+        before = wb._text
+        club = wb._state['career']['social_club_id']
+        for p in (f'club/{club}', 'matches', 'matches?season=2018', 'standings', 'standings?tier=0', 'world', 'missions', 'assets',
+                  'personal_staff', 'next_match', 'market?q=a&sort=age&order=asc&page=2&size=10', 'training', 'injury'):
+            st, t = wb.get(p)
+            self.assertEqual(st, 200, p + ' ' + t[:200])
+        self.assertEqual(wb._text, before)
+
+    def test_market_paging(self):
+        r = json.loads(wb.get('market?role=ST&size=7&page=3')[1])
+        self.assertEqual(len(r['rows']), 7)
+        self.assertTrue(all(x[r['columns'].index('role')] == 'ST' for x in r['rows']))
+
+    def test_missed_appointment_penalty(self):
+        import social_world as sw
+        d = wb._state
+        c = WeeklyCareer(**d['career'])
+        s = c.social_state()
+        pid = next(i for i, r in s.relationships.items() if r.get('active') and r.get('status') == '가족')
+        before = dict(s.relationships[pid])
+        sw.state(d)['appointments'].append(dict(id='test-ap', person=pid, topic='lunch', week=c.week, status='booked', bond=None))
+        wb._text = json.dumps(d)
+        wb.post('advance', '{}')
+        wb.post('advance', '{}')
+        d = wb._state
+        a = next(x for x in sw.state(d)['appointments'] if x['id'] == 'test-ap')
+        self.assertEqual(a['status'], 'missed')
+        self.assertIn('penalized', a)
+        after = WeeklyCareer(**d['career']).social_state().relationships[pid]
+        self.assertLess(after['trust'], before['trust'] + .5)
 
 
 class Migration(unittest.TestCase):
