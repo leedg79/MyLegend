@@ -406,7 +406,7 @@ function personScreen(id) {
       <div class="chips"><span>친밀도 <b>${Math.round(r.intimacy)}</b></span><span>신뢰도 <b>${Math.round(r.trust)}</b></span><span>존중도 <b>${Math.round(r.respect ?? 0)}</b></span><span>갈등도 <b>${Math.round(r.conflict ?? 0)}</b></span></div>
     </section>
     <section class="panel col"><h2>연락</h2><div class="actions col-actions">
-      ${btn('그냥 오랜만에 연락해봤어요', `contact('${r.id}','social_text')`)}${btn('할 얘기가 있어요. 통화 가능하세요?', `callDialog('${r.id}')`)}${btn('시간되면 한번 봐요', `bookDialog('${r.id}')`)}
+      ${btn('할 얘기가 있어요. 통화 가능하세요?', `callDialog('${r.id}')`)}${btn('시간되면 한번 봐요', `bookDialog('${r.id}')`)}
       ${p.specials.map(k => btn(esc(k.label), `specialDialog('${r.id}','${k.id}')`)).join('')}</div></section>
     ${work || `<section class="panel col"><h2>최근 사건</h2><div class="scroll">${p.events.slice().reverse().map(e => `<p>${esc(e.day)} · ${esc(e.text)}</p>`).join('') || '<p class="muted">기록 없음</p>'}</div></section>`}
   </div>`;
@@ -535,8 +535,10 @@ function fixtureTable(fs) {
   if (!fs.length) return '<p class="muted">경기 없음</p>';
   return `<table class="compact fixtures"><tbody>${fs.map(f => `<tr><td class="gold">${esc(f.date.slice(2))}</td><td class="muted ell">${esc(compName(f.competition))}</td><td class="ell">${clubLink(f.home)} - ${clubLink(f.away)}</td><td>${f.score ? f.score.join(':') + (f.penalties ? ' (PK)' : '') : '예정'}</td></tr>`).join('')}</tbody></table>`;
 }
-const CAT_COLOR = { 가족: '#c9a86a', 친구: '#6f9bd1', 구단: '#4fa38d', 전문가: '#a187c9', 지인: '#7d8a9a' };
-const CAT_ORDER = ['가족', '구단', '친구', '전문가', '지인'];
+const CAT_COLOR = { 가족: '#c9a86a', 친구: '#6f9bd1', 구단: '#4fa38d', 선수: '#d98c6a', 전문가: '#a187c9', 지인: '#7d8a9a' };
+const CAT_ORDER = ['가족', '구단', '선수', '친구', '전문가', '지인'];
+// V36: 선수·구단 인물은 친밀도 80 이상일 때만 인간관계 지도와 목록에 나온다(그 전에는 인물 화면에서 확인)
+const onMap = r => !(['PLY', 'CLUB'].includes(r.group) && (r.intimacy || 0) < 80);
 // 버블맵: 실제 픽셀 원 위에 배치(같은 친밀도 = 같은 거리), 방향은 인물 ID로 고정, 바뀌면 부드럽게 이동
 const bubblePos = new Map();
 function bubbleAngle(id) { let h = 2166136261; for (const ch of String(id)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return (h % 3600) / 3600 * Math.PI * 2; }
@@ -588,7 +590,9 @@ window.addEventListener('resize', () => requestAnimationFrame(layoutBubbles));
 function relations() {
   const contacts = data.relationships, w = data.social_world;
   const nm = id => personLink(id, data.relationships.find(r => r.id === id)?.name || id);
+  const hidden = contacts.filter(r => !onMap(r)).length;
   const bubbles = contacts.map((r, i) => {
+    if (!onMap(r)) return '';
     const size = 40 + (r.respect || 0) * .34;
     const color = CAT_COLOR[data.people_info?.[r.id]?.category] || CAT_COLOR.지인;
     return `<button class="bubble" data-id="${esc(r.id)}" data-int="${r.intimacy}" data-resp="${r.respect || 0}" style="left:50%;top:50%;width:${size}px;height:${size}px;border-color:${color};opacity:${.45 + .55 * r.trust / 100}" onclick="person(${i})">${portrait(r.id, 'bubble-face')}<span>${esc(r.name)}</span></button>`;
@@ -604,6 +608,6 @@ function relations() {
       <div class="cat-legend">${Object.entries(CAT_COLOR).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join('')}</div>
       <div class="bubblemap"><div class="bubble self">${portrait(heroId(), 'bubble-face', data.player.name)}<span>${esc(data.player.name)}</span></div>${bubbles}</div></section>
     <section class="panel col relation-inbox">${studioHeading('02','연락 · 약속','INBOX')}<div class="scroll"><ul class="feed">${inbox + appts + missions || '<li class="muted">새 연락 없음</li>'}</ul>
-      <h3>관계 목록</h3>${contacts.slice().sort((a, b) => CAT_ORDER.indexOf(data.people_info?.[a.id]?.category) - CAT_ORDER.indexOf(data.people_info?.[b.id]?.category)).map(r => `<button class="relation-person" onclick="openPerson('${esc(r.id)}')">${portrait(r.id,'relation-avatar',r.name)}<span class="relation-person-name"><b>${esc(r.name)}</b><small>${esc(data.people_info?.[r.id]?.category || '')} · ${esc(data.people_info?.[r.id]?.title || r.job)}</small></span><span class="relation-values"><small>친밀</small><b>${Math.round(r.intimacy)}</b></span><span class="relation-values"><small>신뢰</small><b>${Math.round(r.trust)}</b></span><span class="relation-values"><small>존중</small><b>${Math.round(r.respect || 0)}</b></span></button>`).join('')}</div></section></div>`;
+      <h3>관계 목록</h3>${hidden ? `<p class="muted small">친밀도 80 미만인 선수·구단 인물 ${hidden}명은 구단·선수 화면에서 볼 수 있습니다.</p>` : ''}${contacts.filter(onMap).slice().sort((a, b) => CAT_ORDER.indexOf(data.people_info?.[a.id]?.category) - CAT_ORDER.indexOf(data.people_info?.[b.id]?.category)).map(r => `<button class="relation-person" onclick="openPerson('${esc(r.id)}')">${portrait(r.id,'relation-avatar',r.name)}<span class="relation-person-name"><b>${esc(r.name)}</b><small>${esc(data.people_info?.[r.id]?.category || '')} · ${esc(data.people_info?.[r.id]?.title || r.job)}</small></span><span class="relation-values"><small>친밀</small><b>${Math.round(r.intimacy)}</b></span><span class="relation-values"><small>신뢰</small><b>${Math.round(r.trust)}</b></span><span class="relation-values"><small>존중</small><b>${Math.round(r.respect || 0)}</b></span></button>`).join('')}</div></section></div>`;
 }
 

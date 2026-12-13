@@ -29,6 +29,10 @@ from weekly import WeeklyCareer
 import staff_world
 import people_world
 import talk_rich
+import roles
+import v36
+import player_people as _pp
+_pp.install()
 import social_world as _sw
 import npc_market
 from engine import FIELDS as FIELDS_ORDER
@@ -77,6 +81,11 @@ def _view(d):
     v['staff_world'] = staff_world.public(d, c)
     v['people_world'] = people_world.public(d, c)
     v['people_info'] = people_info(c, d)
+    for x in v.get('relationships') or []:   # V36: show the role, keep the specialty separately
+        info = v['people_info'].get(x['id'])
+        if info and x.get('group') not in ('FAM', 'CLUB'):
+            x['specialty'] = x.get('job')
+            x['job'] = info['title']
     v['hero_areas'] = npc_market.hero_areas(c.attributes)
     _talk_view(d, c, v)
     v['ovr_hist'] = d.get('profile', {}).get('ovr_hist', [])
@@ -98,6 +107,7 @@ def _view(d):
         v['ui_v4'] = ui_adapter.build(d, c, v, _player_name, hl[0] if hl else None)
     except Exception as e:  # never break the main view because of the UI adapter
         v['ui_v4'] = dict(error=str(e))
+    v36.view(d, c, v)
     st = rp.state(d)
     v['rel_perf'] = dict(n=st['n'], week=[dict(e, name=_rel_name(c, e['person'])) for e in rp.week_summary(d, c)])
     v['rel_recent'] = {i: rp.recent_for(d, i, 5) for i in {e['person'] for e in st['log'][-200:]}}
@@ -340,7 +350,7 @@ def _change_with_bonus(r, **kw):
         bonus = hs.relation_bonus(_state)
         if bonus != 1:
             kw = {k: (v * bonus if k in ('intimacy', 'trust') and v > 0 else v) for k, v in kw.items()}
-    return _orig_change(r, **kw)
+    return _orig_change(r, **v36.limit_change(r, kw))
 
 
 _rg.effects = _effects_with_hero
@@ -559,6 +569,9 @@ def _advance_with_stats(d, body):
     except Exception:
         value = None
     ui_adapter.record_month(d, c, value)
+    c = WeeklyCareer(**d['career'])
+    v36.after_week(d, c)
+    d['career'] = asdict(c)
     return d
 
 
@@ -594,10 +607,18 @@ _life_world.catalogue = _catalogue_cached
 
 # ---------------------------------------------------------------- people categories
 GROUP_CATEGORY = {
-    'FAM': '가족', 'FRD': '친구', 'CLUB': '구단',
+    'FAM': '가족', 'FRD': '친구', 'CLUB': '구단', 'PLY': '선수',
     'AGT': '전문가', 'DOC': '전문가', 'LAW': '전문가', 'TUT': '전문가', 'MED': '전문가', 'BIZ': '전문가',
     'ACT': '지인', 'MOD': '지인', 'SNG': '지인', 'SPM': '지인', 'SPF': '지인', 'WFC': '지인', 'CIV': '지인',
 }
+def _agent_grade(d, ident):
+    try:
+        import agents_world
+        return agents_world.grade_of(d, ident)
+    except Exception:
+        return None
+
+
 GROUP_TITLE = {'AGT': '에이전트', 'LAW': '법률', 'TUT': '언어 교사', 'DOC': '의료·재활', 'MED': '미디어', 'BIZ': '사업',
                'ACT': '배우', 'MOD': '모델', 'SNG': '가수', 'SPM': '스포츠 선수', 'SPF': '스포츠 선수', 'WFC': '여자축구 선수'}
 
@@ -643,8 +664,12 @@ def people_info(c, d=None):
         elif group == 'CLUB':
             club_id = ident.split(':')[1]
             title, sub = p['job'], names.get(club_id, '')
+        elif group == 'PLY':
+            title, sub = '축구선수', p.get('club_name') or ''
         else:
-            title, sub = p['job'], GROUP_TITLE.get(group, '')
+            title, sub = roles.label(p, _agent_grade(d, ident))
+            if not sub:
+                sub = GROUP_TITLE.get(group, '')
         stage = '업무 관계' if group == 'CLUB' else ('' if group == 'FAM' else rel.get('status', ''))
         out[ident] = dict(category=category, title=title, sub=sub, stage=stage, age=p.get('age'), sex=p.get('sex'),
                           club=ident.split(':')[1] if group == 'CLUB' else None, mood=_mood(mem.get(ident)),
@@ -808,6 +833,11 @@ def get(path):
             card = npc_market.card(pid, years_passed=_years_passed(_state), d=_state) or player(pid)
             if _state is not None and isinstance(card, dict):
                 card['career'] = _career_rows(_state, pid)
+                if pid != _profile(_state).get('hero_id'):
+                    try:     # V36: relationship with this player, his agent, and who can introduce him
+                        card['relation'] = _pp.sheet(_state, WeeklyCareer(**_state['career']), pid)
+                    except Exception as e:
+                        card['relation'] = dict(error=str(e))
             return 200, _dump(card)
         if path == 'market' or path.startswith('market?'):
             res = npc_market.market_list(years_passed=_years_passed(_state), d=_state)
@@ -862,7 +892,14 @@ def post(path, body_text):
         elif path == 'people':
             d = _need_state()
             c = WeeklyCareer(**d['career'])
+            v36.before_action(d, c, path, body)
             people_world.act(d, c, body)
+            d['career'] = asdict(c)
+        elif path == 'player_people':
+            d = _need_state()
+            c = WeeklyCareer(**d['career'])
+            v36.before_action(d, c, path, body)
+            v36.player_action(d, c, body)
             d['career'] = asdict(c)
         elif path == 'staff':
             d = _need_state()
@@ -874,19 +911,24 @@ def post(path, body_text):
             _talk_followup(d, body)
         elif path == 'advance':
             d = _need_state()
+            v36.before_action(d, WeeklyCareer(**d['career']), path, body)
+            v36._ctx['week'] = None
             d.pop('talk_rich', None)
             d = _advance_with_stats(d, body)
         else:
+            v36.before_action(_need_state(), WeeklyCareer(**_need_state()['career']), path, body)
             d = server.mutate(_need_state(), path, body)
             if 'profile' in _state and 'profile' not in d:
                 d['profile'] = _state['profile']
             if path in ('social_call', 'social_inbox', 'social_complete'):
                 _talk_after(d)
+        v36.after_action(d, path, body)
         v = _view(d)
         text = _dump(d)
         _state, _text = d, text
         return 200, _dump(v), text
     except Exception as e:
+        v36._ctx['week'] = None
         _restore()
         return 400, _dump({'error': str(e)}), None
 
@@ -1017,6 +1059,10 @@ def migrate(d):
             b['fatigue'] = round(max(0.0, min(100.0, 100.0 - cond)), 1)
     import training_plan as tplan
     tplan.plan_state(d)
+    try:
+        v36.after_action(d, 'migrate', {})
+    except Exception:
+        pass
     d['save_version'] = max(SAVE_VERSION, d.get('save_version') or 0)
     return d
 
