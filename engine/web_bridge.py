@@ -371,6 +371,12 @@ def _ovr_mark(d):
         hist.append(point)
 
 
+def _sync_hero(d):
+    # 주인공 기록은 주인공 경기 기록(career.history) 하나로 맞춘다(업데이트 전 경기 포함)
+    if isinstance(d, dict) and d.get('profile', {}).get('hero_id') and 'career' in d:
+        ps.sync_hero(d, d['profile']['hero_id'], d['career'].get('history'))
+
+
 def _advance_with_stats(d, body):
     c = WeeklyCareer(**d['career'])
     before = date.fromisoformat(d['career']['social']['day'])
@@ -391,6 +397,7 @@ def _advance_with_stats(d, body):
         hs.after_week(d, c, d['last'], before, date.fromisoformat(d['career']['social']['day']))
         d['career'] = asdict(c)
     ps.fold_old(d, comp_mod.year_for(date.fromisoformat(d['career']['social']['day'])))
+    _sync_hero(d)
     _ovr_mark(d)
     return d
 
@@ -547,6 +554,7 @@ def boot(save_text):
     if save_text:
         _state = json.loads(save_text)
         _text = save_text
+        _sync_hero(_state)
     else:
         _state = _text = None
 
@@ -643,6 +651,7 @@ def import_save(save_text):
         d = json.loads(save_text)
         if not isinstance(d, dict) or 'career' not in d:
             raise ValueError('LEGEND 저장 파일이 아닙니다')
+        _sync_hero(d)
         v = _view(d)
         text = _dump(d)
         _state, _text = d, text

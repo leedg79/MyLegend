@@ -132,7 +132,10 @@ function heroProfile() {
 function careerCard() {
   const c = data.records.career, s = data.records.season;
   const row = (label, r) => `<tr><th>${label}</th><td>${fmt(r.totals.appearances)}</td><td>${fmt(r.totals.goals)}</td><td>${fmt(r.totals.assists)}</td><td>${fmt(r.average_rating)}</td><td>${fmt(r.totals.minutes)}</td></tr>`;
-  return `<table class="compact"><thead><tr><th></th><th>출전</th><th>골</th><th>도움</th><th>평점</th><th>분</th></tr></thead><tbody>${row('통산', c)}${row('시즌', s)}</tbody></table>`;
+  const L = data.leaders?.hero_row;
+  const league = L ? `<tr><th>리그</th><td>${fmt(L.apps)}</td><td>${fmt(L.goals)}</td><td>${fmt(L.assists)}</td><td>${L.rating != null ? L.rating.toFixed(2) : '—'}</td><td>${fmt(L.minutes)}</td></tr>` : '';
+  return `<table class="compact"><thead><tr><th></th><th>출전</th><th>골</th><th>도움</th><th>평점</th><th>분</th></tr></thead><tbody>${row('통산', c)}${row('시즌', s)}${league}</tbody></table>
+    <p class="muted tiny">시즌 = 모든 대회 · 리그 = ${esc(compName(data.leaders?.code || data.competitions.league))}</p>`;
 }
 function homeFixtures() {
   const club = data.club;
@@ -198,7 +201,7 @@ function home() {
     <section class="panel col h-next"><h2>다음 경기</h2>${nextMatchCard()}</section>
     <section class="panel col h-ovr"><h2>OVR 변화</h2>${ovrChart()}</section>
     <section class="panel col h-table"><h2>${esc(compName(data.competitions.league))} 순위</h2>${homeTable()}</section>
-    <section class="panel col h-lead"><h2>개인 순위</h2>${leadersBox()}</section>
+    <section class="panel col h-lead"><h2>개인 순위 <small class="muted">${esc(compName(data.leaders?.code || data.competitions.league))} · 리그</small></h2>${leadersBox()}</section>
     <section class="panel col h-week"><h2>이번 주</h2>${weekPlan()}${lifeHighlights()}</section></div>`;
 }
 const clubIdOf = name => clubIndex?.get(name);
@@ -212,24 +215,43 @@ function nextMatchCard() {
   return `<div class="nm-meta">${esc(f.date.slice(5).replace('-', '/'))} · ${esc(compName(f.competition))}</div>
     <div class="nm">${side(f.home, '홈')}<div class="nm-vs">VS</div>${side(f.away, '원정')}</div>${more}`;
 }
+// 홈: 이번 시즌 OVR을 주 단위로(가로 1눈금 = 1주, 시즌 1~52주, 세로 = OVR)
+function seasonOf(dateStr) { const d = new Date(dateStr + 'T00:00:00'); return d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1; }
+function seasonWeek(dateStr) { const d = new Date(dateStr + 'T00:00:00'), s = new Date(seasonOf(dateStr) + '-07-01T00:00:00'); return Math.min(52, Math.floor((d - s) / 864e5 / 7) + 1); }
 function ovrChart() {
-  const h = (data.ovr_hist || []).slice(-30);
+  const all = data.ovr_hist || [];
   const now = data.ovr_exact ?? data.player.ovr;
-  const prev = h.length > 1 ? h[h.length - 2][2] : null;
-  const first = h.length ? h[0][2] : null;
-  const d1 = prev == null ? null : now - prev, dAll = first == null ? null : now - first;
-  const sign = v => v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}`;
-  const head = `<div class="ovr-head"><b>${now.toFixed(2)}</b><span>지난주 대비 <em class="${d1 > 0 ? 'up' : d1 < 0 ? 'down' : ''}">${sign(d1)}</em></span><span>기록 시작 대비 <em class="${dAll > 0 ? 'up' : dAll < 0 ? 'down' : ''}">${sign(dAll)}</em></span></div>`;
-  if (h.length < 2) return head + '<p class="muted small">주간 진행을 하면 주차별 OVR이 쌓입니다.</p>';
-  const W = 300, H = 92, ys = h.map(x => x[2]), lo = Math.min(...ys), hi = Math.max(...ys), span = Math.max(.5, hi - lo);
-  const X = i => 6 + i * (W - 12) / (h.length - 1), Y = v => H - 14 - (v - lo) / span * (H - 26);
-  const pts = h.map((x, i) => `${X(i).toFixed(1)},${Y(x[2]).toFixed(1)}`).join(' ');
-  const lastI = h.length - 1;
-  return head + `<div class="ovr-wrap"><svg class="ovr-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-    <line x1="0" x2="${W}" y1="${Y(lo)}" y2="${Y(lo)}" class="ovr-grid"/><line x1="0" x2="${W}" y1="${Y(hi)}" y2="${Y(hi)}" class="ovr-grid"/>
-    <polyline points="${pts}" class="ovr-line"/>${h.map((x, i) => `<line x1="${X(i)}" y1="${Y(x[2])}" x2="${X(i)}" y2="${Y(x[2])}" class="ovr-dot${i === lastI ? ' last' : ''}"/>`).join('')}</svg>
-    <span class="ovr-lbl" style="top:${(Y(hi) / H * 100).toFixed(1)}%">${hi.toFixed(2)}</span><span class="ovr-lbl" style="top:${(Y(lo) / H * 100).toFixed(1)}%">${lo.toFixed(2)}</span></div>
-    <div class="ovr-axis"><span>${h[0][0] + 1}주차</span><span>${h[lastI][0] + 1}주차</span></div>`;
+  const today = data.assets?.date || data.date || (all.length ? all[all.length - 1][1] : null);
+  const season = today ? seasonOf(today) : null;
+  const byWeek = new Map();
+  for (const [, date, v] of all) if (seasonOf(date) === season) byWeek.set(seasonWeek(date), v);   // 같은 주는 마지막 값
+  const pts = [...byWeek.entries()].sort((a, b) => a[0] - b[0]);
+  const prev = all.length > 1 ? all[all.length - 2][2] : null, first = pts.length ? pts[0][1] : null;
+  const d1 = prev == null ? null : now - prev, dS = first == null ? null : now - first;
+  const sign = v => v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}`, cls = v => v > 0 ? 'up' : v < 0 ? 'down' : '';
+  const head = `<div class="ovr-head"><b>${now.toFixed(2)}</b><span>지난주 <em class="${cls(d1)}">${sign(d1)}</em></span><span>시즌 시작 대비 <em class="${cls(dS)}">${sign(dS)}</em></span><span>${season ? `${season}/${String((season + 1) % 100).padStart(2, '0')} 시즌` : ''}</span></div>`;
+  if (!pts.length) return head + '<p class="muted small">주간 진행을 하면 이번 시즌 주차별 OVR이 쌓입니다.</p>';
+  // 세로축: 정수 눈금
+  const ys = pts.map(p => p[1]);
+  let lo = Math.floor(Math.min(...ys) - .3), hi = Math.ceil(Math.max(...ys) + .3);
+  if (hi - lo < 2) hi = lo + 2;
+  const step = hi - lo <= 6 ? 1 : hi - lo <= 12 ? 2 : 5;
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const W = 520, H = 100, X = w => (w - 1) / 51 * W, Y = v => H - (v - lo) / (hi - lo) * H;
+  const yTicks = []; for (let v = lo; v <= hi + 1e-9; v += step) yTicks.push(v);
+  const weekTicks = Array.from({ length: 52 }, (_, i) => i + 1);
+  const line = pts.map(([w, v]) => `${X(w).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+  const last = pts[pts.length - 1];
+  return head + `<div class="ovr-wrap"><div class="ovr-plot">
+    <svg class="ovr-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      ${yTicks.map(v => `<line x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" class="ovr-grid"/>`).join('')}
+      ${weekTicks.map(w => `<line x1="${X(w)}" x2="${X(w)}" y1="${H}" y2="${H - (w % 4 === 1 ? 5 : 2.5)}" class="ovr-tick"/>`).join('')}
+      <polyline points="${line}" class="ovr-line"/>
+      ${pts.map(([w, v]) => `<line x1="${X(w)}" y1="${Y(v)}" x2="${X(w)}" y2="${Y(v)}" class="ovr-dot${w === last[0] ? ' last' : ''}"/>`).join('')}
+    </svg>
+    ${yTicks.map(v => `<span class="ovr-y" style="top:${(Y(v) / H * 100).toFixed(1)}%">${v}</span>`).join('')}
+    ${[1, 9, 17, 25, 33, 41, 49].map(w => `<span class="ovr-x" style="left:${(X(w) / W * 100).toFixed(1)}%">${w}주</span>`).join('')}
+  </div></div>`;
 }
 function homeTable() {
   const t = data.competitions.tables[data.competitions.league] || [];
@@ -477,7 +499,13 @@ function layoutBubbles() {
   const k = Math.max(.62, Math.min(1.1, R / 120));
   const me = map.querySelector('.bubble.self');
   if (me) me.style.width = me.style.height = Math.round(64 * k) + 'px';
-  map.querySelectorAll('.bubble[data-id]').forEach(el => { const sz = Math.round((30 + (+el.dataset.resp || 0) * .3) * k); el.style.width = el.style.height = sz + 'px'; });
+  const selfSize = Math.round(64 * k), minSize = 5;
+  map.querySelectorAll('.bubble[data-id]').forEach(el => {
+    const resp = Math.max(0, Math.min(100, +el.dataset.resp || 0));
+    const sz = Math.round(minSize + (selfSize - minSize) * resp / 100);
+    el.style.width = el.style.height = sz + 'px';
+    el.classList.toggle('tiny', sz < 22);
+  });
   const dist = v => R * (.3 + .7 * (1 - Math.max(0, Math.min(100, v)) / 100));
   map.querySelectorAll('.bring').forEach(el => { const d = dist(+el.dataset.ring) * 2; el.style.width = el.style.height = d + 'px'; });
   const items = [...map.querySelectorAll('.bubble[data-id]')].map(el => ({ el, id: el.dataset.id, r: dist(+el.dataset.int), a: bubbleAngle(el.dataset.id), s: el.offsetWidth }));

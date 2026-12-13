@@ -235,6 +235,32 @@ def fold_old(d, current_season):
         seasons[key] = {'_all': total}
 
 
+def sync_hero(d, hero_id, history):
+    """Rebuild the hero's rows from the hero's own match history (one source for profile and rankings)."""
+    if not hero_id:
+        return
+    seasons = state(d)['seasons']
+    for comps in seasons.values():
+        for rows in comps.values():
+            rows.pop(hero_id, None)
+    for m in history or []:
+        st = m.get('stats') or {}
+        if not st.get('appearances'):
+            continue
+        comps = seasons.setdefault(str(m['season']), {})
+        rows = comps.setdefault('_all' if '_all' in comps else m['competition'], {})
+        r = rows.get(hero_id)
+        if r is None:
+            r = rows[hero_id] = [0, 0, 0, 0, 0, 0, m.get('club')]
+        r[APPS] += st.get('appearances', 1)
+        r[MINS] += int(round(st.get('minutes', m.get('minutes', 0)) or 0))
+        r[GOALS] += st.get('goals', 0)
+        r[ASSISTS] += st.get('assists', 0)
+        r[DRIB] += st.get('dribble_success', 0)
+        r[RATING] += int(round((st.get('rating_sum') or 0) * 10))
+        r[CLUB] = m.get('club') or r[CLUB]
+
+
 # ---------------------------------------------------------------- views
 
 def career(d, pid):
@@ -265,4 +291,8 @@ def leaders(d, season, code, n=5):
         if hero:
             rank = 1 + sum(1 for r in rows.values() if r[idx] > hero[idx])
             out[key + '_hero'] = dict(rank=rank, value=hero[idx])
+    hero = rows.get(ctx['hero_id'])
+    if hero:
+        out['hero_row'] = dict(apps=hero[APPS], minutes=hero[MINS], goals=hero[GOALS], assists=hero[ASSISTS],
+                               rating=round(hero[RATING] / 10 / hero[APPS], 2) if hero[APPS] else None)
     return out
