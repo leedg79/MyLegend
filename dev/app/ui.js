@@ -1,3 +1,4 @@
+
 // LEGEND V23 화면 구성 (integration.js 다음에 읽힌다)
 // - 화면 전체는 스크롤하지 않는다. 내용이 넘치는 칸만 그 안에서 스크롤.
 // - 팀·인물 이름을 누르면 해당 화면으로 이동, 상단 ‹ 버튼으로 이전 화면 복귀.
@@ -96,9 +97,19 @@ const SCREENS = {
   자산: { '자산 현황': () => assets(), 예금: () => investmentPanel('bank'), 주식: () => investmentPanel('stock'), 부동산: () => investmentPanel('property'), 사업: () => investmentPanel('business') },
   시스템: { 미션: () => rewardPanel('미션'), 상점: () => rewardPanel('상점'), 특별상점: () => rewardPanel('특별상점'), 보관함: () => rewardPanel('보관함'), '특성·스킬': () => skillScreen(), 설정: () => settingsScreen() },
 };
+const STUDIO_ICONS = {
+  홈: '<path d="M3 10 12 3l9 7v10h-6v-6H9v6H3z"/>',
+  선수: '<circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/>',
+  축구: '<circle cx="12" cy="12" r="9"/><path d="m12 7 5 4-2 6H9l-2-6zM12 3v4m9 4h-4m-2 6 3 4M9 17l-3 4m1-10H3"/>',
+  일상: '<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20v-3a6 6 0 0 1 12 0v3zm14 0h6v-3a5 5 0 0 0-6-4"/>',
+  자산: '<path d="M3 5h18v14H3zM3 9h18m-5 5h3M7 14h4"/>',
+  시스템: '<circle cx="12" cy="12" r="3"/><path d="m10 2 4 0 1 4 4-1 2 4-3 3 3 3-2 4-4-1-1 4h-4l-1-4-4 1-2-4 3-3-3-3 2-4 4 1z"/>'
+};
+function studioIcon(k) { return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${STUDIO_ICONS[k] || ''}</svg>`; }
+function studioHeading(k, label, detail='') { return `<h2 class="studio-heading"><span class="studio-index">${k}</span><span>${label}</span>${detail ? `<small>${detail}</small>` : ''}</h2>`; }
 function render() {
   if (!data) return;
-  $('nav').innerHTML = Object.keys(tabs).map(s => btn(s, `jump('${s}')`, s === section ? 'active' : '')).join('');
+  $('nav').innerHTML = Object.keys(tabs).map(s => `<button class="nav-item ${s === section ? 'active' : ''}" onclick="jump('${s}')" aria-current="${s === section ? 'page' : 'false'}">${studioIcon(s)}<span>${s}</span></button>`).join('');
   $('status').innerHTML = `${esc(data.date)}<br>${esc(data.season)} · ${data.week + 1}주차`;
   let body, head;
   if (section === '팀') { head = `<div class="subnav title">구단</div>`; body = clubScreen(view.club); }
@@ -108,7 +119,7 @@ function render() {
     head = tabs[section].length > 1 ? `<div class="subnav">${tabs[section].map(t => btn(t, `jump('${section}','${t}')`, sub === t ? 'active' : '')).join('')}</div>` : '';
     body = SCREENS[section]?.[sub]?.() ?? pending();
   }
-  $('main').innerHTML = `${head}<div class="view">${body}</div>`;
+  $('main').dataset.section = section; $('main').dataset.screen = sub; $('main').innerHTML = `${head}<div class="view">${body}</div>`;
 }
 
 // ---------------------------------------------------------------- 홈 대시보드
@@ -116,18 +127,13 @@ function heroProfile() {
   const p = data.player, pf = data.profile || {};
   const pos = [pf.pos1, pf.pos2 && pf.pos2 !== pf.pos1 ? pf.pos2 : null].filter(Boolean).join(' / ') || p.role;
   const foot = pf.foot_right ? `오른발 ${pf.foot_right} · 왼발 ${pf.foot_left}` : '—';
-  return `<div class="hero">
-    ${portrait(heroId(), 'hero-face', p.name)}
-    <div class="hero-info">
-      <div class="hero-name">${esc(p.name)}${pf.free_mode ? ' <span class="tag">자유 모드</span>' : ''}</div>
-      <div class="hero-ovr"><b>${p.ovr}</b><small>OVR</small></div>
-      <div class="kv"><span>소속</span>${clubLink(data.club, data.career_market.club_id)}</div>
-      <div class="kv"><span>단계</span>${esc(data.career_market.tier)} · ${data.career_market.selected ? '출전 후보' : '선발 제외'}</div>
-      <div class="kv"><span>포지션</span>${esc(pos)}</div>
-      <div class="kv"><span>나이</span>${p.age}세${pf.nation ? ' · ' + esc(pf.nation) : ''}</div>
-      <div class="kv"><span>신체</span>${pf.height ? pf.height + 'cm · ' + pf.weight + 'kg' : '—'}</div>
-      <div class="kv"><span>주발</span>${foot}</div>
-    </div></div>`;
+  return `<div class="hero studio-identity">
+    <div class="identity-portrait">${portrait(heroId(), 'hero-face', p.name)}<span class="identity-pos">${esc(pos)}</span></div>
+    <div class="hero-info"><div class="identity-kicker">MY CAREER · PLAYER</div><div class="hero-name">${esc(p.name)}${pf.free_mode ? ' <span class="tag">자유 모드</span>' : ''}</div>
+      <div class="identity-club">${clubLink(data.club, data.career_market.club_id)}</div>
+      <div class="hero-ovr"><b>${p.ovr}</b><small>OVERALL<br>RATING</small></div>
+      <div class="identity-status">${esc(data.career_market.tier)} · ${data.career_market.selected ? '출전 후보' : '선발 제외'}</div>
+    </div></div><div class="identity-facts"><div><small>나이 · 국적</small><b>${p.age}세${pf.nation ? ' · '+esc(pf.nation) : ''}</b></div><div><small>신장 · 체중</small><b>${pf.height ? pf.height+'cm · '+pf.weight+'kg' : '—'}</b></div><div class="identity-foot"><small>주발</small><b>${foot}</b></div></div>`;
 }
 function careerCard() {
   const c = data.records.career, s = data.records.season;
@@ -194,14 +200,16 @@ function lifeHighlights() {
 }
 function home() {
   const l = data.life_world;
-  return `<div class="dash home6">
-    <section class="panel col h-prof">${heroProfile()}<h3>기록</h3>${careerCard()}<h3>지난 경기</h3>${lastResult()}
-      <div class="chips small-chips"><span>컨디션 <b class="${data.hero_sys?.condition < 70 ? 'warn' : ''}">${fmt(data.hero_sys?.condition)}</b></span><span>전술 숙련 <b>${data.hero_sys?.familiarity != null ? Math.round(data.hero_sys.familiarity * 100) + '%' : '—'}</b></span><span>행복 <b>${fmt(l.happiness)}</b></span><span>스트레스 <b>${fmt(l.stress)}</b></span></div></section>
-    <section class="panel col h-next"><h2>다음 경기</h2>${nextMatchCard()}</section>
-    <section class="panel col h-ovr"><h2>OVR 변화</h2>${ovrChart()}</section>
-    <section class="panel col h-table"><h2>${esc(compName(data.competitions.league))} 순위</h2>${homeTable()}</section>
-    <section class="panel col h-lead"><h2>개인 순위 <small class="muted">${esc(compName(data.leaders?.code || data.competitions.league))} · 리그</small></h2>${leadersBox()}</section>
-    <section class="panel col h-week"><h2>이번 주</h2>${weekPlan()}${lifeHighlights()}</section></div>`;
+  const gauges = [['컨디션',data.hero_sys?.condition,''],['전술 숙련',data.hero_sys?.familiarity != null ? Math.round(data.hero_sys.familiarity * 100) : null,'%'],['행복',l.happiness,''],['스트레스',l.stress,'']];
+  return `<div class="dash home6 studio-home">
+    <section class="panel col h-prof">${heroProfile()}<div class="studio-career">${studioHeading('01','커리어 기록','CAREER')}${careerCard()}</div>
+      <div class="studio-last">${studioHeading('02','지난 경기','LAST MATCH')}${lastResult()}</div>
+      <div class="studio-vitals">${gauges.map(([k,v,u])=>`<div class="vital"><div><span>${k}</span><b>${fmt(v)}${v!=null?u:''}</b></div><div class="vital-track"><i style="width:${Math.min(100,Math.max(0,+v||0))}%" class="${k==='스트레스'?'stress':''}"></i></div></div>`).join('')}</div></section>
+    <section class="panel col h-next">${studioHeading('03','다음 경기','MATCHDAY')}${nextMatchCard()}</section>
+    <section class="panel col h-ovr">${studioHeading('04','OVR 변화','PROGRESSION')}${ovrChart()}</section>
+    <section class="panel col h-table">${studioHeading('05',esc(compName(data.competitions.league))+' 순위','TABLE')}${homeTable()}</section>
+    <section class="panel col h-lead">${studioHeading('06','개인 순위',esc(compName(data.leaders?.code || data.competitions.league))+' · 리그')}${leadersBox()}</section>
+    <section class="panel col h-week"><div class="week-caption"><span class="studio-index">07</span><div><strong>이번 주</strong><small>WEEK ${data.week + 1}</small></div></div><div class="week-plan">${weekPlan()}</div><div class="week-events">${lifeHighlights()}</div></section></div>`;
 }
 const clubIdOf = name => clubIndex?.get(name);
 function nextMatchCard() {
@@ -211,8 +219,7 @@ function nextMatchCard() {
   const side = (name, label) => `<div class="nm-team">${clubLogo(clubIdOf(name), 'logo-match', name)}<div class="nm-name">${clubLink(name, clubIdOf(name))}</div><small class="muted">${label}</small></div>`;
   const more = list.slice(1, 3).map(g => { const home = g.home === data.club, opp = home ? g.away : g.home;
     return `<div class="fx"><span class="fx-date">${esc(g.date.slice(5))}</span><span class="fx-opp">${home ? '홈' : '원정'} · ${clubLink(opp, clubIdOf(opp))}</span></div>`; }).join('');
-  return `<div class="nm-meta">${esc(f.date.slice(5).replace('-', '/'))} · ${esc(compName(f.competition))}</div>
-    <div class="nm">${side(f.home, '홈')}<div class="nm-vs">VS</div>${side(f.away, '원정')}</div>${more}`;
+  return `<div class="fixture-feature"><div class="nm-meta">${esc(f.date.slice(5).replace('-', '/'))} · ${esc(compName(f.competition))}</div><div class="nm">${side(f.home, '홈')}<div class="nm-vs"><span>VS</span><small>예정</small></div>${side(f.away, '원정')}</div></div><div class="fixture-more">${more}</div>`;
 }
 // 홈: 이번 시즌 OVR을 주 단위로(가로 1눈금 = 1주, 시즌 1~52주, 세로 = OVR)
 function seasonOf(dateStr) { const d = new Date(dateStr + 'T00:00:00'); return d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1; }
@@ -275,22 +282,21 @@ function leadersBox() {
 function attributes() {
   const p = data.player, pf = data.profile || {}, sc = data.scouting?.club || {};
   const pos = [pf.pos1, pf.pos2 && pf.pos2 !== pf.pos1 ? pf.pos2 : null].filter(Boolean).join(' / ') || p.role;
-  const cols = Object.entries(p.groups).map(([g, rows]) => `<section class="panel col attrs"><h2>${g}</h2>${rows.map(r => {
+  const cols = Object.entries(p.groups).map(([g, rows]) => `<section class="panel col attrs"><h2 class="attribute-heading"><span>${esc(g)}</span><small>${rows.length} 항목</small></h2><div class="attribute-rows">${rows.map(r => {
     const start = Math.max(0, Math.min(100, r.season_start));
     const growth = Math.max(0, Math.min(100 - start, r.base - r.season_start));
-    return `<div class="arow" onclick="tpPopup('${r.key}')"><span class="alabel">${esc(r.label)}</span>
-      <span class="abar"><i class="seg-start" style="width:${start}%"></i><i class="seg-grow" style="width:${growth}%"></i></span>
-      <b class="aval">${r.base}${r.item_effect ? `<em class="bonus ${r.item_effect > 0 ? 'up' : 'down'}">${r.item_effect > 0 ? '+' : ''}${r.item_effect}</em>` : ''}</b></div>`;
-  }).join('')}</section>`).join('');
+    return `<button class="arow" onclick="tpPopup('${r.key}')" aria-label="${esc(r.label)} ${r.base} 상세"><span class="alabel">${esc(r.label)}</span><b class="aval">${r.base}${r.item_effect ? `<em class="bonus ${r.item_effect > 0 ? 'up' : 'down'}">${r.item_effect > 0 ? '+' : ''}${r.item_effect}</em>` : ''}</b><span class="attr-chevron">›</span>
+      <span class="abar"><i class="seg-start" style="width:${start}%"></i><i class="seg-grow" style="width:${growth}%"></i></span></button>`;
+  }).join('')}</div></section>`).join('');
   const card = `<section class="panel col attr-hero">
-    <div class="ah-top">${portrait(heroId(), 'ah-face', p.name)}<div class="hero-info">
+    <div class="attribute-id">PLAYER DEVELOPMENT</div><div class="ah-top">${portrait(heroId(), 'ah-face', p.name)}<div class="hero-info">
       <div class="hero-name">${esc(p.name)}</div>
       <div class="hero-ovr"><b>${p.ovr}</b><small>OVR ${data.ovr_exact != null ? data.ovr_exact.toFixed(2) : ''}</small> <span class="ah-tp">TP <b class="gold">${p.points.TP}</b></span></div>
       <div class="ah-line">${esc(pos)} · ${p.age}세${pf.nation ? ' · ' + esc(pf.nation) : ''}</div></div></div>
     <div class="radar-box">${radar(data.hero_areas || {}, sc.areas || {}, 230)}</div>
     <div class="ah-chips">${heroStatusChips()}${skillChips()}</div>
     <p class="muted tiny"><span class="legend"><i class="seg-start"></i>시즌 시작 <i class="seg-grow"></i>성장</span> <em class="bonus up">+n</em> 보너스</p></section>`;
-  return `<div class="dash four">${card}${cols}</div>`;
+  return `<div class="dash four studio-attributes">${card}${cols}</div>`;
 }
 function heroStatusChips() {
   const h = data.hero_sys || {};
@@ -593,10 +599,11 @@ function relations() {
   const appts = w.appointments.map(a => `<li><span class="tag">약속</span>${nm(a.person)} · ${esc(w.people[a.person]?.topics.find(t => t.id === a.topic)?.label)} · ${a.week === data.week ? '이번 주' : (a.week - data.week) + '주 후'}
       ${a.week === data.week ? `<span class="li-actions">${btn('만나기', `meeting('${a.id}')`)}</span>` : ''}</li>`).join('');
   const missions = w.missions.map(missionItem).join('');
-  return `<div class="dash">
-    <section class="panel col wide"><h2>인간관계 <small class="muted">거리 친밀도 · 크기 존중도 · 선명도 신뢰도</small></h2>
+  return `<div class="dash studio-relations">
+    <section class="panel col wide">${studioHeading('01','인간관계','SOCIAL NETWORK')}<div class="relation-key">거리 = 친밀도 <span>크기 = 존중도</span> <span>선명도 = 신뢰도</span></div>
       <div class="cat-legend">${Object.entries(CAT_COLOR).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join('')}</div>
-      <div class="bubblemap"><div class="bubble self">${esc(data.player.name)}</div>${bubbles}</div></section>
-    <section class="panel col"><h2>연락 · 약속</h2><div class="scroll"><ul class="feed">${inbox + appts + missions || '<li class="muted">새 연락 없음</li>'}</ul>
-      <h3>관계 목록</h3>${table2(['인물', '구분', '관계·직책', '친밀', '신뢰'], contacts.slice().sort((a, b) => CAT_ORDER.indexOf(data.people_info?.[a.id]?.category) - CAT_ORDER.indexOf(data.people_info?.[b.id]?.category)).map(r => [personLink(r.id, r.name), esc(data.people_info?.[r.id]?.category || ''), esc(data.people_info?.[r.id]?.title || r.job), Math.round(r.intimacy), Math.round(r.trust)]))}</div></section></div>`;
+      <div class="bubblemap"><div class="bubble self">${portrait(heroId(), 'bubble-face', data.player.name)}<span>${esc(data.player.name)}</span></div>${bubbles}</div></section>
+    <section class="panel col relation-inbox">${studioHeading('02','연락 · 약속','INBOX')}<div class="scroll"><ul class="feed">${inbox + appts + missions || '<li class="muted">새 연락 없음</li>'}</ul>
+      <h3>관계 목록</h3>${contacts.slice().sort((a, b) => CAT_ORDER.indexOf(data.people_info?.[a.id]?.category) - CAT_ORDER.indexOf(data.people_info?.[b.id]?.category)).map(r => `<button class="relation-person" onclick="openPerson('${esc(r.id)}')">${portrait(r.id,'relation-avatar',r.name)}<span class="relation-person-name"><b>${esc(r.name)}</b><small>${esc(data.people_info?.[r.id]?.category || '')} · ${esc(data.people_info?.[r.id]?.title || r.job)}</small></span><span class="relation-values"><small>친밀</small><b>${Math.round(r.intimacy)}</b></span><span class="relation-values"><small>신뢰</small><b>${Math.round(r.trust)}</b></span><span class="relation-values"><small>존중</small><b>${Math.round(r.respect || 0)}</b></span></button>`).join('')}</div></section></div>`;
 }
+

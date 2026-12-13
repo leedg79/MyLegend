@@ -1,3 +1,4 @@
+
 // LEGEND V25 화면 확장 (ui.js 다음에 읽힌다)
 // - 선수·인물 정보는 새 창(iOS 시트 스타일)으로 띄우고 ✕로 닫는다. 창은 겹쳐 열 수 있다.
 // - 주간 진행 창(진행 중… → 경기 결과·개인 기록), 알림 창(이벤트마다 작은 카드)
@@ -314,10 +315,10 @@ const IMPORTANT = ['콜업', '이적 제안', '계약', '스폰서', '성장', '
 const TONE_KO = { praise: '칭찬', hype: '기대', joke: '농담', analysis: '분석', critic: '비판', mock: '조롱', rival: '상대 팬', worry: '걱정' };
 function commentList(b, n) {
   const list = (b.comments_rich || (b.comments || []).map(t => ({ text: t, user: '팬', likes: 0, tone: 'analysis' }))).slice(0, n);
-  return `<ul class="sns">${list.map(c => `<li class="t-${c.tone}"><b>@${esc(c.user)}</b> ${esc(c.text)}<span class="likes">♥ ${c.likes}</span></li>`).join('')}</ul>`;
+  return `<ul class="sns studio-social">${list.map(c => `<li class="t-${esc(c.tone)}"><span class="comment-avatar">${esc(String(c.user || '팬').slice(0,1).toUpperCase())}</span><div class="comment-body"><b>@${esc(c.user)}</b><p>${esc(c.text)}</p><small>${esc(TONE_KO[c.tone] || '')}</small></div><span class="likes">♡ ${fmt(c.likes)}</span></li>`).join('')}</ul>`;
 }
 function newsCard(b, n = 6) {
-  return `<div class="news"><div class="news-src">${esc(b.outlet || '기사')} · ${b.week + 1}주차</div><h3>${esc(b.headline || '')}</h3><p>${esc(b.article)}</p></div>${commentList(b, n)}`;
+  return `<article class="studio-article"><div class="news"><div class="news-src"><span class="press-mark">${esc(String(b.outlet || '기사').slice(0,1))}</span><b>${esc(b.outlet || '기사')}</b><time>${b.week + 1}주차</time></div><div class="press-label">FOOTBALL NEWS</div><h3>${esc(b.headline || '')}</h3><p>${esc(b.article)}</p></div><div class="comment-heading">팬 반응 <small>SOCIAL FEED</small></div>${commentList(b, n)}</article>`;
 }
 async function showNews(before) {
   const n = (data.media_world.n ?? 0) - before.media;
@@ -326,8 +327,8 @@ async function showNews(before) {
   for (const b of fresh) await popup(`<h2>${b.type === 'injury' || b.type === 'rumor' ? '속보' : '뉴스'}</h2>${newsCard(b, 4)}`, 'small news-pop');
 }
 function mediaPanel() {
-  const m = data.media_world;
-  return `<div class="dash media-dash"><section class="panel col">${publicityPanel()}</section><section class="panel col"><h2>언론 · SNS</h2><div class="scroll">${m.batches.slice().reverse().map(b => newsCard(b)).join('<hr>') || '<p class="muted">아직 기사가 없습니다.</p>'}</div></section></div>`;
+  const m = data.media_world, p=data.career_market.publicity || {};
+  return `<div class="dash media-dash studio-media"><section class="panel col media-profile">${studioHeading('01','선수 인지도','PUBLIC PROFILE')}<div class="media-identity">${portrait(heroId(),'media-face',data.player.name)}<div><b>${esc(data.player.name)}</b><small>${clubLink(data.club)}</small></div></div><div class="media-kpis">${[['명성',p.fame],['인지도',p.recognition],['팬덤',p.fans],['팔로워',p.followers]].map(([k,v])=>`<div><small>${k}</small><b>${fmt(v)}</b></div>`).join('')}</div><h3>활동 기록</h3><div class="scroll">${table(['주차','구분','내용'],(p.posts||[]).slice().reverse().map(x=>[x.week,esc(x.type),esc(x.text)]))}</div></section><section class="panel col press-feed">${studioHeading('02','언론 · SNS','PRESS ROOM')}<div class="scroll">${m.batches.slice().reverse().map(b => newsCard(b)).join('') || '<p class="muted">아직 기사가 없습니다.</p>'}</div></section></div>`;
 }
 async function showNotifications(list) {
   if (!list.length) return;
@@ -479,3 +480,4 @@ function skillScreen() {
       <p class="muted small">SP는 인연 이벤트 수락·인물 미션 완료로 얻고, 그때 스킬도 하나씩 해금됩니다. 강화 비용은 단계마다 10·5·10·15·20 SP입니다.</p></section>
     <section class="panel col wide"><h2>스킬</h2><div class="scroll"><table class="compact skill-list"><thead><tr><th>스킬</th><th>단계</th><th>효과</th><th>강화</th></tr></thead><tbody>${rows}</tbody></table></div></section></div>`;
 }
+
