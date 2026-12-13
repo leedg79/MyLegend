@@ -231,14 +231,13 @@ function ovrChart() {
   const sign = v => v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}`, cls = v => v > 0 ? 'up' : v < 0 ? 'down' : '';
   const head = `<div class="ovr-head"><b>${now.toFixed(2)}</b><span>지난주 <em class="${cls(d1)}">${sign(d1)}</em></span><span>시즌 시작 대비 <em class="${cls(dS)}">${sign(dS)}</em></span><span>${season ? `${season}/${String((season + 1) % 100).padStart(2, '0')} 시즌` : ''}</span></div>`;
   if (!pts.length) return head + '<p class="muted small">주간 진행을 하면 이번 시즌 주차별 OVR이 쌓입니다.</p>';
-  // 세로축: 정수 눈금
+  // 세로축: 시즌 시작 OVR을 바닥으로 20칸(범위를 벗어나면 넓힘), 5 단위 눈금
   const ys = pts.map(p => p[1]);
-  let lo = Math.floor(Math.min(...ys) - .3), hi = Math.ceil(Math.max(...ys) + .3);
-  if (hi - lo < 2) hi = lo + 2;
-  const step = hi - lo <= 6 ? 1 : hi - lo <= 12 ? 2 : 5;
-  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  let lo = Math.floor(pts[0][1]), hi = lo + 20;
+  lo = Math.min(lo, Math.floor(Math.min(...ys))); hi = Math.max(hi, Math.ceil(Math.max(...ys)));
+  const step = 5;
   const W = 520, H = 100, X = w => (w - 1) / 51 * W, Y = v => H - (v - lo) / (hi - lo) * H;
-  const yTicks = []; for (let v = lo; v <= hi + 1e-9; v += step) yTicks.push(v);
+  const yTicks = [lo]; for (let v = Math.ceil((lo + 1) / step) * step; v < hi; v += step) yTicks.push(v); yTicks.push(hi);
   const weekTicks = Array.from({ length: 52 }, (_, i) => i + 1);
   const line = pts.map(([w, v]) => `${X(w).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
   const last = pts[pts.length - 1];
@@ -287,14 +286,11 @@ function attributes() {
   const card = `<section class="panel col attr-hero">
     <div class="ah-top">${portrait(heroId(), 'ah-face', p.name)}<div class="hero-info">
       <div class="hero-name">${esc(p.name)}</div>
-      <div class="hero-ovr"><b>${p.ovr}</b><small>OVR ${data.ovr_exact != null ? data.ovr_exact.toFixed(2) : ''}</small></div>
-      <div class="kv"><span>TP</span><b class="gold">${p.points.TP}</b></div>
-      <div class="kv"><span>포지션</span>${esc(pos)}</div>
-      <div class="kv"><span>나이</span>${p.age}세${pf.nation ? ' · ' + esc(pf.nation) : ''}</div></div></div>
-    <div class="radar-box">${radar(data.hero_areas || {}, sc.areas || {}, 132)}</div>
-    ${heroStatusChips()}
-    ${skillChips()}
-    <p class="muted tiny"><span class="legend"><i class="seg-start"></i>시즌 시작 <i class="seg-grow"></i>성장</span> · <em class="bonus up">+n</em> 경기 중 보너스 · 누르면 상세</p></section>`;
+      <div class="hero-ovr"><b>${p.ovr}</b><small>OVR ${data.ovr_exact != null ? data.ovr_exact.toFixed(2) : ''}</small> <span class="ah-tp">TP <b class="gold">${p.points.TP}</b></span></div>
+      <div class="ah-line">${esc(pos)} · ${p.age}세${pf.nation ? ' · ' + esc(pf.nation) : ''}</div></div></div>
+    <div class="radar-box">${radar(data.hero_areas || {}, sc.areas || {}, 230)}</div>
+    <div class="ah-chips">${heroStatusChips()}${skillChips()}</div>
+    <p class="muted tiny"><span class="legend"><i class="seg-start"></i>시즌 시작 <i class="seg-grow"></i>성장</span> <em class="bonus up">+n</em> 보너스</p></section>`;
   return `<div class="dash four">${card}${cols}</div>`;
 }
 function heroStatusChips() {

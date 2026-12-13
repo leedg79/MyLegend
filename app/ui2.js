@@ -61,14 +61,14 @@ jump = function (s, t) { closeAllSheets(); return _jump(s, t); };
 const AREA_KEYS = ['attack', 'technique', 'passing', 'defence', 'mental', 'physical'];
 const AREA_KO = { attack: '공격', technique: '기술', passing: '패스', defence: '수비', mental: '정신', physical: '신체' };
 function radar(values, grades = {}, size = 190) {
-  const c = size / 2, R = size * .34, pt = (i, v) => {
+  const c = size / 2, R = size * .37, pt = (i, v) => {
     const a = -Math.PI / 2 + i * Math.PI / 3;
     return [c + Math.cos(a) * R * v / 100, c + Math.sin(a) * R * v / 100];
   };
   const ring = v => AREA_KEYS.map((_, i) => pt(i, v).join(',')).join(' ');
   const poly = AREA_KEYS.map((k, i) => pt(i, Math.max(4, Math.min(100, values[k] ?? 0))).join(',')).join(' ');
   const labels = AREA_KEYS.map((k, i) => {
-    const [x, y] = pt(i, 128);
+    const [x, y] = pt(i, 122);
     return `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" class="rl">${AREA_KO[k]}${grades[k] ? `<tspan class="rg"> ${esc(grades[k])}</tspan>` : ''}</text>`;
   }).join('');
   return `<svg class="radar6" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
@@ -185,6 +185,7 @@ function personSheet(id) {
         <h3>나와의 일정</h3>
         ${appts.length || inbox.length ? `<ul class="feed">${appts.map(a => `<li><span class="tag">약속</span>${esc(w.people[a.person]?.topics.find(t => t.id === a.topic)?.label || '만남')} · ${a.week === data.week ? '<b>이번 주</b>' : (a.week - data.week) + '주 후'}${a.week === data.week ? `<span class="li-actions">${btn('만나기', `meeting('${a.id}')`)}</span>` : ''}</li>`).join('')}
           ${inbox.map(e => `<li><span class="tag">${({ text: '문자', call: '전화', meet: '만남' })[e.kind] || e.kind}</span>받은 연락<span class="li-actions">${btn(e.kind === 'call' ? '받기' : '수락', `incoming('${e.id}','${e.kind}')`)}${btn('거절', `action('social_inbox',{id:'${e.id}',decision:'decline'})`)}</span></li>`).join('')}</ul>` : '<p class="muted small">예정된 약속이나 대기 중인 연락 없음</p>'}
+        ${relReasons(id)}
         <h3>최근 일</h3>
         <ul class="feed">${p.events.slice(-6).reverse().map(e => `<li><span class="tag">${esc(e.day.slice(5))}</span>${esc(e.text)}</li>`).join('') || '<li class="muted">기록 없음</li>'}</ul>
       </div>
@@ -209,8 +210,15 @@ function snapshot(d) {
     inbox: new Set(d.social_world.inbox.map(e => e.id)), missions: new Set(d.social_world.missions.map(m => m.title)),
     rewards: d.reward_growth.history.length, media: d.media_world.batches.length, bond: !!d.skill_progress.pending,
     transfers: d.npc_transfers?.count || 0,
-    heroLog: d.hero_sys?.log_n || 0, canUp: canUpgrade(d),
+    heroLog: d.hero_sys?.log_n || 0, canUp: canUpgrade(d), relN: d.rel_perf?.n || 0,
   };
+}
+const REL_KO = { intimacy: '친밀도', trust: '신뢰도', respect: '존중도' };
+const relDelta = dl => Object.entries(dl).map(([k, v]) => `${REL_KO[k]} <b class="${v > 0 ? 'gold' : 'warn'}">${v > 0 ? '+' : ''}${(+v).toFixed(1)}</b>`).join(' ');
+function relReasons(id) {
+  const list = data.rel_recent?.[id];
+  if (!list?.length) return '';
+  return `<h3>관계 변화 이유</h3><ul class="feed small">${list.map(e => `<li><span class="muted">${e.week + 1}주차</span> ${relDelta(e.delta)} <small class="muted">${esc(e.why)}</small></li>`).join('')}</ul>`;
 }
 function canUpgrade(d) {
   const h = d.hero_sys || {};
@@ -276,6 +284,11 @@ function notifications(before) {
   (fresh ? hlog.slice(-fresh) : []).forEach(e =>
     out.push([{ injury: '부상', aging: '노화', language: '언어' }[e.kind] || '선수', e.text]));
   if (canUpgrade(data) && !before.canUp) out.push(['스킬', `SP ${data.hero_sys.sp} — 강화할 수 있는 스킬이 있습니다. 시스템 > 특성·스킬`]);
+  if ((data.rel_perf?.n || 0) > before.relN) {
+    const big = (data.rel_perf.week || []).filter(e => Object.values(e.delta).some(v => Math.abs(v) >= .5)).slice(0, 3);
+    const plain = dl => Object.entries(dl).map(([k, v]) => `${REL_KO[k]} ${v > 0 ? '+' : ''}${(+v).toFixed(1)}`).join(' ');
+    if (big.length) out.push(['관계', big.map(e => `${e.name} ${plain(e.delta)} (${e.why})`).join(' / ')]);
+  }
   const moved = (data.npc_transfers?.count || 0) - before.transfers;
   if (moved > 0) {
     const fresh = (data.npc_transfers.recent || []).slice(0, Math.min(moved, 25));

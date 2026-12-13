@@ -87,6 +87,9 @@ def _view(d):
     v['hero_sys']['familiarity'] = hs.familiarity(d, c.social_club_id)
     v['hero_sys']['injury_days'] = c.social_state().injury_days
     v['buffs'] = _buffs(d)
+    st = rp.state(d)
+    v['rel_perf'] = dict(n=st['n'], week=[dict(e, name=_rel_name(c, e['person'])) for e in rp.week_summary(d, c)])
+    v['rel_recent'] = {i: rp.recent_for(d, i, 5) for i in {e['person'] for e in st['log'][-200:]}}
     st = d.get('npc_market') or {}
     v['npc_transfers'] = dict(rev=st.get('rev', 0), rounds=st.get('rounds', [])[-1:], count=len(st.get('events', [])),
                               recent=npc_market.recent(d, 25) if st.get('events') else [])
@@ -289,6 +292,7 @@ comp_mod.roster = _roster_now
 import player_stats as ps
 import skill_progress as _skill_progress
 import hero_systems as hs
+import relation_perf as rp
 import reward_growth as _rg
 import social_world as _social_world
 ps.install()
@@ -377,8 +381,28 @@ def _sync_hero(d):
         ps.sync_hero(d, d['profile']['hero_id'], d['career'].get('history'))
 
 
+def _rel_name(c, ident):
+    try:
+        return c.social_state().profile(ident)['name']
+    except KeyError:
+        return ident
+
+
+def _ensure_rel(d):
+    if not isinstance(d, dict) or 'career' not in d:
+        return
+    c = WeeklyCareer(**d['career'])
+    s = c.social_state()
+    if rp.ensure_init(d, s):
+        c.update_social(s)
+        d['career'] = asdict(c)
+
+
 def _advance_with_stats(d, body):
     c = WeeklyCareer(**d['career'])
+    _s0 = c.social_state()
+    rel_before = dict(tier=cm.market_state(d, c)['tier'], club=c.social_club_id, fame=_s0.fame, injured=_s0.injured,
+                      ovr=rp.after_ovr(d) or None, hist=len(c.history or []))
     before = date.fromisoformat(d['career']['social']['day'])
     end = before + timedelta(days=7)
     rev = (d.get('npc_market') or {}).get('rev', 0)
@@ -399,6 +423,13 @@ def _advance_with_stats(d, body):
     ps.fold_old(d, comp_mod.year_for(date.fromisoformat(d['career']['social']['day'])))
     _sync_hero(d)
     _ovr_mark(d)
+    c = WeeklyCareer(**d['career'])
+    rel_before['tier_after'] = cm.market_state(d, c)['tier']
+    _ensure_rel(d)
+    c = WeeklyCareer(**d['career'])
+    rp.weekly(d, c, rel_before, date.fromisoformat(d['career']['social']['day']),
+              (c.history or [])[rel_before['hist']:], d.get('last') or {})
+    d['career'] = asdict(c)
     return d
 
 # 인물 목록(social.catalogue)은 고정 시드로 매번 같은 결과를 만든다. 한 번 만들어 두고 복사본을 돌려준다(속도).
@@ -537,6 +568,7 @@ def new_career_state(body):
                         foot_right=foot_r, foot_left=foot_l, pos1=pos1, pos2=pos2,
                         start_club=club_id, schema=23)
     _ovr_mark(d)
+    _ensure_rel(d)
     return d
 
 
@@ -555,6 +587,7 @@ def boot(save_text):
         _state = json.loads(save_text)
         _text = save_text
         _sync_hero(_state)
+        _ensure_rel(_state)
     else:
         _state = _text = None
 
@@ -652,6 +685,7 @@ def import_save(save_text):
         if not isinstance(d, dict) or 'career' not in d:
             raise ValueError('LEGEND 저장 파일이 아닙니다')
         _sync_hero(d)
+        _ensure_rel(d)
         v = _view(d)
         text = _dump(d)
         _state, _text = d, text

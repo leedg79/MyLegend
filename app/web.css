@@ -362,7 +362,7 @@ td.ell { max-width: 0; width: 60%; overflow: hidden; text-overflow: ellipsis; wh
 li.tap { cursor: pointer; }
 .info-dot { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: var(--gold); color: #17130a; font-size: 11px; font-weight: 800; margin-left: 6px; vertical-align: 1px; }
 /* ---- V29 선수 탭: 왼쪽 열 */
-.dash.four { grid-template-columns: 1.05fr repeat(3, minmax(0, 1fr)); }
+.dash.four { grid-template-columns: 1.3fr repeat(3, minmax(0, 1fr)); }
 .attr-hero { align-items: stretch; }
 .ah-top { display: flex; gap: 8px; }
 .ah-face { width: 62px; height: 76px; object-fit: cover; border-radius: 4px; border: 1px solid var(--gold2); background: #293747; flex: none; }
@@ -404,3 +404,15 @@ tr.dim td { opacity: .55; }
 .bubblemap .bubble.tiny span { top: calc(100% + 1px); bottom: auto; }
 .bubblemap .bubble.tiny { border-width: 2px; }
 .h-lead h2 small { font-size: 10px; font-weight: 400; }
+.attr-hero .radar6 .rl { font-size: 11px; }
+.attr-hero .ah-top { margin-bottom: 0; }
+.attr-hero .radar-box { margin-top: 0; }
+.attr-hero .ah-face { width: 52px; height: 64px; }
+.attr-hero .hero-name { font-size: 14px; line-height: 1.2; }
+.attr-hero .hero-ovr { display: flex; align-items: baseline; gap: 4px; }
+.attr-hero .hero-ovr b { font-size: 19px; }
+.ah-tp { margin-left: auto; font-size: 12px; color: var(--muted); }
+.ah-tp b { font-size: 13px !important; }
+.ah-line { font-size: 11.5px; color: #b9c6d6; }
+.ah-chips { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.ah-chips .small-chips, .ah-chips .skill-chips { margin: 0; display: contents; }
