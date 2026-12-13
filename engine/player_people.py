@@ -12,6 +12,7 @@
 Read-only queries never change the save or any game RNG (all randomness is seeded from fixed strings).
 """
 import sqlite3
+from roles import josa
 from contextlib import closing
 from random import Random
 
@@ -289,9 +290,9 @@ def intro(d, c, target, via):
                                       trust=round(g.uniform(8, 15), 2), respect=round(g.uniform(15, 45), 2), affinity=20,
                                       conflict=0, status='지인', active=True, introduced_by=via)
         rp.state(d)['init'][ident] = 1
-        text = f'{opt["name"]}의 소개로 {name}와(과) 인사를 나눴습니다.'
+        text = f'{opt["name"]}의 소개로 {josa(name, "과/와")} 인사를 나눴습니다.'
     else:
-        text = f'{opt["name"]}이(가) 연락해 봤지만 {name} 쪽에서 이번에는 답이 없었습니다.'
+        text = f'{josa(opt["name"], "이/가")} 연락해 봤지만 {name} 쪽에서 이번에는 답이 없었습니다.'
     if via in s.relationships and s.relationships[via].get('active'):
         sw.change(s.relationships[via], intimacy=.3 if ok else 0)
     st['log'].append(dict(week=c.week, target=target, via=via, ok=ok, text=text))
@@ -354,7 +355,7 @@ def respond_incoming(d, c, target, accept):
     rp.state(d)['init'][ident] = 1
     c.update_social(s)
     name = (meta([target])[target] or {}).get('name', target)
-    text = f'{s.profile(item["via"])["name"]}의 자리에서 {name}와(과) 처음 인사를 나눴습니다.'
+    text = f'{s.profile(item["via"])["name"]}의 자리에서 {josa(name, "과/와")} 처음 인사를 나눴습니다.'
     st['log'].append(dict(week=c.week, target=target, via=item['via'], ok=True, text=text))
     del st['log'][:-30]
     try:
