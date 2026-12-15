@@ -1,0 +1,28 @@
+{
+ "event_id": "XX01",
+ "all_of": [
+  {
+   "type": "story_mode"
+  },
+  {
+   "type": "event_done",
+   "event_id": "앞 이벤트"
+  },
+  {
+   "type": "club",
+   "club_id": "club-..."
+  }
+ ],
+ "required_signals": [
+  {
+   "signal_id": "XX01:1",
+   "requirement": "원문 발동 조건 중 엔진 판정이 필요한 것",
+   "producer": null,
+   "implemented": false,
+   "value_required": true
+  }
+ ],
+ "policy": "fail_closed",
+ "runtime_enabled": false,
+ "resolution": "awaiting_engine_signal_binding"
+}

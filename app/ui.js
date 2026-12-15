@@ -545,9 +545,9 @@ function bubbleAngle(id) { let h = 2166136261; for (const ch of String(id)) h = 
 function layoutBubbles() {
   const map = document.querySelector('.bubblemap');
   if (!map) return;
-  const w = map.clientWidth, h = map.clientHeight, R = Math.min(w, h) / 2 - 18;
-  // 타원: 세로 반지름 R, 가로 반지름 Rx(좌우로 비례해 넓힘). 같은 친밀도 = 같은 타원 위
-  const Rx = Math.max(R, Math.min(w / 2 - 44, R * 2.3)), ex = Rx / R;
+  // V37: 창을 꽉 채우는 타원(세로 반지름 R = 높이의 절반, 가로 반지름 Rx = 너비의 절반, 가장자리 여백만 뺌)
+  const w = map.clientWidth, h = map.clientHeight, R = Math.max(40, h / 2 - 16);
+  const Rx = Math.max(R, w / 2 - 34), ex = Rx / R;
   const k = Math.max(.62, Math.min(1.1, R / 120));
   const me = map.querySelector('.bubble.self');
   if (me) me.style.width = me.style.height = Math.round(64 * k) + 'px';
@@ -558,7 +558,9 @@ function layoutBubbles() {
     el.style.width = el.style.height = sz + 'px';
     el.classList.toggle('tiny', sz < 22);
   });
-  const dist = v => R * (.3 + .7 * (1 - Math.max(0, Math.min(100, v)) / 100));
+  // 가장 가까운 원도 가운데 내 버블 바깥에서 시작한다(겹쳐 가려지지 않게)
+  const inner = Math.min(R * .55, Math.min(76, h * .34) / 2 + 14);
+  const dist = v => inner + (R - inner) * (1 - Math.max(0, Math.min(100, v)) / 100);
   map.querySelectorAll('.bring').forEach(el => { const d = dist(+el.dataset.ring) * 2; el.style.width = d * ex + 'px'; el.style.height = d + 'px'; });
   const items = [...map.querySelectorAll('.bubble[data-id]')].map(el => ({ el, id: el.dataset.id, r: dist(+el.dataset.int), a: bubbleAngle(el.dataset.id), s: el.offsetWidth }));
   // 같은 거리(친밀도)는 지키고, 겹치는 버블은 원을 따라 각도만 벌린다

@@ -1,0 +1,21 @@
+{
+ "cg_id": "XX01-CG01",
+ "event_id": "XX01",
+ "scene_id": null,
+ "characters": [
+  "cici"
+ ],
+ "ages": {
+  "cici": 17
+ },
+ "description": "설명",
+ "files": [
+  "assets/cg/XX01.webp"
+ ],
+ "aspect": "16:9",
+ "focus": null,
+ "version": 1,
+ "approved": true,
+ "status": "made",
+ "available": true
+}

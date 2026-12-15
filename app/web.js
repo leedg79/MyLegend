@@ -17,7 +17,7 @@
   const hooks = { progress() {}, ready() {}, fatal() {}, needDb() {} };
 
   function startWorker() {
-    worker = new Worker('app/worker.mjs?v=0121d72b61', { type: 'module' });
+    worker = new Worker('app/worker.mjs?v=6d593d794b', { type: 'module' });
     worker.onmessage = ev => {
       const m = ev.data;
       if (m.type === 'reply') { const w = waiting.get(m.id); waiting.delete(m.id); w && w(m); }
@@ -526,6 +526,87 @@
     const sh = modal.querySelector('#fileShare');
     if (sh) sh.onclick = () => navigator.share({ files: [file] }).catch(e => { if (e.name !== 'AbortError') alert('공유 실패: ' + e.message + '\n다운로드 버튼을 써 주세요.'); });
   }
+
+  // ================= 스토리 이미지 팩 (V37) =================
+  // packfiles 저장소에 'story/assets/cg/파일', 'story/assets/portraits/파일' 키로 둔다(저장소 구조 변경 없음).
+  // 공개 저장소에는 CG·프로필 사진을 올리지 않고, 이 기기에 불러온 팩에서만 읽는다.
+  const STORY_KEY = /(?:^|\/)(assets\/(?:cg|portraits)\/[^/]+\.(?:webp|png|jpe?g))$/i;
+  // 스토리 데이터(대본·이벤트·인물 JSON): zip 안 data/ 폴더 → 'storydata/<data 아래 경로>' (엔진이 다음 실행 때 읽음)
+  const STORY_DATA = /(?:^|\/)data\/((?:[\w\-. ]+\/)*[\w\-. ]+\.(?:json|md))$/i;
+  const storyUrls = new Map();
+  async function storyKeys(prefix = 'story/') {
+    return (await tx('packfiles', 'readonly', s => s.getAllKeys())).filter(k => typeof k === 'string' && k.startsWith(prefix));
+  }
+  window.legendStoryFiles = {
+    async importPack() {
+      const files = await pickFiles('', true);
+      if (!files.length) return null;
+      const found = new Map();
+      for (const f of files) {
+        if (f.size > 200 * 1048576) throw new Error('파일이 너무 큽니다 (200MB 이하)');
+        const take = (path, blob) => {
+          const m = path.match(STORY_KEY);
+          if (m && !path.includes('..') && !/(^|\/)(__MACOSX|\.)/.test(path)) found.set('story/' + m[1].replace(/^Assets/i, 'assets'), blob);
+        };
+        if (/\.zip$/i.test(f.name) || f.type.includes('zip')) {
+          const entries = fflate.unzipSync(new Uint8Array(await f.arrayBuffer()), { filter: e => STORY_KEY.test(e.name) || STORY_DATA.test(e.name) });
+          for (const [path, bytes] of Object.entries(entries)) {
+            const ext = path.split('.').pop().toLowerCase();
+            const dm = path.match(STORY_DATA);
+            if (dm && !STORY_KEY.test(path)) {
+              if (!path.includes('..') && !/(^|\/)(__MACOSX|\.)/.test(path) && !dm[1].startsWith('review/')) found.set('storydata/' + dm[1], new Blob([bytes], { type: 'application/json' }));
+              continue;
+            }
+            take(path, new Blob([bytes], { type: IMG_EXT[ext] || 'application/octet-stream' }));
+          }
+        } else take('assets/' + (/^(?:VV|AR|CC|IN|MY|LP|BC|LM|T|D|F|X)\d/i.test(f.name) ? 'cg/' : 'portraits/') + f.name, f);
+      }
+      if (!found.size) throw new Error('스토리 파일이 없습니다. zip 안에 data/(대본·이벤트) 또는 assets/cg/·assets/portraits/(그림) 폴더가 있어야 합니다.');
+      const dataFiles = [...found.keys()].filter(k => k.startsWith('storydata/')).length;
+      await tx('packfiles', 'readwrite', s => {
+        if (dataFiles) {   // 데이터는 한 묶음으로 바꾼다(이전 팩의 남은 파일이 섞이지 않게)
+          const all = s.getAllKeys();
+          all.onsuccess = () => { for (const k of all.result) if (typeof k === 'string' && k.startsWith('storydata/') && !found.has(k)) s.delete(k); };
+        }
+        for (const [k, b] of found) s.put(b, k);
+        return null;
+      });
+      for (const u of storyUrls.values()) URL.revokeObjectURL(u);
+      storyUrls.clear();
+      return { added: found.size - dataFiles, data: dataFiles, total: (await storyKeys()).length };
+    },
+    async exportPack() {
+      const files = {};
+      for (const k of await storyKeys()) {
+        const b = await tx('packfiles', 'readonly', s => s.get(k));
+        if (b) files['LEGEND-story-pack/' + k.slice(6)] = [new Uint8Array(await b.arrayBuffer()), { level: 0 }];
+      }
+      for (const k of await storyKeys('storydata/')) {
+        const b = await tx('packfiles', 'readonly', s => s.get(k));
+        if (b) files['LEGEND-story-pack/data/' + k.slice(10)] = [new Uint8Array(await b.arrayBuffer()), { level: 6 }];
+      }
+      if (!Object.keys(files).length) return null;
+      return new File([fflate.zipSync(files)], 'LEGEND-story-pack.zip', { type: 'application/zip' });
+    },
+    async url(path) {
+      if (!path) return null;
+      if (storyUrls.has(path)) return storyUrls.get(path);
+      const b = await tx('packfiles', 'readonly', s => s.get('story/' + path)).catch(() => null);
+      if (!b) return null;
+      const u = URL.createObjectURL(b);
+      storyUrls.set(path, u);
+      return u;
+    },
+    keys: async () => (await storyKeys()).map(k => k.slice(6)),
+    dataCount: async () => (await storyKeys('storydata/')).length,
+    async clear() {
+      const keys = [...await storyKeys(), ...await storyKeys('storydata/')];
+      await tx('packfiles', 'readwrite', s => { for (const k of keys) s.delete(k); return null; });
+      for (const u of storyUrls.values()) URL.revokeObjectURL(u);
+      storyUrls.clear();
+      return keys.length;
+    },
+  };
 
   window.legendFaces = {
     init: loadIndex,

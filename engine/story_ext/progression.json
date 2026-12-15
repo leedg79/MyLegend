@@ -1,0 +1,174 @@
+{
+ "status": "claude_proposed_review_required",
+ "source": "story_progression_contract_v8.json, story_exception_policy.json",
+ "note": "계약의 정책 문장을 엔진이 실행할 수 있게 옮긴 규칙. skipped는 completed가 아니다. 선행 이벤트가 끝나지 않았을 때 다음 이벤트로 넘어가려면 아래 alternatives의 실제 사실이 있어야 한다.",
+ "alternatives": {
+  "LP01c": {
+   "all_of": [
+    {
+     "type": "hero_match",
+     "competition": "league",
+     "club_id": "club-69347063ef05",
+     "first_time": true
+    }
+   ],
+   "policy": "실제 데뷔 성취와 연출 완료 분리"
+  },
+  "T02": {
+   "all_of": [
+    {
+     "type": "npc_state",
+     "person": "david_miku",
+     "key": "retired",
+     "value": true
+    }
+   ],
+   "policy": "은퇴 상태와 장면 분리"
+  },
+  "CC20": {
+   "all_of": [
+    {
+     "type": "npc_state",
+     "person": "cici",
+     "key": "study",
+     "value": "madrid"
+    }
+   ],
+   "policy": "NPC 진학 상태와 방문 장면 분리"
+  },
+  "LP05": {
+   "all_of": [
+    {
+     "type": "promoted",
+     "club_id": "club-69347063ef05",
+     "to_tier": 1
+    }
+   ],
+   "policy": "실제 승격으로 대기 해제(장면 미완료 시)"
+  }
+ },
+ "rules": [
+  {
+   "scenario": "승격 실패",
+   "roots": [
+    "LP05"
+   ],
+   "detect": {
+    "type": "promotion_missed",
+    "club_id": "club-69347063ef05"
+   },
+   "root_state": "deferred",
+   "dependents": "wait"
+  },
+  {
+   "scenario": "데뷔 고정 경기 불가",
+   "roots": [
+    "LP01c"
+   ],
+   "detect": {
+    "type": "unique_match_missed"
+   },
+   "root_state": "expired",
+   "dependents": "wait"
+  },
+  {
+   "scenario": "Messi 부재",
+   "roots": [
+    "BC02"
+   ],
+   "detect": {
+    "type": "person_absent",
+    "person": "ply:fifa-158023",
+    "club_id": "club-09c58af5e0ed"
+   },
+   "root_state": "skipped",
+   "dependents": "skip"
+  },
+  {
+   "scenario": "Cici 진학 장면 불참",
+   "roots": [
+    "CC20"
+   ],
+   "detect": {
+    "type": "npc_moved_on",
+    "person": "cici",
+    "key": "study"
+   },
+   "root_state": "skipped",
+   "dependents": "wait"
+  },
+  {
+   "scenario": "Inés 연락 단절",
+   "roots": [
+    "IN03"
+   ],
+   "detect": {
+    "type": "root_failed"
+   },
+   "root_state": "skipped",
+   "dependents": "dormant"
+  },
+  {
+   "scenario": "Valeria 이별 미발생",
+   "roots": [
+    "VV09"
+   ],
+   "detect": {
+    "type": "root_failed"
+   },
+   "root_state": "skipped",
+   "dependents": "skip"
+  },
+  {
+   "scenario": "David 은퇴 장면 불가",
+   "roots": [
+    "T02"
+   ],
+   "detect": {
+    "type": "root_failed"
+   },
+   "root_state": "skipped",
+   "dependents": "wait"
+  },
+  {
+   "scenario": "컵 대진 미성립",
+   "roots": [
+    "LP03b",
+    "LP12",
+    "LP17"
+   ],
+   "detect": {
+    "type": "unique_match_missed"
+   },
+   "root_state": "expired",
+   "dependents": "skip"
+  },
+  {
+   "scenario": "신규 선수 부재",
+   "roots": [
+    "LP09",
+    "LP10",
+    "LP11"
+   ],
+   "detect": {
+    "type": "person_absent_from_condition"
+   },
+   "root_state": "skipped",
+   "dependents": "skip"
+  },
+  {
+   "scenario": "이적 거절",
+   "roots": [
+    "BC01"
+   ],
+   "detect": {
+    "type": "route_declined",
+    "route": "barcelona"
+   },
+   "root_state": "deferred",
+   "dependents": "dormant"
+  }
+ ],
+ "other_club": "dormant",
+ "npc_timeline_source": "characters/<id>.json job_timeline (현재 모두 비어 있음)"
+}

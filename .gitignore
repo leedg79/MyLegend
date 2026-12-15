@@ -4,3 +4,10 @@ save.json
 *.tmp
 .DS_Store
 *.sqlite
+
+# V37: story scripts/data stay on the device (story pack), not in the public repo
+engine/story_data/
+docs/STORY-MAPPING.md
+docs/STORY-REVIEW.md
+docs/STORY-ACCEPTANCE.md
+docs/STORY-ACCEPTANCE.json

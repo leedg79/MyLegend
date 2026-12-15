@@ -1,0 +1,20 @@
+{
+ "status": "claude_engine_config",
+ "note": "엔진 실행 설정. 이벤트는 이벤트별 검증을 마친 뒤 enabled_events에 하나씩 추가한다. 데이터 파일(story_data)의 runtime_enabled=false는 바꾸지 않는다.",
+ "enabled_events": [],
+ "enabled_quests": "all_valid",
+ "fixed_matches": {
+  "apply": true,
+  "max_tries": 400
+ },
+ "routes": {
+  "barcelona": {
+   "enabled": true
+  }
+ },
+ "defer_on_injury": [
+  "match",
+  "fixed_match"
+ ],
+ "max_pending": 3
+}

@@ -1,0 +1,88 @@
+{
+ "event_id": "XX01",
+ "revision": 1,
+ "status": "proposed",
+ "source": "원문 위치(장·절)",
+ "title": "제목",
+ "category": "main|sub|common|family",
+ "mode": "scene|notice",
+ "season": null,
+ "window": {
+  "from": "YYYY-MM 또는 null",
+  "to": "YYYY-MM 또는 null"
+ },
+ "characters": [
+  "cici"
+ ],
+ "prerequisites": [
+  "앞 이벤트 ID"
+ ],
+ "conditions": [
+  {
+   "type": "story_mode"
+  }
+ ],
+ "priority": 50,
+ "completion_key": "XX01",
+ "repeat": "once",
+ "cg": null,
+ "background": null,
+ "scenes": [
+  {
+   "scene_id": "XX01-1",
+   "title": "장면 제목 또는 null",
+   "cg": null,
+   "lines": [
+    {
+     "speaker": "narration|hero|인물 ID",
+     "text": "원문 그대로 ({hero}는 주인공 이름)",
+     "original": "원어 대사(있으면)",
+     "condition": null
+    }
+   ],
+   "choices": [
+    {
+     "id": "a",
+     "text": "원문 선택지",
+     "next": "이동할 scene_id 또는 null",
+     "effects": [
+      {
+       "type": "relation_delta",
+       "person": "cici",
+       "intimacy": 2,
+       "affinity": null,
+       "trust": 1
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rewards": {
+  "items": [],
+  "title": null,
+  "unlock": []
+ },
+ "mission": null,
+ "on_complete": [
+  {
+   "type": "set_relation",
+   "person": "cici",
+   "status": "친구"
+  },
+  {
+   "type": "set_npc",
+   "person": "cici",
+   "key": "study",
+   "value": "madrid"
+  }
+ ],
+ "fallback": null,
+ "shared_with": [],
+ "source_text": [],
+ "timeline_source": [],
+ "trigger_review": {
+  "runtime_enabled": false
+ },
+ "declinable": false
+}
