@@ -31,6 +31,9 @@ KNOWN_CONDITIONS = {
     'story_started', 'hero_match', 'cup_eliminated', 'scored_and_lost', 'club_goals', 'transferred',
     'appearance_count', 'award', 'npc_state', 'competition_stage_reached', 'incident_done', 'promotion', 'seasons_completed',
     'unsupported',
+    # V38 (story v10)
+    'date_after', 'date_before', 'any_of', 'season_month_after', 'season_done', 'season_apps', 'route_offered',
+    'event_done_days', 'q_auto', 'q_sum', 'q_apps', 'q_single', 'q_last', 'q_cup_won', 'q_league_rank',
 }
 
 
@@ -139,6 +142,7 @@ class Catalog:
         self.overrides = self._opt('overrides.json', {}, self.ext)
         self._apply_overrides()
         self.quests = {q['id']: q for q in self.quest_doc.get('quests', [])}
+        self._apply_v10()
         self.group_of = {}
         for g in self.duplicates.get('groups', []):
             for m in g['members']:
@@ -185,6 +189,52 @@ class Catalog:
         self.story_rules = dict(o.get('story_mode') or {}, scene_before_notice=bool((o.get('duplicates') or {}).get('scene_before_notice')),
                                 free_romance_after=(o.get('free_romance') or {}).get('after_event'))
         self.roster_rules = o.get('roster') or {}
+
+    # ------------------------------------------------------------ V38: trigger table / quests / NPC calendar (story_ext)
+    def _apply_v10(self):
+        tv = self._opt('triggers_v10.json', {}, self.ext)
+        self.v10 = tv.get('events') or {}
+        enabled = list(self.runtime.get('enabled_events') or [])
+        for eid, t in self.v10.items():
+            if eid not in self.events:
+                continue
+            ev = self.events[eid]
+            conds = [dict(type='story_mode')]
+            pre = []
+            for p, days in t.get('after') or []:
+                pre.append(p)
+                conds.append(dict(type='event_done', event_id=p))
+                if days:
+                    conds.append(dict(type='event_done_days', event_id=p, days=days))
+            conds += t.get('all_of') or []
+            self.adapter[eid] = dict(event_id=eid, all_of=conds, required_signals=[], resolution='v10', note=t.get('note'))
+            ev['prerequisites'] = pre
+            ev['window'] = t.get('window') or {'from': None, 'to': None}
+            ev['priority'] = t.get('priority', ev.get('priority', 50))
+            if t.get('on_complete'):
+                ev['on_complete'] = t['on_complete']
+            if t.get('declinable'):
+                ev['declinable'] = True
+            if eid not in enabled:
+                enabled.append(eid)
+        if self.v10:
+            self.runtime['enabled_events'] = enabled
+        dup = tv.get('duplicates') or {}
+        groups = [g for g in self.duplicates.get('groups', []) if g['key'] not in set(dup.get('remove') or [])]
+        groups += [g for g in dup.get('add') or [] if all(m in self.events for m in g['members'])]
+        self.duplicates = dict(self.duplicates, groups=groups)
+        for q in self._opt('quests_v10.json', {}, self.ext).get('quests') or []:
+            if q.get('target_event') in self.events:
+                self.quests[q['id']] = q
+        for st in self._opt('npc_timeline.json', {}, self.ext).get('steps') or []:
+            c = self.characters.get(st['person'])
+            if c is not None:
+                tl = [x for x in c.get('job_timeline') or [] if isinstance(x, dict)]
+                if not any(x.get('key') == st['key'] and x.get('from') == st['from'] for x in tl):
+                    tl.append(dict(st))
+                self.characters[st['person']] = dict(c, job_timeline=tl)
+        self.real_moves = self._opt('real_moves.json', {}, self.ext)
+        self.notice_templates = self._opt('config/notice_templates.json', {})
 
     @staticmethod
     def _cut(s, parts):
@@ -234,7 +284,7 @@ class Catalog:
             self.issues = [i for i in self.issues if i['code'] != 'missing_file']
             self.issue('warning', 'no_story_data', str(self.data), '스토리 데이터가 없습니다 — 스토리 팩(data 폴더)을 불러오세요')
             return
-        speakers = set(self.characters) | {'narration', 'hero'}
+        speakers = set(self.characters) | {'narration', 'hero', 'extra'}
         for eid, e in ev.items():
             where = self.files[eid]
             for k in EVENT_KEYS:
@@ -314,9 +364,10 @@ class Catalog:
         keys = set()
         for q in self.quests.values():
             w = f'quest:{q["id"]}'
-            tp = (q.get('reward') or {}).get('TP')
+            rw = q.get('reward') or {}
+            tp = rw.get('TP') if rw.get('TP') is not None else rw.get('RP')
             if not isinstance(tp, int) or not lo <= tp <= hi or tp % step:
-                self.issue('error', 'quest_reward_range', w, f'TP {tp}가 {lo}~{hi}·{step} 단위 밖')
+                self.issue('error', 'quest_reward_range', w, f'보상 {tp}가 {lo}~{hi}·{step} 단위 밖')
             if q.get('fixed_result') and isinstance(tp, int) and tp > (pol.get('fixed_guaranteed_max_tp') or 100):
                 self.issue('error', 'quest_fixed_cap', w, f'고정 보장 성취 TP {tp} > 한도')
             if q.get('target_event') not in self.events:

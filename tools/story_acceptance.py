@@ -44,8 +44,10 @@ REAL = {'F01:1', 'LP03b:1', 'LP03d:1', 'LP05:1', 'LP08:1', 'LP12:1', 'LP17:1', '
 def test_catalog(enable='all', real=REAL, stand_in=True, runtime=None, data=None, extra_bindings=None):
     tmp = Path(tempfile.mkdtemp(prefix='story_ext_'))
     for p in (ENG / 'story_ext').glob('*.json'):
+        if p.name in ('triggers_v10.json', 'quests_v10.json'):
+            continue          # V38: these cases test the V37 engine rules; the v10 trigger table is tested by the playthrough
         shutil.copy(p, tmp / p.name)
-    base = loader.Catalog()
+    base = loader.Catalog(loader.DATA, tmp)
     rtm = json.loads((tmp / 'runtime.json').read_text())
     rtm['enabled_events'] = sorted(base.adapter) if enable == 'all' else list(enable)
     rtm.update(runtime or {})
@@ -533,7 +535,7 @@ def core04(rec):
     check(rec, 'Cici 프로필(후보만 있음) → 실루엣', scg.portrait(cat, 'cici', 16), scg.portrait(cat, 'cici', 16)['silhouette'])
     check(rec, 'Valeria 프로필(승인)', scg.portrait(cat, 'valeria', 22), scg.portrait(cat, 'valeria', 22)['file'] == 'assets/portraits/valeria_01.jpg')
     v = rt.event_view(None, None, 'VV09', preview=True)
-    check(rec, 'VV09 대화 데이터는 그림 없이 진행', [len(v['scenes']), v['cg']], v['cg'] == [] and len(v['scenes']) > 0)
+    check(rec, 'VV09 대화 데이터는 그림 없이 진행', [len(v['screens']), v['cg']], v['cg'] == [] and len(v['screens']) > 0)
     files = scg.approved_files(cat)
     check(rec, '화면에 쓰는 파일(승인분만)', files, 'assets/cg/VV09.webp' not in files and len(files) == 9)
     rec['notes'].append('브라우저에서 이미지 팩 없이 VV01 미리보기 재생(누락 이미지) — 보고서 브라우저 절 참조.')
@@ -572,8 +574,11 @@ def core06(rec):
     check(rec, '보상은 퀘스트 키당 1회', pays, len(pays) == len(set(pays)))
     s3, tl3, _, _ = replay(until=34)
     order = [e for _, _, e in tl3]
-    check(rec, '장면 우선: 같은 경기 관람 CC07(장면) → IN05(알림)', {e: f'{state(s3, e)} ({reason(s3, e)})' for e in ('CC07', 'IN05')},
-          state(s3, 'CC07') == 'completed' and state(s3, 'IN05') == 'skipped')
+    # V38: IN05 now has its own script (a scene), so both are scenes: the first one played takes the incident.
+    # (The real v10 trigger table plays CC07 then IN05 in order — see the playthrough.)
+    pair = {e: state(s3, e) for e in ('CC07', 'IN05')}
+    check(rec, '같은 경기 관람 CC07·IN05(둘 다 장면): 하나만 실행, 다른 하나는 같은 사건으로 생략', {e: f'{state(s3, e)} ({reason(s3, e)})' for e in ('CC07', 'IN05')},
+          sorted(pair.values()) == ['completed', 'skipped'])
 
 
 @case('CORE-07', '신규 이벤트 파일 등록', '코드 수정 없이 로드')
@@ -596,18 +601,30 @@ def core07(rec):
         event_id='ZZ01', all_of=[dict(type='story_mode'), dict(type='event_done', event_id='CC01')], required_signals=[],
         policy='fail_closed', runtime_enabled=False, resolution='test'), ensure_ascii=False))
     cat, _ = test_catalog(enable=['CC01', 'ZZ01'], data=tmp / 'data')
-    check(rec, '새 파일 등록(이벤트 수)', len(cat.events), 'ZZ01' in cat.events and len(cat.events) == 172)
+    check(rec, '새 파일 등록(이벤트 수)', len(cat.events), 'ZZ01' in cat.events and len(cat.events) == len(loader.Catalog().events) + 1)
     check(rec, '검사 오류 없음', [i for i in cat.issues if i['level'] == 'error'], not [i for i in cat.issues if i['level'] == 'error'])
     story, tl, d, c = replay(lambda i, d, c, cat: [e for e in d['story'].get('pending', []) if e != 'ZZ01'], until=10)
     check(rec, '선행(CC01) 완료 후 진행 가능', state(story, 'ZZ01'), state(story, 'ZZ01') == 'eligible')
     v = rt.event_view(d, c, 'ZZ01')
-    check(rec, '스토리 모드: 대사는 나오고 선택지는 없음(사용자 결정)', [v['scenes'][0]['lines'][0]['text'], v['scenes'][0]['choices']], v['scenes'][0]['lines'] and not v['scenes'][0]['choices'])
-    pv = rt.event_view(d, c, 'ZZ01', preview=True)
-    check(rec, '미리보기에서는 원문 선택지 확인 가능', [x['text'] for x in pv['scenes'][0]['choices']], len(pv['scenes'][0]['choices']) == 2)
-    d['story']['free_romance'] = '2020-01-01'          # 자유연애모드 이후(전환 시점은 사용자 지정 예정)
-    v2 = rt.event_view(d, c, 'ZZ01')
-    rt.act(d, c, dict(action='complete', event='ZZ01', choices=[dict(scene='ZZ01-1', choice='a')]))
-    check(rec, '자유연애모드: 선택지·효과 동작', [len(v2['scenes'][0]['choices']), d['story']['choices'].get('ZZ01'), d['story']['relations'].get('cici')], d['story']['relations'].get('cici', {}).get('status') == '친구')
+    check(rec, '옛 형식(scenes) 이벤트도 한 줄씩 화면으로 재생', [v['screens'][0]['lines'][0]['text'], len(v['screens'])], v['screens'][0]['lines'] and len(v['screens']) == 2)
+    # V38 decision: choices are free in story mode — an event in the new screen format with a choice
+    ev2 = json.loads((tmp / 'data' / 'stories' / 'test' / 'ZZ01.json').read_text())
+    ev2.update(event_id='ZZ02', completion_key='ZZ02', screens=[
+        dict(lines=[dict(speaker='cici', text='테스트 대사')], choice=dict(id='c1', options=[
+            dict(id='1', text='선택 A', reply=[dict(speaker='cici', text='반응 A')], effects=[dict(type='set_relation', person='cici', status='친구')]),
+            dict(id='2', text='선택 B', reply=[])])),
+        dict(lines=[dict(speaker='narration', text='A 뒤')], only=['c1:1']), dict(lines=[dict(speaker='narration', text='끝')])])
+    (tmp / 'data' / 'stories' / 'test' / 'ZZ02.json').write_text(json.dumps(ev2, ensure_ascii=False))
+    (tmp / 'data' / 'config' / 'triggers' / 'ZZ02.json').write_text(json.dumps(dict(
+        event_id='ZZ02', all_of=[dict(type='story_mode')], required_signals=[], policy='fail_closed', runtime_enabled=False, resolution='test'), ensure_ascii=False))
+    cat2, _ = test_catalog(enable=['CC01', 'ZZ01', 'ZZ02'], data=tmp / 'data')
+    rt.tick(d, c)
+    v2 = rt.event_view(d, c, 'ZZ02')
+    check(rec, '스토리 모드: 선택지 표시(제약 없음)', [o['text'] for o in v2['screens'][0]['choice']['options']], len(v2['screens'][0]['choice']['options']) == 2)
+    rt.act(d, c, dict(action='complete', event='ZZ02', choices=[dict(scene='c1', choice='1')]))
+    check(rec, '선택 기록·관계 상태(수치 없음)', [d['story']['choices'].get('ZZ02'), d['story']['relations'].get('cici'), (d['story']['people'].get('cici') or {}).get('intimacy')],
+          d['story']['relations'].get('cici', {}).get('status') == '친구' and (d['story']['people'].get('cici') or {}).get('intimacy') is None)
+    rt.act(d, c, dict(action='complete', event='ZZ01'))
     try:
         rt.act(d, c, dict(action='complete', event='ZZ01'))
         again = True

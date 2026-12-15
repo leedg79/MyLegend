@@ -49,11 +49,14 @@ def tick(cat, w, st, c):
             qs[qid] = dict(state='active', reason=r.why)
             continue
         tp = int((q.get('reward') or {}).get('TP') or 0)
+        rp = int((q.get('reward') or {}).get('RP') or 0)
         # atomic claim: key first, then the points, in the same in-memory state that is saved as one text
-        claims[key] = dict(quest=qid, tp=tp, date=w.today.isoformat(), achieved=r.when)
+        claims[key] = dict(quest=qid, tp=tp, rp=rp, date=w.today.isoformat(), achieved=r.when)
         c.training_points += tp
+        if rp:
+            c.reward_points = (c.reward_points or 0) + rp
         qs[qid] = dict(state='claimed', at=w.today.isoformat())
-        paid.append((qid, tp))
+        paid.append((qid, tp, rp) if rp else (qid, tp))
     return paid
 
 
@@ -61,6 +64,7 @@ def public(cat, st):
     out = []
     for qid, q in cat.quests.items():
         s = (st.get('quests') or {}).get(qid) or {}
-        out.append(dict(id=qid, title=q.get('title'), tp=(q.get('reward') or {}).get('TP'), state=s.get('state', 'locked'),
+        out.append(dict(id=qid, title=q.get('title'), tp=(q.get('reward') or {}).get('TP'), rp=(q.get('reward') or {}).get('RP'),
+                        state=s.get('state', 'locked'),
                         reason=s.get('reason'), target=q.get('target_event')))
     return out

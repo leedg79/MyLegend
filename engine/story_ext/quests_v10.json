@@ -1,0 +1,740 @@
+{
+ "note": "보상 합산: 기존 6 + 신규 자료. 게임이 판정할 수 없는 목표(q_auto)는 대상 이벤트 완료 시 달성. 보상키당 1회.",
+ "quests": [
+  {
+   "id": "Q_LP01a",
+   "target_event": "LP01a",
+   "title": "유스 훈련 3회",
+   "objective": {
+    "type": "q_auto"
+   },
+   "reward": {
+    "TP": 100
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "LP01a"
+    ]
+   },
+   "reward_key": "story:Q_LP01a",
+   "source": "missing_events_v1"
+  },
+  {
+   "id": "Q_LP01b",
+   "target_event": "LP01b",
+   "title": "1군 훈련 3회",
+   "objective": {
+    "type": "q_auto"
+   },
+   "reward": {
+    "TP": 100
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "LP01b"
+    ]
+   },
+   "reward_key": "story:Q_LP01b",
+   "source": "missing_events_v1"
+  },
+  {
+   "id": "Q_LP03a",
+   "target_event": "LP03a",
+   "title": "의료진 지시 준수 및 회복훈련",
+   "objective": {
+    "type": "q_auto"
+   },
+   "reward": {
+    "TP": 100
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "LP03a"
+    ]
+   },
+   "reward_key": "story:Q_LP03a",
+   "source": "missing_events_v1"
+  },
+  {
+   "id": "Q_LP09",
+   "target_event": "LP09",
+   "title": "동료에게 키패스 5회 누적",
+   "objective": {
+    "type": "q_sum",
+    "stats": [
+     "key_pass"
+    ],
+    "min": 5,
+    "club_id": "club-69347063ef05",
+    "since_event": "LP09"
+   },
+   "reward": {
+    "TP": 150
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "LP09"
+    ],
+    "club_id": "club-69347063ef05"
+   },
+   "reward_key": "story:Q_LP09",
+   "source": "missing_events_v1"
+  },
+  {
+   "id": "Q_LP10",
+   "target_event": "LP10",
+   "title": "슈팅 훈련 3회",
+   "objective": {
+    "type": "q_auto"
+   },
+   "reward": {
+    "TP": 100
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "LP10"
+    ]
+   },
+   "reward_key": "story:Q_LP10",
+   "source": "missing_events_v1"
+  },
+  {
+   "id": "Q_LP11",
+   "target_event": "LP11",
+   "title": "영상 분석 1회 및 키패스 3회",
+   "objective": {
+    "type": "q_sum",
+    "stats": [
+     "key_pass"
+    ],
+    "min": 3,
+    "club_id": "club-69347063ef05",
+    "since_event": "LP11"
+   },
+   "reward": {
+    "TP": 150
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "LP11"
+    ],
+    "club_id": "club-69347063ef05"
+   },
+   "reward_key": "story:Q_LP11",
+   "source": "missing_events_v1"
+  },
+  {
+   "id": "Q_LP13",
+   "target_event": "LP13",
+   "title": "한 경기 키패스 3회",
+   "objective": {
+    "type": "q_single",
+    "need": {
+     "key_pass": 3
+    },
+    "club_id": "club-69347063ef05",
+    "since_event": "LP13"
+   },
+   "reward": {
+    "TP": 200
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "LP13"
+    ],
+    "club_id": "club-69347063ef05"
+   },
+   "reward_key": "story:Q_LP13",
+   "source": "missing_events_v1"
+  },
+  {
+   "id": "Q_LP15",
+   "target_event": "LP15",
+   "title": "강팀 상대 평점 7.5 이상",
+   "objective": {
+    "type": "q_single",
+    "need": {},
+    "rating_min": 7.5,
+    "club_id": "club-69347063ef05",
+    "since_event": "LP03b",
+    "opponent_clubs": [
+     "club-4bea3ac923fc",
+     "club-09c58af5e0ed",
+     "club-fbaeb3cd8d89"
+    ]
+   },
+   "reward": {
+    "TP": 200
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "LP15"
+    ],
+    "club_id": "club-69347063ef05"
+   },
+   "reward_key": "story:Q_LP15",
+   "source": "missing_events_v1"
+  },
+  {
+   "id": "Q_LP16",
+   "target_event": "LP16",
+   "title": "라리가 잔류 확정",
+   "objective": {
+    "type": "q_league_rank",
+    "club_id": "club-69347063ef05",
+    "tier": 1,
+    "max_rank": 17
+   },
+   "reward": {
+    "TP": 300
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "LP16"
+    ],
+    "club_id": "club-69347063ef05"
+   },
+   "reward_key": "story:Q_LP16",
+   "source": "missing_events_v1"
+  },
+  {
+   "id": "Q_LP17w",
+   "target_event": "LP17",
+   "title": "코파 델 레이 우승",
+   "objective": {
+    "type": "q_cup_won",
+    "competition": "copa",
+    "club_id": "club-69347063ef05"
+   },
+   "reward": {
+    "TP": 300
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "LP17"
+    ],
+    "club_id": "club-69347063ef05"
+   },
+   "reward_key": "story:Q_LP17w",
+   "source": "missing_events_v1"
+  },
+  {
+   "id": "Q_BC04",
+   "target_event": "BC04",
+   "title": "공식 경기 3회 출전",
+   "objective": {
+    "type": "q_apps",
+    "min": 3,
+    "club_id": "club-09c58af5e0ed",
+    "since_event": "BC04"
+   },
+   "reward": {
+    "TP": 100
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "BC04"
+    ],
+    "club_id": "club-09c58af5e0ed"
+   },
+   "reward_key": "story:Q_BC04",
+   "source": "missing_events_v1 (BC03 출전 보상과 중복 → BC04만 지급)"
+  },
+  {
+   "id": "Q_F02",
+   "target_event": "F02",
+   "title": "입단 테스트 참가",
+   "objective": {
+    "type": "q_auto"
+   },
+   "reward": {
+    "TP": 100
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "F02"
+    ]
+   },
+   "reward_key": "story:Q_F02",
+   "source": "missing_events_v1"
+  },
+  {
+   "id": "Q_IN09",
+   "target_event": "IN09",
+   "title": "IN06 약속에 따른 정식 인터뷰 완료",
+   "objective": {
+    "type": "q_auto"
+   },
+   "reward": {
+    "RP": 100
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "IN09"
+    ]
+   },
+   "reward_key": "story:Q_IN09",
+   "source": "missing_events_v1"
+  },
+  {
+   "id": "Q_T07",
+   "target_event": "T07",
+   "title": "라스팔마스 복귀 후 라리가 우승(장기)",
+   "objective": {
+    "type": "q_league_rank",
+    "club_id": "club-69347063ef05",
+    "tier": 1,
+    "max_rank": 1,
+    "since_event": "T07"
+   },
+   "reward": {
+    "TP": 300
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "T07"
+    ],
+    "club_id": "club-69347063ef05"
+   },
+   "reward_key": "story:Q_T07",
+   "source": "missing_events_v1"
+  },
+  {
+   "id": "Q_D02",
+   "target_event": "D02",
+   "title": "복귀한 다비드와 같은 경기 출전",
+   "objective": {
+    "type": "q_auto"
+   },
+   "reward": {
+    "RP": 100
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "D02"
+    ]
+   },
+   "reward_key": "story:Q_D02",
+   "source": "missing_events_v1"
+  },
+  {
+   "id": "Q_AR11",
+   "target_event": "AR11",
+   "title": "공식경기 3경기 출전",
+   "objective": {
+    "type": "q_apps",
+    "min": 3,
+    "club_id": "club-09c58af5e0ed",
+    "since_event": "AR11"
+   },
+   "reward": {
+    "TP": 100
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "AR11"
+    ],
+    "club_id": "club-09c58af5e0ed"
+   },
+   "reward_key": "story:Q_AR11",
+   "source": "AR"
+  },
+  {
+   "id": "Q_AR12",
+   "target_event": "AR12",
+   "title": "공식경기 누적 키패스 5회",
+   "objective": {
+    "type": "q_sum",
+    "stats": [
+     "key_pass"
+    ],
+    "min": 5,
+    "club_id": "club-09c58af5e0ed",
+    "since_event": "AR12"
+   },
+   "reward": {
+    "TP": 150
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "AR12"
+    ],
+    "club_id": "club-09c58af5e0ed"
+   },
+   "reward_key": "story:Q_AR12",
+   "source": "AR"
+  },
+  {
+   "id": "Q_AR13",
+   "target_event": "AR13",
+   "title": "아리아나 경기 관람 약속 이행",
+   "objective": {
+    "type": "q_auto"
+   },
+   "reward": {
+    "RP": 100
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "AR13"
+    ]
+   },
+   "reward_key": "story:Q_AR13",
+   "source": "AR"
+  },
+  {
+   "id": "Q_AR14",
+   "target_event": "AR14",
+   "title": "최근 3경기 평균 평점 7.0 이상",
+   "objective": {
+    "type": "q_last",
+    "n": 3,
+    "metric": "rating_avg",
+    "min": 7.0,
+    "club_id": "club-09c58af5e0ed",
+    "since_event": "AR14"
+   },
+   "reward": {
+    "TP": 150
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "AR14"
+    ],
+    "club_id": "club-09c58af5e0ed"
+   },
+   "reward_key": "story:Q_AR14",
+   "source": "AR"
+  },
+  {
+   "id": "Q_AR16",
+   "target_event": "AR16",
+   "title": "아리아나 1군 승격 및 축구화 선물",
+   "objective": {
+    "type": "q_auto"
+   },
+   "reward": {
+    "RP": 100
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "AR16"
+    ]
+   },
+   "reward_key": "story:Q_AR16",
+   "source": "AR"
+  },
+  {
+   "id": "Q_AR17",
+   "target_event": "AR17",
+   "title": "한 경기 드리블 성공 3회·슈팅 2회",
+   "objective": {
+    "type": "q_single",
+    "need": {
+     "dribble_success": 3,
+     "shots": 2
+    },
+    "club_id": "club-09c58af5e0ed",
+    "since_event": "AR17"
+   },
+   "reward": {
+    "TP": 200
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "AR17"
+    ],
+    "club_id": "club-09c58af5e0ed"
+   },
+   "reward_key": "story:Q_AR17",
+   "source": "AR"
+  },
+  {
+   "id": "Q_AR18",
+   "target_event": "AR18",
+   "title": "아리아나 데뷔골 경기 관람",
+   "objective": {
+    "type": "q_auto"
+   },
+   "reward": {
+    "RP": 100
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "AR18"
+    ]
+   },
+   "reward_key": "story:Q_AR18",
+   "source": "AR"
+  },
+  {
+   "id": "Q_AR19",
+   "target_event": "AR19",
+   "title": "한 경기 드리블 성공 3회·키패스 3회",
+   "objective": {
+    "type": "q_single",
+    "need": {
+     "dribble_success": 3,
+     "key_pass": 3
+    },
+    "club_id": "club-09c58af5e0ed",
+    "since_event": "AR19"
+   },
+   "reward": {
+    "TP": 250
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "AR19"
+    ],
+    "club_id": "club-09c58af5e0ed"
+   },
+   "reward_key": "story:Q_AR19",
+   "source": "AR"
+  },
+  {
+   "id": "Q_AR20",
+   "target_event": "AR20",
+   "title": "개인 돌파 후 득점·평점 8.0",
+   "objective": {
+    "type": "q_single",
+    "need": {
+     "goals": 1,
+     "dribble_success": 1
+    },
+    "rating_min": 8.0,
+    "club_id": "club-09c58af5e0ed",
+    "since_event": "AR19"
+   },
+   "reward": {
+    "TP": 300
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "AR20"
+    ],
+    "club_id": "club-09c58af5e0ed"
+   },
+   "reward_key": "story:Q_AR20",
+   "source": "AR (돌파 직후 득점 여부는 기록이 없어 같은 경기 드리블 성공+득점으로 판정, MS214와 중복 없음)"
+  },
+  {
+   "id": "Q_AR21",
+   "target_event": "AR21",
+   "title": "시즌 종료 및 에피소드 완료",
+   "objective": {
+    "type": "q_auto"
+   },
+   "reward": {
+    "TP": 200
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "AR21"
+    ]
+   },
+   "reward_key": "story:Q_AR21",
+   "source": "AR"
+  },
+  {
+   "id": "Q_MS202",
+   "target_event": "MS202",
+   "title": "공식 경기 누적 3골",
+   "objective": {
+    "type": "q_sum",
+    "stats": [
+     "goals"
+    ],
+    "min": 3,
+    "club_id": "club-09c58af5e0ed",
+    "since_event": "MS202"
+   },
+   "reward": {
+    "TP": 100
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "MS202"
+    ],
+    "club_id": "club-09c58af5e0ed"
+   },
+   "reward_key": "story:Q_MS202",
+   "source": "MS"
+  },
+  {
+   "id": "Q_MS205",
+   "target_event": "MS205",
+   "title": "한 경기 성공 드리블 3회",
+   "objective": {
+    "type": "q_single",
+    "need": {
+     "dribble_success": 3
+    },
+    "club_id": "club-09c58af5e0ed",
+    "since_event": "MS205"
+   },
+   "reward": {
+    "TP": 150
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "MS205"
+    ],
+    "club_id": "club-09c58af5e0ed"
+   },
+   "reward_key": "story:Q_MS205",
+   "source": "MS"
+  },
+  {
+   "id": "Q_MS206",
+   "target_event": "MS206",
+   "title": "최근 3경기 유효슈팅률 50% 이상",
+   "objective": {
+    "type": "q_last",
+    "n": 3,
+    "metric": "on_target_rate",
+    "min": 0.5,
+    "club_id": "club-09c58af5e0ed",
+    "since_event": "MS206"
+   },
+   "reward": {
+    "TP": 150
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "MS206"
+    ],
+    "club_id": "club-09c58af5e0ed"
+   },
+   "reward_key": "story:Q_MS206",
+   "source": "MS"
+  },
+  {
+   "id": "Q_MS209",
+   "target_event": "MS209",
+   "title": "최근 3경기 평균 평점 7.0 이상",
+   "objective": {
+    "type": "q_last",
+    "n": 3,
+    "metric": "rating_avg",
+    "min": 7.0,
+    "club_id": "club-09c58af5e0ed",
+    "since_event": "MS209"
+   },
+   "reward": {
+    "TP": 150
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "MS209"
+    ],
+    "club_id": "club-09c58af5e0ed"
+   },
+   "reward_key": "story:Q_MS209",
+   "source": "MS"
+  },
+  {
+   "id": "Q_MS211",
+   "target_event": "MS211",
+   "title": "한 경기 성공 드리블 4회",
+   "objective": {
+    "type": "q_single",
+    "need": {
+     "dribble_success": 4
+    },
+    "club_id": "club-09c58af5e0ed",
+    "since_event": "MS211"
+   },
+   "reward": {
+    "TP": 200
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "MS211"
+    ],
+    "club_id": "club-09c58af5e0ed"
+   },
+   "reward_key": "story:Q_MS211",
+   "source": "MS"
+  },
+  {
+   "id": "Q_MS212",
+   "target_event": "MS212",
+   "title": "엘 클라시코 공격포인트",
+   "objective": {
+    "type": "q_sum",
+    "stats": [
+     "goals",
+     "assists"
+    ],
+    "min": 1,
+    "club_id": "club-09c58af5e0ed",
+    "since_event": "MS211",
+    "opponent_clubs": [
+     "club-4bea3ac923fc"
+    ]
+   },
+   "reward": {
+    "TP": 250
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "MS212"
+    ],
+    "club_id": "club-09c58af5e0ed"
+   },
+   "reward_key": "story:Q_MS212",
+   "source": "MS"
+  },
+  {
+   "id": "Q_MS215",
+   "target_event": "MS215",
+   "title": "시즌 누적 공격포인트 목표(목표값 미정 → 달성 처리)",
+   "objective": {
+    "type": "q_auto"
+   },
+   "reward": {
+    "TP": 300
+   },
+   "activation": {
+    "story_mode": true,
+    "events_done": [
+     "MS215"
+    ]
+   },
+   "reward_key": "story:Q_MS215",
+   "source": "MS"
+  }
+ ]
+}

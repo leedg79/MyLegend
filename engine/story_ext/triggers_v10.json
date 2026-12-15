@@ -1,0 +1,3278 @@
+{
+ "status": "user_decisions_2026-12-16",
+ "note": "이벤트별 발동 조건(대본 없음). after=[이벤트, 최소 경과일]. 이 표에 있는 이벤트만 켠다.",
+ "off": {
+  "CC24-45": "대본 없음",
+  "AR22-23": "보류",
+  "X05": "삭제",
+  "LP01/LP03/LP04/LP06/X06": "제외",
+  "X01/T04/T06/LP19": "같은 사건의 다른 이벤트가 재생"
+ },
+ "duplicates": {
+  "remove": [
+   "same_lunch",
+   "same_match_view"
+  ],
+  "add": [
+   {
+    "key": "messi_relief",
+    "members": [
+     "AR20",
+     "MS214"
+    ],
+    "mode": "exclusive",
+    "source": "MS214 \"AR20과 중복 재생 금지\""
+   },
+   {
+    "key": "leave_decision",
+    "members": [
+     "T05",
+     "LP19"
+    ],
+    "mode": "exclusive",
+    "source": "LP19 \"T05와 동일 사건\""
+   }
+  ]
+ },
+ "events": {
+  "F01": {
+   "after": [],
+   "all_of": [
+    {
+     "type": "story_started",
+     "date": "2018-07"
+    }
+   ],
+   "priority": 99,
+   "note": "스토리 시작(2018-07)"
+  },
+  "F02": {
+   "after": [
+    [
+     "F01",
+     0
+    ]
+   ],
+   "all_of": [],
+   "priority": 98,
+   "note": "입단 테스트 전"
+  },
+  "LP01a": {
+   "after": [
+    [
+     "F02",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 97,
+   "note": "유스 입단·첫 훈련"
+  },
+  "LP01b": {
+   "after": [
+    [
+     "LP01a",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 90,
+   "note": "개막 전 1군 테스트"
+  },
+  "LP01c": {
+   "after": [
+    [
+     "LP01b",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "hero_match",
+     "competition": "league",
+     "club_id": "club-69347063ef05",
+     "first_time": true
+    }
+   ],
+   "priority": 95,
+   "note": "첫 리그 출전(고정 데뷔)"
+  },
+  "LP01d": {
+   "after": [
+    [
+     "LP01c",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "appearance_count",
+     "club_id": "club-69347063ef05",
+     "competition": "official",
+     "min": 3
+    }
+   ],
+   "priority": 90,
+   "note": "공식 3번째 출전 이후"
+  },
+  "LP02": {
+   "after": [
+    [
+     "LP01d",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "appearance_count",
+     "club_id": "club-69347063ef05",
+     "competition": "official",
+     "min": 6
+    }
+   ],
+   "priority": 60,
+   "note": "6번째 출전 이후"
+  },
+  "LP03a": {
+   "after": [
+    [
+     "LP01c",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "date_after",
+     "date": "2018-10-15"
+    }
+   ],
+   "priority": 60,
+   "note": "시즌 중 발목 통증(대본 연출)"
+  },
+  "LP03b": {
+   "after": [
+    [
+     "LP01c",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "hero_match",
+     "competition": "copa",
+     "opponent_club": "club-4bea3ac923fc",
+     "club_id": "club-69347063ef05",
+     "first_time": true
+    }
+   ],
+   "priority": 95,
+   "note": "코파 첫 레알전(고정 경기)"
+  },
+  "LP03c": {
+   "after": [
+    [
+     "LP03b",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 90,
+   "note": "레알전 직후 기사"
+  },
+  "LP03d": {
+   "after": [
+    [
+     "LP01c",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "cup_eliminated",
+     "competition": "copa",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 70,
+   "note": "코파 탈락"
+  },
+  "LP04a": {
+   "after": [
+    [
+     "LP01c",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "date_after",
+     "date": "2018-11-01"
+    }
+   ],
+   "priority": 60,
+   "note": "시즌 중반 한국 U18 소집 제안"
+  },
+  "LP04b": {
+   "after": [
+    [
+     "LP04a",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "LP04c": {
+   "after": [
+    [
+     "LP04b",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "LP05": {
+   "after": [
+    [
+     "LP01c",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "promoted",
+     "club_id": "club-69347063ef05",
+     "to_tier": 1
+    }
+   ],
+   "priority": 90,
+   "note": "실제 승격"
+  },
+  "LP06a": {
+   "after": [
+    [
+     "LP05",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "date_after",
+     "date": "2019-07-01"
+    }
+   ],
+   "priority": 80,
+   "note": "승격 후 여름 보강"
+  },
+  "LP06b": {
+   "after": [
+    [
+     "LP05",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "date_after",
+     "date": "2019-07-01"
+    }
+   ],
+   "priority": 75,
+   "note": "RFEF 행사"
+  },
+  "LP06c": {
+   "after": [
+    [
+     "LP06b",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 75,
+   "note": ""
+  },
+  "LP06d": {
+   "after": [
+    [
+     "LP06c",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "LP07": {
+   "after": [
+    [
+     "LP06a",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "hero_match",
+     "competition": "league",
+     "club_id": "club-69347063ef05",
+     "first_time": false
+    }
+   ],
+   "priority": 60,
+   "note": "1부 개막 이후"
+  },
+  "LP08": {
+   "after": [
+    [
+     "LP05",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "scored_and_lost",
+     "club_id": "club-69347063ef05",
+     "league_tier": 1,
+     "first_n": 10,
+     "min": 2
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "LP09": {
+   "after": [
+    [
+     "LP06a",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "person_at_club",
+     "person": "new_mf",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 55,
+   "note": "전반기, Diego 재적"
+  },
+  "LP10": {
+   "after": [
+    [
+     "LP06a",
+     21
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "person_at_club",
+     "person": "new_st",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 55,
+   "note": "전반기, Rubén 재적"
+  },
+  "LP11": {
+   "after": [
+    [
+     "LP06a",
+     28
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "person_at_club",
+     "person": "new_df",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 55,
+   "note": "전반기, Sergio 재적"
+  },
+  "LP12": {
+   "after": [
+    [
+     "LP01c",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "hero_match",
+     "competition": "copa",
+     "opponent_club": "club-09c58af5e0ed",
+     "club_id": "club-69347063ef05",
+     "first_time": true
+    }
+   ],
+   "priority": 95,
+   "note": "코파 첫 바르사전(원문 대본)"
+  },
+  "LP12b": {
+   "after": [
+    [
+     "LP12",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 90,
+   "note": ""
+  },
+  "LP13": {
+   "after": [
+    [
+     "LP01c",
+     21
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "appearance_count",
+     "club_id": "club-69347063ef05",
+     "competition": "official",
+     "min": 12
+    }
+   ],
+   "priority": 50,
+   "note": "집중 견제(12번째 출전 이후)"
+  },
+  "LP14": {
+   "after": [
+    [
+     "LP01c",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "award",
+     "award": "league_top_scorer",
+     "tier": 2,
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "any_of",
+     "of": [
+      {
+       "type": "date_after",
+       "date": "2019-12-01"
+      },
+      {
+       "type": "date_after",
+       "date": "2020-12-01"
+      }
+     ]
+    }
+   ],
+   "priority": 70,
+   "note": "2부 득점왕(실제 수상) 뒤 12월 시상식"
+  },
+  "LP15": {
+   "after": [
+    [
+     "LP05",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "season_apps",
+     "competition": "league",
+     "opponent_club": "club-4bea3ac923fc",
+     "min": 1
+    }
+   ],
+   "priority": 55,
+   "note": "강팀 재대결(1부 레알전)"
+  },
+  "LP16": {
+   "after": [
+    [
+     "LP06a",
+     30
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "person_at_club",
+     "person": "new_st",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "date_after",
+     "date": "2020-01-07"
+    }
+   ],
+   "priority": 55,
+   "note": "후반기 잔류 도전"
+  },
+  "LP17": {
+   "after": [
+    [
+     "LP01c",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "hero_match",
+     "competition": "copa",
+     "stage": "final",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 95,
+   "note": "코파 결승"
+  },
+  "LP-AG01": {
+   "after": [
+    [
+     "LP01c",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "date_after",
+     "date": "2019-06-01"
+    }
+   ],
+   "priority": 60,
+   "note": "첫 시즌 종료 무렵 계약 검토"
+  },
+  "LP-AG02": {
+   "after": [
+    [
+     "LP-AG01",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "LP-AG03": {
+   "after": [
+    [
+     "LP-AG02",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "D01": {
+   "after": [
+    [
+     "LP01c",
+     28
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "date_after",
+     "date": "2019-03-01"
+    }
+   ],
+   "priority": 55,
+   "note": "2부 후반 다비드 부상·병문안"
+  },
+  "D02": {
+   "after": [
+    [
+     "D01",
+     21
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 55,
+   "note": "다비드 복귀전"
+  },
+  "D03": {
+   "after": [
+    [
+     "LP05",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 60,
+   "note": "승격 후 현역 연장"
+  },
+  "T01": {
+   "after": [],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "seasons_completed",
+     "club_id": "club-69347063ef05",
+     "min": 2
+    }
+   ],
+   "priority": 85,
+   "note": "두 번째 시즌 종료 재정회의"
+  },
+  "T02": {
+   "after": [
+    [
+     "T01",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 84,
+   "note": "다비드 은퇴 의사(완료 시 은퇴 기록)",
+   "on_complete": [
+    {
+     "type": "set_npc",
+     "person": "david_miku",
+     "key": "retired",
+     "value": true
+    }
+   ]
+  },
+  "T03": {
+   "after": [
+    [
+     "T01",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 83,
+   "note": ""
+  },
+  "T05": {
+   "after": [
+    [
+     "T03",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 82,
+   "note": "주인공 이적 의사(LP19와 같은 사건)"
+  },
+  "LP18": {
+   "after": [
+    [
+     "T05",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "route_offered",
+     "route": "barcelona"
+    }
+   ],
+   "priority": 80,
+   "note": "실제 영입 제안 도착"
+  },
+  "LP-AG04": {
+   "after": [
+    [
+     "LP18",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    }
+   ],
+   "priority": 78,
+   "note": ""
+  },
+  "LP20": {
+   "after": [],
+   "all_of": [
+    {
+     "type": "transferred",
+     "from_club": "club-69347063ef05"
+    }
+   ],
+   "priority": 90,
+   "note": "실제 이적 확정 후 작별(T06과 같은 사건)"
+  },
+  "T07": {
+   "after": [
+    [
+     "LP20",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "transferred",
+     "from_club": "club-69347063ef05"
+    }
+   ],
+   "priority": 89,
+   "note": ""
+  },
+  "F03": {
+   "after": [
+    [
+     "CC05",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2019-02-01"
+    }
+   ],
+   "priority": 40,
+   "note": "부모 만남"
+  },
+  "F04": {
+   "after": [
+    [
+     "F03",
+     30
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "age_between",
+     "min": 19,
+     "max": 23
+    }
+   ],
+   "priority": 40,
+   "note": ""
+  },
+  "CC01": {
+   "after": [
+    [
+     "LP01a",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2018-09-10"
+    }
+   ],
+   "priority": 70,
+   "note": "첫 등교(2018-09-10)"
+  },
+  "IN01": {
+   "after": [
+    [
+     "CC01",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2018-09-10"
+    }
+   ],
+   "priority": 70,
+   "note": "첫 등교 주"
+  },
+  "IN02": {
+   "after": [
+    [
+     "IN01",
+     3
+    ]
+   ],
+   "all_of": [],
+   "priority": 69,
+   "note": ""
+  },
+  "IN03": {
+   "after": [
+    [
+     "IN02",
+     3
+    ]
+   ],
+   "all_of": [],
+   "priority": 69,
+   "note": ""
+  },
+  "CC02": {
+   "after": [
+    [
+     "IN03",
+     3
+    ]
+   ],
+   "all_of": [],
+   "priority": 68,
+   "note": ""
+  },
+  "CC03": {
+   "after": [
+    [
+     "CC02",
+     3
+    ]
+   ],
+   "all_of": [],
+   "priority": 68,
+   "note": ""
+  },
+  "CC04": {
+   "after": [
+    [
+     "CC03",
+     1
+    ]
+   ],
+   "all_of": [],
+   "priority": 67,
+   "note": ""
+  },
+  "IN04": {
+   "after": [
+    [
+     "CC04",
+     0
+    ]
+   ],
+   "all_of": [],
+   "priority": 67,
+   "note": "CC04 다음 같은 점심"
+  },
+  "CC05": {
+   "after": [
+    [
+     "IN04",
+     0
+    ]
+   ],
+   "all_of": [],
+   "priority": 66,
+   "note": ""
+  },
+  "CC06": {
+   "after": [
+    [
+     "CC05",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2018-10-01"
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "CC07": {
+   "after": [
+    [
+     "CC06",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2019-01-07"
+    },
+    {
+     "type": "club",
+     "club_id": "club-69347063ef05"
+    },
+    {
+     "type": "season_apps",
+     "club_id": "club-69347063ef05",
+     "competition": "official",
+     "min": 1
+    }
+   ],
+   "priority": 60,
+   "note": "1~2월 실제 경기 관람"
+  },
+  "IN05": {
+   "after": [
+    [
+     "CC07",
+     0
+    ]
+   ],
+   "all_of": [],
+   "priority": 60,
+   "note": "CC07과 같은 경기"
+  },
+  "CC08": {
+   "after": [
+    [
+     "CC07",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2019-03-01"
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "IN06": {
+   "after": [
+    [
+     "IN05",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2019-03-15"
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "CC09": {
+   "after": [
+    [
+     "CC08",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2019-05-01"
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "CC10": {
+   "after": [
+    [
+     "CC09",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2019-09-09"
+    }
+   ],
+   "priority": 55,
+   "note": "둘째 학년 9월"
+  },
+  "CC11": {
+   "after": [
+    [
+     "CC10",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2019-10-01"
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "IN06A": {
+   "after": [
+    [
+     "IN06",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2019-11-01"
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "CC12": {
+   "after": [
+    [
+     "CC11",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2019-11-01"
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "CC13": {
+   "after": [
+    [
+     "CC12",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2019-12-01"
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "CC14": {
+   "after": [
+    [
+     "CC13",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2020-01-07"
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "IN06B": {
+   "after": [
+    [
+     "IN06A",
+     28
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2020-01-07"
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "CC15": {
+   "after": [
+    [
+     "CC14",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2020-02-01"
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "CC16": {
+   "after": [
+    [
+     "CC15",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2020-02-15"
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "CC17": {
+   "after": [
+    [
+     "CC16",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2020-03-15"
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "CC18": {
+   "after": [
+    [
+     "CC17",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2020-04-15"
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "CC19": {
+   "after": [
+    [
+     "CC18",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2020-05-15"
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "CC20": {
+   "after": [
+    [
+     "CC19",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2020-06-01"
+    }
+   ],
+   "priority": 60,
+   "note": "합격·진학(T04와 같은 사건)"
+  },
+  "CC21": {
+   "after": [
+    [
+     "CC20",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2020-06-08"
+    }
+   ],
+   "priority": 60,
+   "note": "졸업"
+  },
+  "CC22": {
+   "after": [
+    [
+     "CC21",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2020-06-15"
+    }
+   ],
+   "priority": 60,
+   "note": "마지막 등교일"
+  },
+  "IN07": {
+   "after": [
+    [
+     "CC22",
+     0
+    ]
+   ],
+   "all_of": [],
+   "priority": 60,
+   "note": "졸업(CC21~22 연계)"
+  },
+  "IN08": {
+   "after": [
+    [
+     "IN07",
+     30
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2020-09-01"
+    }
+   ],
+   "priority": 40,
+   "note": "이네스 언론학 진학 이후"
+  },
+  "IN09": {
+   "after": [
+    [
+     "IN06",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "date_after",
+     "date": "2024-03-01"
+    }
+   ],
+   "priority": 40,
+   "note": "성인 기자(2024)"
+  },
+  "CC23": {
+   "after": [
+    [
+     "CC20",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_apps",
+     "club_id": "club-09c58af5e0ed",
+     "competition": "league",
+     "opponent_club": "club-69347063ef05",
+     "min": 1
+    }
+   ],
+   "priority": 45,
+   "note": "라스팔마스 원정(같은 리그일 때)"
+  },
+  "BC01": {
+   "after": [
+    [
+     "T07",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    }
+   ],
+   "priority": 95,
+   "note": "입단 직후(작별 뒤)"
+  },
+  "BC02": {
+   "after": [
+    [
+     "BC01",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "person_at_club",
+     "person": "ply:fifa-158023",
+     "club_id": "club-09c58af5e0ed"
+    }
+   ],
+   "priority": 94,
+   "note": ""
+  },
+  "BC04": {
+   "after": [
+    [
+     "BC01",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 1,
+     "month": 7,
+     "day": 1
+    }
+   ],
+   "priority": 80,
+   "note": ""
+  },
+  "BC03": {
+   "after": [
+    [
+     "BC02",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "person_at_club",
+     "person": "ply:fifa-231443",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 1,
+     "month": 7,
+     "day": 1
+    }
+   ],
+   "priority": 70,
+   "note": "뎀벨레 단계 1 프리시즌"
+  },
+  "BC05": {
+   "after": [
+    [
+     "BC04",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 1,
+     "month": 9,
+     "day": 1
+    }
+   ],
+   "priority": 70,
+   "note": "9월 초 A매치 전후"
+  },
+  "BC03b": {
+   "after": [
+    [
+     "BC03",
+     28
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "person_at_club",
+     "person": "ply:fifa-231443",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 1,
+     "month": 11,
+     "day": 1
+    }
+   ],
+   "priority": 50,
+   "note": "단계 2 부상(알림 연출)"
+  },
+  "BC03c": {
+   "after": [
+    [
+     "BC03b",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 1,
+     "month": 12,
+     "day": 1
+    }
+   ],
+   "priority": 50,
+   "note": "단계 3 기회"
+  },
+  "BC03d": {
+   "after": [
+    [
+     "BC03c",
+     28
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "person_at_club",
+     "person": "ply:fifa-231443",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 1,
+     "month": 2,
+     "day": 1
+    }
+   ],
+   "priority": 50,
+   "note": "단계 4 복귀"
+  },
+  "BC03e": {
+   "after": [
+    [
+     "BC03d",
+     30
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "person_at_club",
+     "person": "ply:fifa-231443",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 3,
+     "month": 1,
+     "day": 1
+    }
+   ],
+   "priority": 50,
+   "note": "단계 5 불만"
+  },
+  "BC03f": {
+   "after": [
+    [
+     "BC03e",
+     30
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "person_at_club",
+     "person": "ply:fifa-231443",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 3,
+     "month": 5,
+     "day": 1
+    }
+   ],
+   "priority": 50,
+   "note": "단계 6 이적 요구(2023 여름 PSG)"
+  },
+  "AR01": {
+   "after": [
+    [
+     "BC01",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 1,
+     "month": 9,
+     "day": 1
+    }
+   ],
+   "priority": 65,
+   "note": "첫 시즌 9월 A매치 휴식기"
+  },
+  "AR02": {
+   "after": [
+    [
+     "AR01",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    }
+   ],
+   "priority": 65,
+   "note": ""
+  },
+  "AR03": {
+   "after": [
+    [
+     "AR02",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "club_goals",
+     "club_id": "club-09c58af5e0ed",
+     "competition": "official",
+     "min": 1
+    }
+   ],
+   "priority": 65,
+   "note": "첫 공식 득점 이후"
+  },
+  "AR04": {
+   "after": [
+    [
+     "AR03",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 1,
+     "month": 11,
+     "day": 20
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "AR05": {
+   "after": [
+    [
+     "AR04",
+     3
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 1,
+     "month": 12,
+     "day": 18
+    }
+   ],
+   "priority": 60,
+   "note": "12월 24일"
+  },
+  "AR06": {
+   "after": [
+    [
+     "AR05",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 1,
+     "month": 1,
+     "day": 1
+    },
+    {
+     "type": "date_after",
+     "date": "2021-01-01"
+    }
+   ],
+   "priority": 60,
+   "note": "아리아나 후베닐 승격(2021-01-01)"
+  },
+  "AR07": {
+   "after": [
+    [
+     "AR06",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 1,
+     "month": 1,
+     "day": 3
+    }
+   ],
+   "priority": 60,
+   "note": "1월 초 1군 초청훈련"
+  },
+  "AR08": {
+   "after": [
+    [
+     "AR07",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 1,
+     "month": 2,
+     "day": 1
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "AR09": {
+   "after": [
+    [
+     "AR08",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 1,
+     "month": 3,
+     "day": 15
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "AR10": {
+   "after": [
+    [
+     "AR09",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "person_at_club",
+     "person": "ply:fifa-158023",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 1,
+     "month": 4,
+     "day": 1
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "LM01": {
+   "after": [
+    [
+     "BC02",
+     21
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "person_at_club",
+     "person": "ply:fifa-158023",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 1,
+     "month": 10,
+     "day": 1
+    }
+   ],
+   "priority": 50,
+   "note": "메시와의 대화"
+  },
+  "LM02": {
+   "after": [
+    [
+     "BC02",
+     42
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "person_at_club",
+     "person": "ply:fifa-158023",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 1,
+     "month": 11,
+     "day": 1
+    }
+   ],
+   "priority": 50,
+   "note": "메시와의 대화"
+  },
+  "LM03": {
+   "after": [
+    [
+     "BC02",
+     63
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "person_at_club",
+     "person": "ply:fifa-158023",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 1,
+     "month": 12,
+     "day": 1
+    }
+   ],
+   "priority": 50,
+   "note": "메시와의 대화"
+  },
+  "LM04": {
+   "after": [
+    [
+     "BC02",
+     84
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "person_at_club",
+     "person": "ply:fifa-158023",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 1,
+     "month": 2,
+     "day": 1
+    }
+   ],
+   "priority": 50,
+   "note": "메시와의 대화"
+  },
+  "LM05": {
+   "after": [
+    [
+     "BC02",
+     105
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "person_at_club",
+     "person": "ply:fifa-158023",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 1,
+     "month": 3,
+     "day": 1
+    }
+   ],
+   "priority": 50,
+   "note": "메시와의 대화"
+  },
+  "LM07": {
+   "after": [
+    [
+     "BC02",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "person_at_club",
+     "person": "ply:fifa-158023",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "date_after",
+     "date": "2021-11-29"
+    }
+   ],
+   "priority": 60,
+   "note": "메시 7번째 발롱도르(2021-11-29)"
+  },
+  "LM09": {
+   "after": [
+    [
+     "BC02",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "person_at_club",
+     "person": "ply:fifa-158023",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 2,
+     "day": 1
+    }
+   ],
+   "priority": 50,
+   "note": ""
+  },
+  "LM10": {
+   "after": [
+    [
+     "BC02",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "person_at_club",
+     "person": "ply:fifa-158023",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_apps",
+     "club_id": "club-09c58af5e0ed",
+     "competition": "league",
+     "opponent_club": "club-4bea3ac923fc",
+     "min": 1
+    }
+   ],
+   "priority": 55,
+   "note": "엘 클라시코 이후"
+  },
+  "BC2-T01": {
+   "after": [
+    [
+     "BC01",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 7,
+     "day": 1
+    }
+   ],
+   "priority": 70,
+   "note": "재정 위기·메시 잔류(고정)"
+  },
+  "BC2-T02": {
+   "after": [
+    [
+     "BC2-T01",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 7,
+     "day": 15
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "BC2-T03": {
+   "after": [
+    [
+     "BC2-T01",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "person_at_club",
+     "person": "real_10",
+     "club_id": "club-fbaeb3cd8d89"
+    },
+    {
+     "type": "date_after",
+     "date": "2021-09-01"
+    }
+   ],
+   "priority": 60,
+   "note": "그리즈만 이적(2021-08 말)"
+  },
+  "BC2-T04": {
+   "after": [
+    [
+     "BC2-T01",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 8,
+     "day": 20
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "BC2-T05": {
+   "after": [
+    [
+     "BC2-T01",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "person_at_club",
+     "person": "real_14",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "date_after",
+     "date": "2021-11-15"
+    }
+   ],
+   "priority": 60,
+   "note": "다니 알베스 복귀(2021-11)"
+  },
+  "BC2-T06": {
+   "after": [
+    [
+     "BC2-T01",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 11,
+     "day": 1
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "BC2-T07": {
+   "after": [
+    [
+     "BC2-T01",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "person_at_club",
+     "person": "real_13",
+     "club_id": "club-2fa9bd880a4d"
+    },
+    {
+     "type": "date_after",
+     "date": "2022-01-10"
+    }
+   ],
+   "priority": 55,
+   "note": "쿠티뉴 이적(2022-01)"
+  },
+  "MS201": {
+   "after": [
+    [
+     "BC01",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 7,
+     "day": 1
+    }
+   ],
+   "priority": 75,
+   "note": "프리시즌 복귀"
+  },
+  "MS202": {
+   "after": [
+    [
+     "MS201",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "person_at_club",
+     "person": "real_15",
+     "club_id": "club-4bea3ac923fc"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 8,
+     "day": 1
+    }
+   ],
+   "priority": 70,
+   "note": "음바페 레알 입단 발표"
+  },
+  "MS203": {
+   "after": [
+    [
+     "MS202",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 8,
+     "day": 15
+    }
+   ],
+   "priority": 60,
+   "note": "급여 입금"
+  },
+  "MS204": {
+   "after": [
+    [
+     "MS203",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_apps",
+     "club_id": "club-09c58af5e0ed",
+     "competition": "ucl",
+     "min": 1
+    }
+   ],
+   "priority": 60,
+   "note": "챔스 조별리그 출전 후"
+  },
+  "MS205": {
+   "after": [
+    [
+     "MS204",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_apps",
+     "club_id": "club-09c58af5e0ed",
+     "competition": "league",
+     "opponent_club": "club-4bea3ac923fc",
+     "min": 1
+    }
+   ],
+   "priority": 70,
+   "note": "첫 엘 클라시코"
+  },
+  "MS206": {
+   "after": [
+    [
+     "MS205",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 11,
+     "day": 1
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "MS207": {
+   "after": [
+    [
+     "MS206",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 11,
+     "day": 15
+    }
+   ],
+   "priority": 55,
+   "note": "휴식일"
+  },
+  "MS208": {
+   "after": [
+    [
+     "MS207",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 12,
+     "day": 1
+    }
+   ],
+   "priority": 55,
+   "note": "VV09 이전"
+  },
+  "MS209": {
+   "after": [
+    [
+     "MS208",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 1,
+     "day": 1
+    },
+    {
+     "type": "any_of",
+     "of": [
+      {
+       "type": "event_done",
+       "event_id": "VV09"
+      },
+      {
+       "type": "season_month_after",
+       "club_id": "club-09c58af5e0ed",
+       "index": 2,
+       "month": 1,
+       "day": 15
+      }
+     ]
+    }
+   ],
+   "priority": 55,
+   "note": "VV09·AR15 이후"
+  },
+  "MS210": {
+   "after": [
+    [
+     "MS209",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 1,
+     "day": 15
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "MS211": {
+   "after": [
+    [
+     "MS210",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 2,
+     "day": 1
+    }
+   ],
+   "priority": 55,
+   "note": "챔스 16강 준비"
+  },
+  "MS212": {
+   "after": [
+    [
+     "MS211",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_apps",
+     "club_id": "club-09c58af5e0ed",
+     "competition": "league",
+     "opponent_club": "club-4bea3ac923fc",
+     "min": 2
+    }
+   ],
+   "priority": 70,
+   "note": "두 번째 엘 클라시코"
+  },
+  "MS213": {
+   "after": [
+    [
+     "MS212",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "person_at_club",
+     "person": "real_15",
+     "club_id": "club-4bea3ac923fc"
+    }
+   ],
+   "priority": 65,
+   "note": "음바페와의 대화"
+  },
+  "MS214": {
+   "after": [
+    [
+     "AR19",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 4,
+     "day": 20
+    }
+   ],
+   "priority": 40,
+   "note": "AR20과 같은 사건 — AR20이 먼저면 생략"
+  },
+  "MS215": {
+   "after": [
+    [
+     "MS213",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 5,
+     "day": 1
+    }
+   ],
+   "priority": 55,
+   "note": "리그 막바지"
+  },
+  "MS216": {
+   "after": [
+    [
+     "MS215",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_done",
+     "club_id": "club-09c58af5e0ed"
+    }
+   ],
+   "priority": 60,
+   "note": "시즌 결산"
+  },
+  "AR11": {
+   "after": [
+    [
+     "AR10",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 8,
+     "day": 1
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "AR12": {
+   "after": [
+    [
+     "AR11",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 9,
+     "day": 1
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "AR13": {
+   "after": [
+    [
+     "AR12",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 10,
+     "day": 1
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "AR14": {
+   "after": [
+    [
+     "AR13",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 11,
+     "day": 1
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "AR15": {
+   "after": [
+    [
+     "AR14",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "any_of",
+     "of": [
+      {
+       "type": "event_done",
+       "event_id": "VV09"
+      },
+      {
+       "type": "season_month_after",
+       "club_id": "club-09c58af5e0ed",
+       "index": 2,
+       "month": 12,
+       "day": 28
+      }
+     ]
+    }
+   ],
+   "priority": 60,
+   "note": "발레리아와의 이별 직후(없으면 연말)"
+  },
+  "AR16": {
+   "after": [
+    [
+     "AR15",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 1,
+     "day": 1
+    },
+    {
+     "type": "date_after",
+     "date": "2022-01-01"
+    }
+   ],
+   "priority": 65,
+   "note": "아리아나 1군 콜업(2022-01-01)"
+  },
+  "AR17": {
+   "after": [
+    [
+     "AR16",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 2,
+     "day": 1
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "AR18": {
+   "after": [
+    [
+     "AR17",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 2,
+     "day": 20
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "AR19": {
+   "after": [
+    [
+     "AR18",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 4,
+     "day": 1
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "AR20": {
+   "after": [
+    [
+     "AR19",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 4,
+     "day": 20
+    }
+   ],
+   "priority": 70,
+   "note": "MS214와 같은 사건"
+  },
+  "AR21": {
+   "after": [
+    [
+     "AR20",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_done",
+     "club_id": "club-09c58af5e0ed"
+    }
+   ],
+   "priority": 60,
+   "note": "시즌 종료"
+  },
+  "VV01": {
+   "after": [
+    [
+     "BC01",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 9,
+     "day": 1
+    },
+    {
+     "type": "person_age_at_least",
+     "person": "valeria",
+     "value": 18
+    },
+    {
+     "type": "age_between",
+     "min": 18
+    }
+   ],
+   "priority": 65,
+   "note": "두 번째 시즌 9월 마드리드 행사(양측 성인)"
+  },
+  "VV02": {
+   "after": [
+    [
+     "VV01",
+     7
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "VV03": {
+   "after": [
+    [
+     "VV02",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    }
+   ],
+   "priority": 60,
+   "note": ""
+  },
+  "VV04": {
+   "after": [
+    [
+     "VV03",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    }
+   ],
+   "priority": 60,
+   "note": "완료 시 공식 연인",
+   "on_complete": [
+    {
+     "type": "set_relation",
+     "person": "valeria",
+     "status": "연인"
+    }
+   ]
+  },
+  "VV05": {
+   "after": [
+    [
+     "VV04",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "VV06": {
+   "after": [
+    [
+     "VV05",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "VV07": {
+   "after": [
+    [
+     "VV06",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "relation_status",
+     "person": "valeria",
+     "value": "연인"
+    },
+    {
+     "type": "person_age_at_least",
+     "person": "valeria",
+     "value": 18
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "VV08": {
+   "after": [
+    [
+     "VV07",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "relation_status",
+     "person": "valeria",
+     "value": "연인"
+    },
+    {
+     "type": "person_age_at_least",
+     "person": "valeria",
+     "value": 18
+    }
+   ],
+   "priority": 55,
+   "note": ""
+  },
+  "VV09": {
+   "after": [
+    [
+     "VV01",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "relation_status",
+     "person": "valeria",
+     "value": "연인"
+    },
+    {
+     "type": "person_age_at_least",
+     "person": "valeria",
+     "value": 18
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 12,
+     "day": 1
+    }
+   ],
+   "priority": 60,
+   "note": "12월 가족 위기"
+  },
+  "VV10": {
+   "after": [
+    [
+     "VV09",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    }
+   ],
+   "priority": 60,
+   "note": "완료 시 이별",
+   "on_complete": [
+    {
+     "type": "set_relation",
+     "person": "valeria",
+     "status": "과거"
+    }
+   ]
+  },
+  "MY01": {
+   "after": [
+    [
+     "BC01",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "season_month_after",
+     "club_id": "club-09c58af5e0ed",
+     "index": 2,
+     "month": 7,
+     "day": 15
+    },
+    {
+     "type": "date_after",
+     "date": "2021-07-15"
+    }
+   ],
+   "priority": 50,
+   "note": "2021 여름 일본 투어(미유 18세)"
+  },
+  "MY02": {
+   "after": [
+    [
+     "MY01",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    }
+   ],
+   "priority": 50,
+   "note": ""
+  },
+  "MY03": {
+   "after": [
+    [
+     "MY02",
+     60
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    }
+   ],
+   "priority": 45,
+   "note": ""
+  },
+  "MY04": {
+   "after": [
+    [
+     "MY03",
+     0
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    },
+    {
+     "type": "date_after",
+     "date": "2023-09-01"
+    }
+   ],
+   "priority": 45,
+   "note": "미유 바르셀로나 유학(2023/24)"
+  },
+  "MY05": {
+   "after": [
+    [
+     "MY04",
+     14
+    ]
+   ],
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    }
+   ],
+   "priority": 45,
+   "note": ""
+  }
+ }
+}

@@ -357,6 +357,8 @@ import social_world as _social_world
 ps.install()
 import story_engine.fixed as _story_fixed
 _story_fixed.install()     # fixed story matches: inactive unless story runtime enables them
+import story_engine.realmoves as _story_moves
+_story_moves.install()     # real transfers of the story: story-mode saves only
 
 # 스킬·컨디션은 장비 효과와 같은 통로(경기 중 능력치 보정)로 들어간다.
 _orig_effects = _rg.effects

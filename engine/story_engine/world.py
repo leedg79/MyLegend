@@ -80,9 +80,12 @@ class World:
                     home = parts[3] == r.get('club')
                     opp = parts[4] if home else parts[3]
             score = r.get('score') or [None, None]
+            apps = st.get('appearances') or 1
             out.append(dict(date=r['date'], season=r.get('season'), competition=r.get('competition'), club=r.get('club'),
                             opponent=opp, home=home, stage=stage, team=score[0], opp=score[1],
-                            goals=st.get('goals', 0), assists=st.get('assists', 0)))
+                            goals=st.get('goals', 0), assists=st.get('assists', 0), key_pass=st.get('key_pass', 0),
+                            dribble_success=st.get('dribble_success', 0), shots=st.get('shots', 0), on_target=st.get('on_target', 0),
+                            rating=round(st.get('rating_sum', 0) / apps, 2) if st.get('rating_sum') else None))
         out.sort(key=lambda x: x['date'])
         self._matches = out
         return out
@@ -380,6 +383,178 @@ def _seasons_completed(c, w):
     return Result(n >= c.get('min', 1), None, f'끝난 시즌 {n}')
 
 
+# ------------------------------------------------------------------ V38 (story v10) conditions
+def _parse(day):
+    return date.fromisoformat(day if len(day) > 7 else day + '-01')
+
+
+def _date_after(c, w):
+    d0 = _parse(c['date'])
+    return Result(w.today >= d0, d0.isoformat() if w.today >= d0 else None, f'{c["date"]} 이후')
+
+
+def _date_before(c, w):
+    return Result(w.today < _parse(c['date']), None, f'{c["date"]} 이전')
+
+
+def _any_of(c, w):
+    rs = [evaluate(x, w) for x in c.get('of', [])]
+    hit = [r for r in rs if r.ok]
+    return Result(bool(hit), min((r.when for r in hit if r.when), default=None), ' 또는 '.join(r.why for r in rs))
+
+
+def season_start(w, club, index):
+    j = w.joined(club)
+    if not j:
+        return None
+    return W_year(j) + index - 1
+
+
+def W_year(day):
+    return year_for(date.fromisoformat(day))
+
+
+def _season_month_after(c, w):
+    """Club-relative calendar: today >= (month/day of the club's Nth season since the hero joined)."""
+    club = c.get('club_id') or w.club
+    if w.club != club:
+        return Result(False, None, '해당 구단 소속 아님')
+    y = season_start(w, club, c.get('index', 1))
+    if y is None:
+        return Result(False, None, '입단 기록 없음')
+    m = c.get('month', 7)
+    d0 = date(y if m >= 7 else y + 1, m, c.get('day', 1))
+    return Result(w.today >= d0, d0.isoformat() if w.today >= d0 else None, f'구단 {c.get("index", 1)}번째 시즌 {m}월 이후')
+
+
+def _current_league(w, club):
+    s = w.season_rows(f'E{year_for(w.today)}')
+    code = w.league_of(s, club) if s else None
+    return s, code
+
+
+def _season_done(c, w):
+    club = c.get('club_id') or w.club
+    s, code = _current_league(w, club)
+    if not code:
+        return Result(False, None, '리그 없음')
+    done, last = w.league_done(s, code)
+    return Result(done, last, '시즌 종료' if done else '시즌 진행 중')
+
+
+def _season_apps(c, w):
+    club = c.get('club_id') or w.club
+    y = year_for(w.today)
+    opp = c.get('opponent_club')
+    if c.get('opponent_person'):
+        opp = w.person_club(c['opponent_person'])
+    rows = [m for m in w.matches() if m['club'] == club and m['season'] == y and w.in_competition(m, c.get('competition'))
+            and (not opp or m['opponent'] == opp)]
+    n = c.get('min', 1)
+    return Result(len(rows) >= n, rows[n - 1]['date'] if len(rows) >= n else None, f'이번 시즌 해당 경기 {len(rows)}/{n}')
+
+
+def _route_offered(c, w):
+    r = ((w.story.get('route') or {}).get(c.get('route', 'barcelona')) or {})
+    ok = bool(r.get('offers'))
+    return Result(ok, r['offers'][0]['date'] if ok else None, f'영입 제안 {len(r.get("offers") or [])}회')
+
+
+def _event_done_days(c, w):
+    e = (w.story.get('events') or {}).get(c.get('event_id')) or {}
+    if e.get('state') != 'completed':
+        return Result(False, None, f'{c.get("event_id")} {e.get("state", "locked")}')
+    at = date.fromisoformat(e.get('at') or e.get('since'))
+    n = c.get('days', 0)
+    return Result((w.today - at).days >= n, at.isoformat(), f'{c.get("event_id")} 완료 {(w.today - at).days}/{n}일')
+
+
+# ------------------------------------------------------------------ quest objectives (V38)
+def _since(c, w):
+    e = (w.story.get('events') or {}).get(c.get('since_event')) or {}
+    return e.get('at') or e.get('since') if e.get('state') == 'completed' else None
+
+
+def _quest_rows(c, w):
+    club = c.get('club_id') or w.club
+    since = _since(c, w) if c.get('since_event') else None
+    rows = [m for m in w.matches() if m['club'] == club and w.in_competition(m, c.get('competition'))]
+    if since:
+        rows = [m for m in rows if m['date'] >= since]
+    if c.get('opponent_clubs'):
+        rows = [m for m in rows if m['opponent'] in c['opponent_clubs']]
+    return rows
+
+
+def _q_auto(c, w):
+    return Result(True, None, '게임에서 판정할 수 없는 목표 — 달성 처리')
+
+
+def _q_sum(c, w):
+    rows = _quest_rows(c, w)
+    total, when = 0, None
+    for m in rows:
+        total += sum(m.get(s) or 0 for s in c['stats'])
+        if when is None and total >= c['min']:
+            when = m['date']
+    return Result(when is not None, when, f'{"+".join(c["stats"])} {total}/{c["min"]}')
+
+
+def _q_apps(c, w):
+    rows = _quest_rows(c, w)
+    n = c.get('min', 1)
+    return Result(len(rows) >= n, rows[n - 1]['date'] if len(rows) >= n else None, f'출전 {len(rows)}/{n}')
+
+
+def _q_single(c, w):
+    for m in _quest_rows(c, w):
+        if all((m.get(k) or 0) >= v for k, v in (c.get('need') or {}).items()) \
+                and (c.get('rating_min') is None or (m.get('rating') or 0) >= c['rating_min']):
+            return Result(True, m['date'], '한 경기 목표 달성')
+    return Result(False, None, '한 경기 목표 미달')
+
+
+def _q_last(c, w):
+    rows = _quest_rows(c, w)
+    n = c.get('n', 3)
+    for i in range(n, len(rows) + 1):
+        last = rows[i - n:i]
+        if c['metric'] == 'rating_avg':
+            rs = [m['rating'] for m in last if m.get('rating') is not None]
+            v = sum(rs) / len(rs) if len(rs) == n else None
+        else:
+            shots = sum(m['shots'] for m in last)
+            v = sum(m['on_target'] for m in last) / shots if shots else None
+        if v is not None and v >= c['min']:
+            return Result(True, last[-1]['date'], f'최근 {n}경기 {v:.2f}')
+    return Result(False, None, f'최근 {n}경기 목표 미달')
+
+
+def _q_cup_won(c, w):
+    st = w.cup_status(w.comp_codes(c.get('competition')), c.get('club_id') or w.club)
+    since = _since(c, w) if c.get('since_event') else None
+    hit = [y for y, _, _, f, won in st if won and (not since or (f or '9') >= since)]
+    return Result(bool(hit), None, f'우승 {hit or "없음"}')
+
+
+def _q_league_rank(c, w):
+    club = c.get('club_id') or w.club
+    since = _since(c, w) if c.get('since_event') else None
+    for key, s in sorted((w.d.get('competitions') or {}).get('seasons', {}).items()):
+        if not key.startswith('E'):
+            continue
+        code = w.league_of(s, club)
+        if not code or not code.endswith(str(c.get('tier', 1))):
+            continue
+        done, last = w.league_done(s, code)
+        if not done or (since and last < since):
+            continue
+        rank = w.final_rank(s, code, club)
+        if rank is not None and rank <= c.get('max_rank', 1):
+            return Result(True, last, f'{s["year"]} 시즌 {rank}위')
+    return Result(False, None, '해당 순위 없음')
+
+
 def _promotion_objective(c, w):
     return _promoted(dict(club_id=c.get('club_id')), w)
 
@@ -393,4 +568,8 @@ HANDLERS = {
     'scored_and_lost': _scored_and_lost, 'promoted': _promoted, 'promotion': _promotion_objective,
     'cup_eliminated': _cup_eliminated, 'competition_stage_reached': _stage_reached, 'transferred': _transferred,
     'award': _award, 'npc_state': _npc_state, 'unsupported': _unsupported, 'seasons_completed': _seasons_completed,
+    'date_after': _date_after, 'date_before': _date_before, 'any_of': _any_of, 'season_month_after': _season_month_after,
+    'season_done': _season_done, 'season_apps': _season_apps, 'route_offered': _route_offered, 'event_done_days': _event_done_days,
+    'q_auto': _q_auto, 'q_sum': _q_sum, 'q_apps': _q_apps, 'q_single': _q_single, 'q_last': _q_last, 'q_cup_won': _q_cup_won,
+    'q_league_rank': _q_league_rank,
 }

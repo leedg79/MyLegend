@@ -25,36 +25,36 @@
    "attributes": "generate",
    "ovr": 82,
    "name": "character",
-   "age_2018": 25,
+   "age_2018": 28,
    "nation": "Spain",
    "placeholder": [
-    "age_2018",
     "nation"
-   ]
+   ],
+   "age_note": "사용자 결정: 합류 시즌(승격 다음 시즌, 2019/20 기준) 나이 ST 29·MF 22·DF 31"
   },
   "story-new-mf": {
    "join": "after_promotion_summer",
    "attributes": "generate",
    "ovr": 82,
    "name": "character",
-   "age_2018": 25,
+   "age_2018": 21,
    "nation": "Spain",
    "placeholder": [
-    "age_2018",
     "nation"
-   ]
+   ],
+   "age_note": "사용자 결정: 합류 시즌(승격 다음 시즌, 2019/20 기준) 나이 ST 29·MF 22·DF 31"
   },
   "story-new-df": {
    "join": "after_promotion_summer",
    "attributes": "generate",
    "ovr": 82,
    "name": "character",
-   "age_2018": 25,
+   "age_2018": 30,
    "nation": "Spain",
    "placeholder": [
-    "age_2018",
     "nation"
-   ]
+   ],
+   "age_note": "사용자 결정: 합류 시즌(승격 다음 시즌, 2019/20 기준) 나이 ST 29·MF 22·DF 31"
   }
  },
  "fixed_matches": {
@@ -108,8 +108,9 @@
   "scene_before_notice": true
  },
  "story_mode": {
-  "choices": false,
-  "relation_effects": false
+  "choices": true,
+  "relation_effects": false,
+  "note": "사용자 결정 2026-12-16(2차): 스토리 모드 선택지는 제약 없이 선택, 관계 수치는 계속 끔"
  },
  "free_romance": {
   "after_event": null,

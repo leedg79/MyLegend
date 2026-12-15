@@ -1,0 +1,59 @@
+{
+ "note": "NPC 진로 시간축(사용자 결정 G)",
+ "steps": [
+  {
+   "person": "cici",
+   "key": "study",
+   "value": "madrid",
+   "from": "2020-09"
+  },
+  {
+   "person": "cici",
+   "key": "designer_selected",
+   "value": true,
+   "from": "2021-06"
+  },
+  {
+   "person": "ines",
+   "key": "study",
+   "value": "journalism",
+   "from": "2020-09"
+  },
+  {
+   "person": "ines",
+   "key": "job",
+   "value": "journalist",
+   "from": "2024-01"
+  },
+  {
+   "person": "ariana",
+   "key": "level",
+   "value": "juvenil",
+   "from": "2021-01"
+  },
+  {
+   "person": "ariana",
+   "key": "first_team_training",
+   "value": true,
+   "from": "2021-01"
+  },
+  {
+   "person": "ariana",
+   "key": "level",
+   "value": "first_team",
+   "from": "2022-01"
+  },
+  {
+   "person": "miyu",
+   "key": "japan_tour_met",
+   "value": true,
+   "from": "2021-07"
+  },
+  {
+   "person": "miyu",
+   "key": "study",
+   "value": "barcelona",
+   "from": "2023-09"
+  }
+ ]
+}
