@@ -1,0 +1,17 @@
+{
+ "status": "claude_db_match_review_required",
+ "note": "real_players.json의 db_player_id가 비어 있는 11명. world_real.sqlite 이름 대조로 찾음(데이터 파일은 그대로 두고 여기서 덧씌움).",
+ "ids": {
+  "real_7": "fifa-152729",
+  "real_8": "fifa-189511",
+  "real_9": "fifa-176580",
+  "real_10": "fifa-194765",
+  "real_11": "fifa-153079",
+  "real_12": "fifa-264240",
+  "real_13": "fifa-189242",
+  "real_14": "fifa-146530",
+  "real_15": "fifa-231747",
+  "real_16": "fifa-253004",
+  "real_17": "fifa-243780"
+ }
+}

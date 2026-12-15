@@ -33,6 +33,7 @@ import roles
 import v36
 import player_people as _pp
 _pp.install()
+from story_engine import runtime as story_rt
 import social_world as _sw
 import npc_market
 from engine import FIELDS as FIELDS_ORDER
@@ -108,6 +109,11 @@ def _view(d):
     except Exception as e:  # never break the main view because of the UI adapter
         v['ui_v4'] = dict(error=str(e))
     v36.view(d, c, v)
+    if story_rt.active(d):
+        try:
+            v['story'] = story_rt.public(d, c)
+        except Exception as e:      # the story layer never breaks the main view
+            v['story'] = dict(error=str(e))
     st = rp.state(d)
     v['rel_perf'] = dict(n=st['n'], week=[dict(e, name=_rel_name(c, e['person'])) for e in rp.week_summary(d, c)])
     v['rel_recent'] = {i: rp.recent_for(d, i, 5) for i in {e['person'] for e in st['log'][-200:]}}
@@ -303,8 +309,33 @@ _original_roster = cm.roster
 
 def _roster_now(club):
     if npc_market.has_moves(_state):
-        return npc_market.roster_rows(_state, club)
-    return _original_roster(club)
+        rows = npc_market.roster_rows(_state, club)
+    else:
+        rows = _original_roster(club)
+    extra = _story_rows.get(club)
+    return list(rows) + extra if extra else rows
+
+
+# V37: fictional story players (story-mode saves only) are added to their club's roster.
+_story_rows, _story_sig = {}, ()
+
+
+def _sync_story_roster(d):
+    """Refresh the story-player rows for the current save; clear roster caches only when they change."""
+    global _story_rows, _story_sig
+    try:
+        rows = story_rt.roster_rows(d) if story_rt.active(d) else {}
+    except Exception:
+        rows = {}
+    sig = tuple(sorted((k, tuple(r[0] for r in v)) for k, v in rows.items()))
+    if sig != _story_sig:
+        _story_rows, _story_sig = rows, sig
+        comp_mod.lineups.cache_clear()
+        cm.competitor_scores.cache_clear()
+        try:
+            ps._lineup.cache_clear()
+        except NameError:
+            pass
 
 
 cm.roster = _roster_now
@@ -324,6 +355,8 @@ _mw.public = media_rich.public
 import reward_growth as _rg
 import social_world as _social_world
 ps.install()
+import story_engine.fixed as _story_fixed
+_story_fixed.install()     # fixed story matches: inactive unless story runtime enables them
 
 # 스킬·컨디션은 장비 효과와 같은 통로(경기 중 능력치 보정)로 들어간다.
 _orig_effects = _rg.effects
@@ -529,6 +562,7 @@ def _advance_with_stats(d, body):
                       offers=len(_m0.get('offers') or []), contract=(_e0.contract or {}).get('end_year'), ads=len(_e0.ads or []),
                       debuted=any(x.get('tier') == 2 and (x.get('stats') or {}).get('appearances') for x in c.history or []),
                       scored=any((x.get('stats') or {}).get('goals') for x in c.history or []))
+    _sync_story_roster(d)
     before = date.fromisoformat(d['career']['social']['day'])
     end = before + timedelta(days=7)
     rev = (d.get('npc_market') or {}).get('rev', 0)
@@ -572,6 +606,11 @@ def _advance_with_stats(d, body):
     c = WeeklyCareer(**d['career'])
     v36.after_week(d, c)
     d['career'] = asdict(c)
+    if story_rt.active(d):          # story saves only (feature flag); normal careers skip this entirely
+        c = WeeklyCareer(**d['career'])
+        story_rt.tick(d, c)
+        d['career'] = asdict(c)
+        _sync_story_roster(d)
     return d
 
 
@@ -735,6 +774,7 @@ def new_career_state(body):
         free_mode = chosen != default
         attributes = chosen
     club_country = LEAGUE_COUNTRY[club['league'][:3]]
+    story_mode = story_rt.check_new(body, club_id)
 
     c = WeeklyCareer(name=name, position=group1, slot=slot, attributes=attributes,
                      social_club_id=club_id, social_country=club_country, booster_enabled=False)
@@ -755,6 +795,11 @@ def new_career_state(body):
     _ovr_mark(d)
     _ensure_rel(d)
     migrate(d)
+    if story_mode:
+        c = WeeklyCareer(**d['career'])
+        story_rt.start(d, c, story_mode)
+        d['career'] = asdict(c)
+    _sync_story_roster(d)
     return d
 
 
@@ -794,11 +839,13 @@ def boot(save_text):
         _ensure_rel(_state)
     else:
         _state = _text = None
+    _sync_story_roster(_state)
 
 
 def _restore():
     global _state
     _state = json.loads(_text) if _text else None
+    _sync_story_roster(_state)
 
 
 def _need_state():
@@ -830,7 +877,8 @@ def get(path):
             return 200, _dump(res)
         if path.startswith('player/'):
             pid = path[7:]
-            card = npc_market.card(pid, years_passed=_years_passed(_state), d=_state) or player(pid)
+            card = (story_rt.player_card(_state, pid, _years_passed(_state)) if pid.startswith('story-') else None) \
+                or npc_market.card(pid, years_passed=_years_passed(_state), d=_state) or player(pid)
             if _state is not None and isinstance(card, dict):
                 card['career'] = _career_rows(_state, pid)
                 if pid != _profile(_state).get('hero_id'):
@@ -875,6 +923,8 @@ def get(path):
         if path == 'injury':
             d = _need_state()
             return 200, _dump(_body_view(d, WeeklyCareer(**d['career']), full=True))
+        if path == 'story' or path.startswith('story/') or path.startswith('story?'):
+            return 200, _dump(_story_get(path))
         return 404, _dump({'error': 'Not found'})
     except Exception as e:
         return 400, _dump({'error': str(e)})
@@ -907,6 +957,11 @@ def post(path, body_text):
             v36.before_action(d, c, path, body)
             v36.player_action(d, c, body)
             d['career'] = asdict(c)
+        elif path == 'story':
+            d = _need_state()
+            c = WeeklyCareer(**d['career'])
+            story_rt.act(d, c, body)
+            d['career'] = asdict(c)
         elif path == 'staff':
             d = _need_state()
             c = WeeklyCareer(**d['career'])
@@ -929,6 +984,7 @@ def post(path, body_text):
             if path in ('social_call', 'social_inbox', 'social_complete'):
                 _talk_after(d)
         v36.after_action(d, path, body)
+        _sync_story_roster(d)
         v = _view(d)
         text = _dump(d)
         _state, _text = d, text
@@ -949,11 +1005,13 @@ def import_save(save_text):
         migrate(d)
         _sync_hero(d)
         _ensure_rel(d)
+        _sync_story_roster(d)
         v = _view(d)
         text = _dump(d)
         _state, _text = d, text
         return 200, _dump(v), text
     except Exception as e:
+        _sync_story_roster(_state)
         return 400, _dump({'error': '불러오기 실패: ' + str(e)}), None
 
 
@@ -1069,8 +1127,29 @@ def migrate(d):
         v36.after_action(d, 'migrate', {})
     except Exception:
         pass
+    story_rt.migrate(d)
     d['save_version'] = max(SAVE_VERSION, d.get('save_version') or 0)
     return d
+
+
+def _story_get(path):
+    """GET story (summary of the loaded story save), story/review, story/modes, story/event/<id>[?preview=1],
+    story/diagnose/<id>. Review and preview work without a loaded career and never change the save."""
+    d = _state
+    c = WeeklyCareer(**d['career']) if d else None
+    name = path.split('?')[0]
+    q = _q(path) if '?' in path else {}
+    if name == 'story':
+        return story_rt.public(d, c) if d else None
+    if name == 'story/review':
+        return story_rt.review(d, c)
+    if name == 'story/modes':
+        return story_rt.modes()
+    if name.startswith('story/event/'):
+        return story_rt.event_view(d, c, name[12:], preview=q.get('preview') == '1')
+    if name.startswith('story/diagnose/'):
+        return story_rt.diagnose(d, c, name[15:])
+    raise ValueError('스토리 경로 오류')
 
 
 def _body_view(d, c, full=False):

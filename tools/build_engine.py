@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'engine'
 OUT = ROOT / 'app' / 'engine.zip'
-SKIP_DIRS = {'__pycache__'}
+SKIP_DIRS = {'__pycache__', 'story_data'}   # 스토리 대본·이벤트 데이터는 공개 저장소·engine.zip에 넣지 않고 기기 팩으로 불러온다
 SKIP_SUFFIX = {'.pyc', '.log', '.sqlite'}  # 선수 DB는 공개 저장소에 넣지 않고 기기에서 불러온다
 
 

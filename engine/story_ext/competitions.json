@@ -1,0 +1,21 @@
+{
+ "status": "claude_engine_mapping",
+ "note": "스토리 조건의 대회 이름을 엔진 대회 코드에 연결한다. 친선 경기는 엔진에 없다. 1군(tier 2) 경기만 센다.",
+ "copa": {
+  "codes": [
+   "ESPCUP"
+  ]
+ },
+ "cup": {
+  "codes": [
+   "ESPCUP"
+  ]
+ },
+ "league": {
+  "league_of_club": true
+ },
+ "official": {
+  "all_first_team": true
+ },
+ "final_stage": "2"
+}

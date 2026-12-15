@@ -130,7 +130,7 @@ def register_teammates(d, c):
     s = c.social_state()
     club, tier = c.social_club_id, _hero_tier(d)
     hero = (d.get('profile') or {}).get('hero_id')
-    rows = [r for r in cm.roster(club) if r[4] == tier and r[0] != hero]
+    rows = [r for r in cm.roster(club) if r[4] == tier and r[0] != hero and not str(r[0]).startswith('story-')]   # V37: story players are story people, not PLY contacts
     new = 0
     my_ovr = None
     try:

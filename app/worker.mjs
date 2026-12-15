@@ -3,7 +3,7 @@
 // 세이브: IndexedDB legend-db / save (slot-1 ~ slot-10), 슬롯 요약 / slots, 은퇴 기록 / archive
 // 선수 DB(world_real.sqlite)는 공개 저장소에 없고, 사용자가 기기에서 불러온 파일(legend-db / worlddb)을 쓴다.
 import { loadPyodide } from '../vendor/pyodide/pyodide.mjs';
-import { idb, idbAll } from './idb.mjs?v=0121d72b61';
+import { idb, idbAll } from './idb.mjs?v=6d593d794b';
 
 const SLOT_COUNT = 10;
 const slotKey = n => 'slot-' + n;
@@ -63,10 +63,28 @@ async function boot() {
   const world = await waitForWorldDb();
   progress('엔진 설치 중…');
   py.FS.writeFile('/app/v44/world_real.sqlite', world);
+  await installStoryData(py);
   py.runPython("import sys, os; os.chdir('/app'); sys.path.insert(0, '/app')");
   py.runPython('import web_bridge');
   wb = py.pyimport('web_bridge');
   await migrateOldSave();
+}
+
+// ---------- 스토리 데이터 (V37) ----------
+// 대본·이벤트 JSON은 공개 저장소에 없고, 사용자가 기기에 불러온 스토리 팩(packfiles 'storydata/…')을 /app/story_data에 푼다.
+async function installStoryData(py) {
+  const keys = (await idb('packfiles', 'readonly', s => s.getAllKeys())).filter(k => typeof k === 'string' && k.startsWith('storydata/'));
+  if (!keys.length) return;
+  progress('스토리 데이터 준비 중…');
+  for (const k of keys) {
+    const rel = k.slice('storydata/'.length);
+    if (!rel || rel.includes('..')) continue;
+    const blob = await idb('packfiles', 'readonly', s => s.get(k));
+    if (!blob) continue;
+    const path = '/app/story_data/' + rel;
+    py.FS.mkdirTree(path.slice(0, path.lastIndexOf('/')));
+    py.FS.writeFile(path, new Uint8Array(await blob.arrayBuffer()));
+  }
 }
 
 function unpack(res) {

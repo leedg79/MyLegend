@@ -1,0 +1,31 @@
+{
+ "id": "new_person",
+ "status": "proposed",
+ "source": "원문 위치",
+ "name_ko": "한글 이름",
+ "display_name": "화면 표시 이름(외국인 원어, 한국인 한글)",
+ "name_original": "원어 이름",
+ "birth": "YYYY-MM-DD 또는 null",
+ "birth_year": null,
+ "nationality": null,
+ "category": "친구|가족|지인",
+ "role": "support",
+ "romance": {
+  "eligible": false,
+  "adult_only": true,
+  "open_from_age": null
+ },
+ "visibility": {
+  "map": "after_first_meet",
+  "hide_values": null
+ },
+ "first_event": null,
+ "portraits": [],
+ "job_timeline": [
+  {
+   "from": "YYYY-MM",
+   "key": "study",
+   "value": "madrid"
+  }
+ ]
+}

@@ -1,0 +1,121 @@
+{
+ "status": "user_decided",
+ "decided": "2026-12-16 (사용자 답변)",
+ "note": "인수인계 데이터(story_data)는 그대로 두고, 사용자가 결정한 변경만 여기서 덧씌운다. 'placeholder'로 표시한 값은 데이터에 없어 엔진이 임시로 넣은 값.",
+ "roster": {
+  "story-david-miku": {
+   "join": "start",
+   "attributes": "scale_to_ovr",
+   "ovr": 83,
+   "name": "character",
+   "age_2018": 35,
+   "placeholder": [
+    "age_2018"
+   ],
+   "retire_when": {
+    "type": "npc_state",
+    "person": "david_miku",
+    "key": "retired",
+    "value": true
+   },
+   "after_retire": "coach"
+  },
+  "story-new-st": {
+   "join": "after_promotion_summer",
+   "attributes": "generate",
+   "ovr": 82,
+   "name": "character",
+   "age_2018": 25,
+   "nation": "Spain",
+   "placeholder": [
+    "age_2018",
+    "nation"
+   ]
+  },
+  "story-new-mf": {
+   "join": "after_promotion_summer",
+   "attributes": "generate",
+   "ovr": 82,
+   "name": "character",
+   "age_2018": 25,
+   "nation": "Spain",
+   "placeholder": [
+    "age_2018",
+    "nation"
+   ]
+  },
+  "story-new-df": {
+   "join": "after_promotion_summer",
+   "attributes": "generate",
+   "ovr": 82,
+   "name": "character",
+   "age_2018": 25,
+   "nation": "Spain",
+   "placeholder": [
+    "age_2018",
+    "nation"
+   ]
+  }
+ },
+ "fixed_matches": {
+  "apply": true,
+  "ignore_fields": [
+   "starts",
+   "enter_minute",
+   "timeline"
+  ],
+  "set": {
+   "LP03b": {
+    "hero": {
+     "dribbles": 4,
+     "shots_on_target": 5
+    }
+   },
+   "copa_final": {
+    "event_id": "LP17",
+    "title": {
+     "id": "little_prince",
+     "name": "어린왕자",
+     "requires": "win_final"
+    }
+   }
+  }
+ },
+ "routes": {
+  "barcelona": {
+   "enabled": true,
+   "first_offer_conditions": [
+    {
+     "type": "seasons_completed",
+     "club_id": "club-69347063ef05",
+     "min": 2
+    }
+   ],
+   "note": "승격·코파와 무관하게 라스팔마스 두 번째 시즌이 끝난 뒤 여름에 제안, 거절하면 다음 여름 재제안"
+  }
+ },
+ "events": {
+  "T01": {
+   "remove_text": [
+    "다비드 은퇴로 ",
+    "David 은퇴 결정 상태",
+    "및 David 은퇴 결정 상태"
+   ],
+   "note": "재정회의에서 David 은퇴 전제 삭제"
+  }
+ },
+ "duplicates": {
+  "scene_before_notice": true
+ },
+ "story_mode": {
+  "choices": false,
+  "relation_effects": false
+ },
+ "free_romance": {
+  "after_event": null,
+  "note": "자유연애모드 전환 시점은 추후 지정(아리아나 에피소드 이후 예정). 전환 뒤 선택지·관계 수치 효과 활성화"
+ },
+ "awards": {
+  "top_scorer_ties": "shared"
+ }
+}

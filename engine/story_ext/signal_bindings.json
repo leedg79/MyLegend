@@ -1,0 +1,190 @@
+{
+ "status": "claude_proposed_review_required",
+ "note": "trigger_adapter_review.json의 required_signals 중 실제 게임 상태로 뜻이 빠짐없이 표현되는 것만 연결(covers=full). partial은 일부만 판정 가능해 계속 false. 나머지는 producer 없음 → false.",
+ "bindings": {
+  "F01:1": {
+   "status": "claude_proposed_review_required",
+   "covers": "full",
+   "note": "스토리 모드로 2018-07-01에 시작",
+   "all_of": [
+    {
+     "type": "story_started",
+     "date": "2018-07"
+    }
+   ]
+  },
+  "LP03b:1": {
+   "status": "claude_proposed_review_required",
+   "covers": "full",
+   "note": "라스팔마스 1군으로 코파 첫 레알 마드리드전 실제 출전",
+   "all_of": [
+    {
+     "type": "hero_match",
+     "competition": "copa",
+     "opponent_club": "club-4bea3ac923fc",
+     "club_id": "club-69347063ef05",
+     "first_time": true
+    }
+   ]
+  },
+  "LP03d:1": {
+   "status": "claude_proposed_review_required",
+   "covers": "full",
+   "note": "라스팔마스 코파 탈락(실제 대진 결과)",
+   "all_of": [
+    {
+     "type": "cup_eliminated",
+     "competition": "copa",
+     "club_id": "club-69347063ef05"
+    }
+   ]
+  },
+  "LP05:1": {
+   "status": "claude_proposed_review_required",
+   "covers": "full",
+   "note": "라스팔마스 2부→1부 실제 승격",
+   "all_of": [
+    {
+     "type": "promoted",
+     "club_id": "club-69347063ef05",
+     "to_tier": 1
+    }
+   ]
+  },
+  "LP08:1": {
+   "status": "claude_proposed_review_required",
+   "covers": "full",
+   "note": "1부 첫 리그 10경기 중 주인공 득점 경기 패배 2회 이상",
+   "all_of": [
+    {
+     "type": "scored_and_lost",
+     "club_id": "club-69347063ef05",
+     "league_tier": 1,
+     "first_n": 10,
+     "min": 2
+    }
+   ]
+  },
+  "LP12:1": {
+   "status": "claude_proposed_review_required",
+   "covers": "full",
+   "note": "라스팔마스 1군으로 코파 첫 바르셀로나전 실제 출전",
+   "all_of": [
+    {
+     "type": "hero_match",
+     "competition": "copa",
+     "opponent_club": "club-09c58af5e0ed",
+     "club_id": "club-69347063ef05",
+     "first_time": true
+    }
+   ]
+  },
+  "LP17:1": {
+   "status": "claude_proposed_review_required",
+   "covers": "full",
+   "note": "라스팔마스 코파 결승 실제 출전",
+   "all_of": [
+    {
+     "type": "hero_match",
+     "competition": "copa",
+     "stage": "final",
+     "club_id": "club-69347063ef05"
+    }
+   ]
+  },
+  "AR03:1": {
+   "status": "claude_proposed_review_required",
+   "covers": "full",
+   "note": "바르셀로나 1군 첫 공식 득점",
+   "all_of": [
+    {
+     "type": "club_goals",
+     "club_id": "club-09c58af5e0ed",
+     "competition": "official",
+     "min": 1
+    }
+   ]
+  },
+  "T06:1": {
+   "status": "claude_proposed_review_required",
+   "covers": "full",
+   "note": "라스팔마스에서 실제 이적(엔진은 수락 즉시 소속 변경)",
+   "all_of": [
+    {
+     "type": "transferred",
+     "from_club": "club-69347063ef05"
+    }
+   ]
+  },
+  "T07:1": {
+   "status": "claude_proposed_review_required",
+   "covers": "full",
+   "note": "라스팔마스에서 실제 이적 완료(엔진은 확정=완료)",
+   "all_of": [
+    {
+     "type": "transferred",
+     "from_club": "club-69347063ef05"
+    }
+   ]
+  },
+  "LP01d:1": {
+   "status": "claude_proposed_review_required",
+   "covers": "partial",
+   "note": "2~5번째 출전은 판정 가능, 2·3번째 개인 기록 고정은 고정 경기 적용 대기",
+   "all_of": [
+    {
+     "type": "appearance_count",
+     "club_id": "club-69347063ef05",
+     "competition": "official",
+     "min": 5
+    }
+   ]
+  },
+  "LP14:1": {
+   "status": "claude_proposed_review_required",
+   "covers": "partial",
+   "note": "2부 득점왕은 판정 가능, '12월 시상식' 시점 규칙 미정",
+   "all_of": [
+    {
+     "type": "award",
+     "award": "league_top_scorer",
+     "tier": 2,
+     "club_id": "club-69347063ef05"
+    }
+   ]
+  },
+  "LP20:1": {
+   "status": "claude_proposed_review_required",
+   "covers": "partial",
+   "note": "이적 확정은 판정 가능, 작별 일정 미정",
+   "all_of": [
+    {
+     "type": "transferred",
+     "from_club": "club-69347063ef05"
+    }
+   ]
+  },
+  "BC01:1": {
+   "status": "claude_proposed_review_required",
+   "covers": "partial",
+   "note": "바르셀로나 소속은 판정 가능, 입단 일정 미정",
+   "all_of": [
+    {
+     "type": "club",
+     "club_id": "club-09c58af5e0ed"
+    }
+   ]
+  },
+  "LP-AG04:1": {
+   "status": "claude_proposed_review_required",
+   "covers": "partial",
+   "note": "에이전트 계약은 판정 가능, Werner 계약 여부는 엔진 에이전트와 연결 안 됨",
+   "all_of": [
+    {
+     "type": "contract",
+     "has_agent": true
+    }
+   ]
+  }
+ }
+}
