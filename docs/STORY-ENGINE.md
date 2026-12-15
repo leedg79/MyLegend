@@ -73,3 +73,15 @@ data/ 폴더와 assets/ 폴더를 찾아 저장하고, 앱을 다시 열면 적�
 
 - 빠른 단위: `cd engine && python3 -m unittest tests_story.test_story`
 - 인수 테스트(실제 2시즌): `python tools/story_season_run.py` → `python tools/story_acceptance.py` → `docs/STORY-ACCEPTANCE.md`
+
+## 8. V38 — 대본 v10 통합 (2026-12-16)
+
+- 대본 변환: `tools/story_convert_v10.py 빈이벤트.json 아리아나.txt 바르사S2(docx→txt) cc_choices.json` → `engine/story_data/stories/**`에 `screens`(한 번 누르면 한 화면, 화면마다 여러 줄)를 쓴다. 대사 문장은 바꾸지 않고 작업 메모만 뺀다(빠진 줄은 `tools/out/story_convert_report.json`, 공개 저장소에 올리지 않음).
+- 주인공 이름: 대본의 `경헌`·`주인공`은 `{hero:은|는}` 같은 표시로 바꾸고, 실행 때 사용자 이름(한글 3자 이상이면 성 뺀 이름)과 받침에 맞는 조사로 바꾼다.
+- 선택지: 스토리 모드에서 제약 없이 고른다. 관계 수치는 계속 끈다. 관계 상태(연인 등)만 선택(CC17)·완료(VV04, VV10)로 기록하고, 관계별 대사 묶음(`rel`)과 이전 선택 분기(`pick`, `only`)가 그 기록을 따른다.
+- 발동 조건: `tools/story_triggers_v10.py` → `story_ext/triggers_v10.json`. 이 표에 있는 이벤트만 켠다. `after`는 [선행 이벤트, 최소 경과일]. 새 조건: date_after, any_of, season_month_after(구단 N번째 시즌 M월 이후), season_done, season_apps, route_offered, event_done_days.
+- 보상: `story_ext/quests_v10.json`(기존 6 + 신규 32). 판정할 수 없는 목표는 `q_auto`(대상 이벤트 완료 시 달성). RP는 reward_points로 지급. 보상키당 한 번.
+- NPC 진로: `story_ext/npc_timeline.json`(씨씨·이네스·아리아나·미유).
+- 실제 이적: `story_ext/real_moves.json` + `story_engine/realmoves.py`. 스토리 세이브만, npc_market.advance를 감싸서 고정(메시)·날짜 이적(음바페·그리즈만·알베스·쿠티뉴·뎀벨레)·날짜 소식을 처리. 이적료는 이적 세계의 현재 시장가치.
+- 대회·경기 소식: `story_engine/notices.py` + 스토리 팩 `config/notice_templates.json`(LG·CL·CP·SC·BM). 만들지 않는 것: LG04, CP02, BM03, BM05~08, BM11, BM12.
+- 시험: `tools/story_playthrough_v10.py`(2018-07부터 212주, 장면 자동 재생, 바르사 제안 수락).

@@ -31,12 +31,16 @@
     const pend = (s.pending || []).length
       ? s.pending.map(p => `<div class="st-row"><div><b>${esc(p.title)}</b><small>${esc(p.id)} · ${p.mode === 'scene' ? '장면' : '알림'}</small></div>${btn('보기', `legendStory.play(${arg(p.id)})`, 'primary')}</div>`).join('')
       : '<p class="muted">지금 볼 수 있는 장면이 없습니다.</p>';
-    const qs = (s.quests || []).map(q => `<div class="st-row"><div><b>${esc(q.title)}</b><small>${esc(q.id)} · ${q.tp} TP${q.reason ? ' · ' + esc(q.reason) : ''}</small></div><span class="tag s-${q.state}">${QSTATE[q.state] || q.state}</span></div>`).join('');
+    const reward = q => [q.tp ? q.tp + ' TP' : '', q.rp ? q.rp + ' RP' : ''].filter(Boolean).join(' · ');
+    const qorder = { active: 0, claimed: 1, suspended: 2, locked: 3 };
+    const qlist = (s.quests || []).filter(q => q.state !== 'locked').sort((a, b) => (qorder[a.state] ?? 9) - (qorder[b.state] ?? 9));
+    const qs = qlist.map(q => `<div class="st-row"><div><b>${esc(q.title)}</b><small>${esc(q.target || q.id)} · ${reward(q)}${q.reason && q.state === 'active' ? ' · ' + esc(q.reason) : ''}</small></div><span class="tag s-${q.state}">${QSTATE[q.state] || q.state}</span></div>`).join('') || '<p class="muted">열린 퀘스트가 없습니다.</p>';
+    const news = (s.notices || []).map((n, i) => `<div class="st-row"><div><b>${esc(n.title)}</b><small>${esc(n.date)} · ${esc(n.lines?.[0]?.text || '')}</small></div>${btn('보기', `legendStory.notice(${i})`)}</div>`).join('');
     const route = s.route?.barcelona;
     return `<p>${counts}</p>${s.enabled ? '' : '<p class="notice">아직 실행이 허용된 스토리 이벤트가 없습니다(검증 후 하나씩 켭니다). 일반 커리어 진행에는 영향이 없습니다.</p>'}
       ${s.stale ? '<p class="notice">스토리 데이터가 이 세이브를 만든 뒤 바뀌었습니다. 진행 상태는 그대로 두고 새 데이터로 다시 판정합니다.</p>' : ''}
-      <p class="muted small">${s.free_romance ? '자유연애모드: 선택지와 관계 수치가 켜져 있습니다.' : '스토리 모드: 선택지와 관계 수치 없이 이야기 흐름대로 진행합니다.'}</p>
-      <h3>지금 볼 수 있는 장면</h3>${pend}<h3>스토리 퀘스트</h3>${qs}
+      <p class="muted small">${s.free_romance ? '자유연애모드: 선택지와 관계 수치가 켜져 있습니다.' : '스토리 모드: 선택지는 자유롭게 고르고, 관계 수치는 쓰지 않습니다.'}</p>
+      <h3>지금 볼 수 있는 장면</h3>${pend}${news ? '<h3>대회·경기 소식</h3>' + news : ''}<h3>스토리 퀘스트</h3>${qs}
       ${(s.titles || []).length ? '<h3>칭호</h3>' + s.titles.map(x => `<span class="tag">${esc(x.name)}</span>`).join(' ') : ''}
       ${(s.roster || []).length ? '<h3>스토리 선수</h3>' + s.roster.map(r => `<div class="st-row"><div><b>${esc(r.name || r.id)}</b><small>${esc({ active: '소속', coach: '코치', retired: '은퇴' }[r.status] || r.status)}</small></div>${btn('선수 정보', `openPlayer(${arg(r.id)})`)}</div>`).join('') : ''}
       ${route && route.state !== 'idle' ? `<h3>이적 경로</h3><p>바르셀로나: ${esc(route.state)}</p>` : ''}`;
@@ -104,13 +108,12 @@
   }
   SCREENS.일상.스토리 = screen;
 
-  // ------------------------------------------------------------ dialogue player
+  // ------------------------------------------------------------ dialogue player (V38: one screen = several lines per tap)
   let P = null;
   async function imgURL(path) { try { return await legendStoryFiles.url(path); } catch { return null; } }
   function sil() { return '<span class="st-sil"></span>'; }
   async function open(view) {
-    const first = view.scenes.findIndex(s => (s.lines || []).length || (s.choices || []).length);
-    P = { v: view, si: Math.max(0, first), li: 0, picks: [], cg: null };
+    P = { v: view, i: 0, reply: null, picks: [], picked: {}, cg: null, scene: null };
     const cgFile = view.cg?.[0]?.files?.[0];
     if (cgFile) P.cg = await imgURL(cgFile);
     P.faces = {};
@@ -118,37 +121,45 @@
     let el = document.getElementById('storyPlayer');
     if (!el) { el = document.createElement('div'); el.id = 'storyPlayer'; document.body.appendChild(el); }
     el.className = 'story-player';
-    draw();
+    skip(); draw();
   }
-  function cur() { return P.v.scenes[P.si]; }
+  // screens limited to a branch ("only": ["c1:2"]) show only after that pick
+  const visible = s => !s.only || s.only.some(k => P.picked[k]);
+  function skip() { while (P.i < P.v.screens.length && !visible(P.v.screens[P.i])) P.i++; }
+  function nextIndex(from) { let j = from + 1; while (j < P.v.screens.length && !visible(P.v.screens[j])) j++; return j; }
+  function lineHTML(line) {
+    const narr = !line.speaker || line.speaker === 'narration';
+    const face = !narr && line.speaker !== 'extra' ? (P.faces[line.speaker] ? `<img src="${P.faces[line.speaker]}" alt="">` : sil()) : (line.speaker === 'extra' ? sil() : '');
+    return `<div class="st-line ${narr ? 'narr' : ''}">${face ? `<div class="st-face">${face}</div>` : ''}<div>${line.name ? `<b>${esc(line.name)}</b>` : ''}<p>${esc(line.text)}</p>${line.original ? `<p class="st-orig">${esc(line.original)}</p>` : ''}</div></div>`;
+  }
   function draw() {
     const el = document.getElementById('storyPlayer');
     if (!P) { el?.remove(); return; }
-    const s = cur(), line = s?.lines?.[P.li];
-    const atChoices = s && P.li >= (s.lines || []).length && (s.choices || []).length;
-    const last = P.si >= P.v.scenes.length - 1 && s && P.li >= (s.lines || []).length - 1 && !(s.choices || []).length;
-    const face = line && line.speaker && line.speaker !== 'narration' ? (P.faces[line.speaker] ? `<img src="${P.faces[line.speaker]}" alt="">` : sil()) : '';
-    const text = line ? `<div class="st-line ${line.speaker === 'narration' ? 'narr' : ''}">${face ? `<div class="st-face">${face}</div>` : ''}<div>${line.name ? `<b>${esc(line.name)}</b>` : ''}<p>${esc(line.text)}</p>${line.original ? `<p class="st-orig">${esc(line.original)}</p>` : ''}</div></div>` : '';
-    const choices = atChoices ? `<div class="st-choices">${s.choices.map(c => `<button onclick="legendStory.choose(${arg(c.id)})">${esc(c.text)}</button>`).join('')}</div>` : '';
+    const s = P.v.screens[P.i];
+    if (s?.scene) P.scene = s.scene;
+    const lines = P.reply ? P.reply : (s?.lines || []);
+    const atChoice = !P.reply && s?.choice && !P.picked[s.choice.id + ':*'];
+    const last = !atChoice && nextIndex(P.i) >= P.v.screens.length;
+    const choices = atChoice ? `<div class="st-choices">${s.choice.options.map(o => `<button onclick="legendStory.choose(${arg(o.id)})">${esc(o.text)}</button>`).join('')}</div>` : '';
+    const shown = P.v.screens.filter(visible).length, at = P.v.screens.slice(0, P.i + 1).filter(visible).length;
     el.innerHTML = `<div class="st-stage" ${P.cg ? `style="background-image:url('${P.cg}')"` : ''}>
-      <div class="st-top"><span>${esc(P.v.title)} <small>${esc(P.v.event_id)}${s?.title ? ' · ' + esc(s.title) : ''}${P.v.preview ? ' · 미리보기' : ''}</small></span><button onclick="legendStory.close()">✕</button></div>
-      <div class="st-box" onclick="${atChoices ? '' : 'legendStory.next()'}">${text}${choices}
-        <div class="st-foot"><small>${P.si + 1}/${P.v.scenes.length} 장면</small>${atChoices ? '' : `<small>${last ? (P.v.preview ? '끝' : '눌러서 완료') : '눌러서 계속 ›'}</small>`}</div></div></div>`;
+      <div class="st-top"><span>${esc(P.v.title)} <small>${esc(P.v.event_id)}${P.scene ? ' · ' + esc(P.scene) : ''}${P.v.preview ? ' · 미리보기' : ''}</small></span><button onclick="legendStory.close()">✕</button></div>
+      <div class="st-box" onclick="${atChoice ? '' : 'legendStory.next()'}"><div class="st-lines">${lines.map(lineHTML).join('')}</div>${choices}
+        <div class="st-foot"><small>${at}/${shown}</small>${atChoice ? '' : `<small>${last ? (P.v.preview ? '끝' : '눌러서 완료') : '눌러서 계속 ›'}</small>`}</div></div></div>`;
+    el.querySelector('.st-lines')?.scrollTo?.(0, 1e6);
   }
   async function next() {
-    const s = cur();
-    if (s && P.li < (s.lines || []).length - 1) { P.li++; return draw(); }
-    if (s && (s.choices || []).length && P.li < (s.lines || []).length) { P.li = (s.lines || []).length; return draw(); }
-    if (P.si < P.v.scenes.length - 1) { P.si++; P.li = 0; return draw(); }
+    if (P.reply) { P.reply = null; }
+    const j = nextIndex(P.i);
+    if (j < P.v.screens.length) { P.i = j; return draw(); }
     return finish();
   }
   function choose(id) {
-    const s = cur(), c = s.choices.find(x => x.id === id);
-    P.picks.push({ scene: s.scene_id, choice: id });
-    const to = c?.next ? P.v.scenes.findIndex(x => x.scene_id === c.next) : -1;
-    if (to >= 0) { P.si = to; P.li = 0; return draw(); }
-    if (P.si < P.v.scenes.length - 1) { P.si++; P.li = 0; return draw(); }
-    return finish();
+    const s = P.v.screens[P.i], o = s.choice.options.find(x => x.id === id);
+    P.picks.push({ scene: s.choice.id, choice: id });
+    P.picked[s.choice.id + ':' + id] = true; P.picked[s.choice.id + ':*'] = true;
+    if (o?.reply?.length) { P.reply = o.reply; return draw(); }
+    return next();
   }
   async function finish() {
     const v = P.v, picks = P.picks;
@@ -218,6 +229,12 @@
       openSheet(() => ({ title: '구단 스태프 · ' + list.length + '명', body: list.length ? list.map(r => `<button class="relation-person" onclick="openPerson(${arg(r.id)})">${portrait(r.id, 'relation-avatar', r.name)}<span class="relation-person-name"><b>${esc(r.name)}</b><small>${esc(data.people_info?.[r.id]?.title || r.job || '')}</small></span><span class="relation-values"><small>친밀</small><b>${Math.round(r.intimacy || 0)}</b></span><span class="relation-values"><small>신뢰</small><b>${Math.round(r.trust || 0)}</b></span><span class="relation-values"><small>존중</small><b>${Math.round(r.respect || 0)}</b></span></button>`).join('') : '<p class="muted">구단 스태프 정보가 없습니다.</p>' }));
     },
     async play(id) { try { await open(await api(`story/event/${encodeURIComponent(id)}`)); } catch (e) { alert(e.message); } },
+    notice(i) {
+      const n = (data.story?.notices || [])[i];
+      if (!n) return;
+      open({ event_id: n.id, title: n.title, preview: true, people: {}, cg: null,
+        screens: n.lines.map(l => ({ lines: [l], choice: null, only: null })) });
+    },
     async preview(id) { try { await open(await api(`story/event/${encodeURIComponent(id)}?preview=1`)); } catch (e) { alert(e.message); } },
     async diagnose(id) {
       try {

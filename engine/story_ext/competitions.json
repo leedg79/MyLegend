@@ -17,5 +17,20 @@
  "official": {
   "all_first_team": true
  },
- "final_stage": "2"
+ "final_stage": "2",
+ "ucl": {
+  "codes": [
+   "UCL"
+  ]
+ },
+ "uel": {
+  "codes": [
+   "UEL"
+  ]
+ },
+ "supercopa": {
+  "codes": [
+   "ESPSC"
+  ]
+ }
 }

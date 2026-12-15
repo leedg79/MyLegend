@@ -190,6 +190,15 @@ def tick(d, c):
     sch = Scheduler(cat, w, st)
     changed = sch.run()
     paid = quests.tick(cat, w, st, c)
+    try:
+        from . import notices as NT, realmoves as RM
+        new = RM.notices(d, w.today) + NT.build(cat, w, st, d)
+    except Exception as e:          # a broken notice never blocks the week
+        new = []
+        st['notice_error'] = str(e)[:200]
+    if new:
+        st.setdefault('notices', []).extend(new)
+        del st['notices'][:-60]
     fr = cat.story_rules.get('free_romance_after')
     if fr and not st.get('free_romance') and (st.get('events') or {}).get(fr, {}).get('state') == 'completed':
         st['free_romance'] = w.today.isoformat()
@@ -203,8 +212,63 @@ def _hero_name(d):
     return (d.get('career') or {}).get('name') or '주인공'
 
 
+# ------------------------------------------------------------------ hero name in the scripts (V38)
+# Scripts write the hero as {hero} (given name) / {herofull}; {hero:A|B} adds A after a final consonant, B after a vowel.
+import re as _re
+_TOK = _re.compile(r'\{(hero|herofull)(?::([^|}]*)\|([^}]*))?\}')
+
+
+def hero_names(full):
+    full = (full or '주인공').strip()
+    if full == '주인공':
+        return full, full
+    hangul = all('가' <= ch <= '힣' for ch in full)
+    given = full[1:] if hangul and len(full) >= 3 else full
+    return full, given
+
+
+def _jong(word):
+    ch = (word or ' ')[-1]
+    if '가' <= ch <= '힣':
+        return (ord(ch) - 0xAC00) % 28
+    if ch.isalpha():
+        return 0 if ch.lower() in 'aeiouy' else 4      # foreign names: vowel ending reads like no final consonant
+    return 0
+
+
+def render(text, full, given):
+    def rep(m):
+        base = full if m.group(1) == 'herofull' else given
+        if m.group(2) is None:
+            return base
+        a, b = m.group(2), m.group(3)
+        j = _jong(base)
+        if a == '으로' and j == 8:
+            return base + '로'
+        return base + (a if j else b)
+    return _TOK.sub(rep, text or '')
+
+
+REL_PERSON = {'CC': 'cici', 'IN': 'ines', 'VV': 'valeria'}
+
+
+def _rel_ok(tags, status):
+    if not tags:
+        return True
+    eff = status or '친구'
+    return eff in tags or (status is None and None in tags)
+
+
+def _pick_ok(st, pick):
+    eid, cid, oid = pick.split(':')
+    recs = (st.get('choices') or {}).get(eid)
+    if not recs:
+        return oid == '1'          # no record (played before choices existed): first branch
+    return any(r.get('scene') == cid and str(r.get('choice')) == oid for r in recs)
+
+
 def event_view(d, c, eid, preview=False):
-    """Dialogue data of one event. preview=True (review screen) never changes the save."""
+    """Dialogue data of one event, one screen per tap. preview=True (review screen) never changes the save."""
     cat = catalog()
     ev = cat.events.get(eid)
     if not ev:
@@ -215,26 +279,40 @@ def event_view(d, c, eid, preview=False):
             raise ValueError('스토리 모드가 아닙니다')
         if (st.get('events') or {}).get(eid, {}).get('state') != 'eligible':
             raise ValueError('지금 진행할 수 있는 이벤트가 아닙니다')
-    hero = _hero_name(d) if d else '주인공'
+    full, given = hero_names(_hero_name(d) if d else '주인공')
     hero_age = c.social_state().age if c else None
     people = {}
-    scenes = []
-    for s in ev.get('scenes') or []:
-        lines = []
-        for ln in s.get('lines') or []:
-            sp = ln.get('speaker')
-            if sp not in ('narration', None) and sp not in people:
-                age = hero_age if sp == 'hero' else (W.World(d, c, cat).person_age(sp) if d and c else None)
-                people[sp] = dict(name=cat.display_name(sp, hero), portrait=cg.portrait(cat, sp, age))
-            lines.append(dict(speaker=sp, name=cat.display_name(sp, hero) if sp else '',
-                              text=(ln.get('text') or '').replace('{hero}', hero), original=ln.get('original'),
-                              condition=ln.get('condition')))
-        show = preview or choices_on(st, cat)
-        choices = [dict(id=ch.get('id'), text=(ch.get('text') or '').replace('{hero}', hero), next=ch.get('next'),
-                        effects=ch.get('effects')) for ch in s.get('choices') or []] if show else []
-        scenes.append(dict(scene_id=s.get('scene_id'), title=s.get('title'), cg=s.get('cg'), lines=lines, choices=choices))
-    return dict(event_id=eid, title=ev.get('title'), status=ev.get('status'), mode=ev.get('mode'), category=ev.get('category'),
-                cg=cg.event_cg(cat, eid), people=people, scenes=scenes, preview=bool(preview),
+    status = ((st.get('relations') or {}).get(REL_PERSON.get(eid[:2])) or {}).get('status')
+
+    def mk(ln):
+        sp = ln.get('speaker')
+        if sp not in ('narration', 'extra', None) and sp not in people:
+            age = hero_age if sp == 'hero' else (W.World(d, c, cat).person_age(sp) if d and c else None)
+            people[sp] = dict(name=cat.display_name(sp, given), portrait=cg.portrait(cat, sp, age))
+        name = ln.get('name') if sp == 'extra' else (cat.display_name(sp, given) if sp else '')
+        if ln.get('tag'):
+            name = f'{name} · {ln["tag"]}' if name else ln['tag']
+        return dict(speaker=sp, name=name, text=render(ln.get('text'), full, given), original=ln.get('original'))
+    show = preview or choices_on(st, cat)
+    screens = []
+    if ev.get('screens'):
+        for sc in ev['screens']:
+            if sc.get('pick') and not preview and not _pick_ok(st, sc['pick']):
+                continue
+            lines = [mk(ln) for ln in sc.get('lines') or [] if preview or _rel_ok(ln.get('rel'), status)]
+            ch = sc.get('choice') if show else None
+            choice = dict(id=ch['id'], options=[dict(id=o['id'], text=render(o['text'], full, given),
+                                                    reply=[mk(r) for r in o.get('reply') or []]) for o in ch['options']]) if ch else None
+            if not lines and not choice:
+                continue
+            screens.append(dict(scene=sc.get('scene'), lines=lines, choice=choice, only=sc.get('only'),
+                                pick=sc.get('pick') if preview else None))
+    else:      # old data: one line per screen
+        for s in ev.get('scenes') or []:
+            for i, ln in enumerate(s.get('lines') or []):
+                screens.append(dict(scene=s.get('title') if i == 0 else None, lines=[mk(ln)], choice=None, only=None))
+    return dict(event_id=eid, title=render(ev.get('title'), full, given), status=ev.get('status'), mode=ev.get('mode'),
+                category=ev.get('category'), cg=cg.event_cg(cat, eid), people=people, screens=screens, preview=bool(preview),
                 state=(st.get('events') or {}).get(eid), declinable=bool(ev.get('declinable')),
                 timeline_source=ev.get('timeline_source') if preview else None)
 
@@ -243,7 +321,7 @@ EFFECTS = ('set_relation', 'set_npc', 'relation_delta')
 
 
 def choices_on(st, cat=None):
-    """Story mode has no choices and no relationship numbers until free-romance mode (user decision 2026-12-16)."""
+    """Story mode: choices are shown and free to pick; relationship numbers stay off (user decision 2026-12-16, 2nd)."""
     cat = cat or catalog()
     if st.get('free_romance'):
         return True
@@ -290,17 +368,19 @@ def act(d, c, body):
     else:
         on = choices_on(st, cat)
         picked = (body.get('choices') or []) if on else []
-        valid = {(s.get('scene_id'), ch.get('id')): ch for s in ev.get('scenes') or [] for ch in s.get('choices') or []}
+        valid = {(s.get('scene_id'), ch.get('id')): ch for s in ev.get('scenes') or [] for ch in s.get('choices') or []} \
+            if not ev.get('screens') else \
+            {(sc['choice']['id'], o['id']): o for sc in ev['screens'] if sc.get('choice') for o in sc['choice']['options']}
         clean = []
         for p in picked:
             ch = valid.get((p.get('scene'), p.get('choice')))
             if ch is None:
                 raise ValueError('선택지 오류')
             clean.append(dict(scene=p.get('scene'), choice=p.get('choice')))
-            _apply_effects(st, ch.get('effects'), today, numbers=on)
+            _apply_effects(st, ch.get('effects'), today, numbers=bool(cat.story_rules.get('relation_effects', True)) or bool(st.get('free_romance')))
         if clean:
             st['choices'][eid] = clean
-        _apply_effects(st, ev.get('on_complete'), today, numbers=on)
+        _apply_effects(st, ev.get('on_complete'), today, numbers=bool(cat.story_rules.get('relation_effects', True)) or bool(st.get('free_romance')))
         st['events'][eid] = dict(state='completed', reason=None, since=today, at=today)
         for g in cat.group_of.get(eid, []):
             if g.get('mode') == 'exclusive':
@@ -326,6 +406,9 @@ def public(d, c):
                 quests=quests.public(cat, st), route=st.get('route'), enabled=len(cat.summary()['enabled']),
                 stale=st.get('content') != content_version(cat), people=story_people(d, c), titles=st.get('titles', []),
                 free_romance=bool(st.get('free_romance')), choices=choices_on(st, cat),
+                notices=[dict(n, lines=[dict(l, name=l.get('name') or (cat.display_name(l['speaker'], hero_names(_hero_name(d))[1]) if l.get('speaker') not in ('narration', 'extra') else ''),
+                                             text=render(l.get('text'), *hero_names(_hero_name(d)))) for l in n['lines']])
+                         for n in (st.get('notices') or [])[-12:]][::-1],
                 roster=[dict(id=v.get('id'), name=(roster.players(cat).get(v.get('id')) or {}).get('name'), character=k, club=v.get('club'),
                             status=v.get('status')) for k, v in (st.get('roster') or {}).items()])
 

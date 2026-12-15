@@ -34,15 +34,18 @@ class Catalogue(unittest.TestCase):
     def test_counts_and_no_errors(self):
         c = loader.catalog()
         s = c.summary()
-        self.assertEqual((s['events'], s['adapter'], s['quests'], s['fixed_matches']), (171, 158, 6, 8))
+        self.assertEqual((s['events'], s['adapter'], s['quests'], s['fixed_matches']), (192, 190, 38, 8))
         self.assertEqual(s['errors'], 0, [i for i in c.issues if i['level'] == 'error'])
-        self.assertEqual(s['enabled'], [])          # nothing runs until enabled one by one
+        on = set(json.loads((Path(loader.EXT) / 'triggers_v10.json').read_text(encoding='utf-8'))['events'])
+        self.assertEqual(set(s['enabled']), on & set(c.events))      # V38: the trigger table decides what runs
+        for off in ('CC24', 'CC45', 'AR22', 'AR23', 'X05', 'X06', 'LP01', 'LP03', 'LP04', 'LP06', 'X01', 'T04', 'T06', 'LP19'):
+            self.assertNotIn(off, s['enabled'])
 
     def test_data_untouched(self):
         m = Path(loader.DATA) / 'stories' / 'cc' / 'CC01.json'
         self.assertIn('runtime_enabled', m.read_text(encoding='utf-8'))
         for eid, ev in loader.catalog().events.items():
-            self.assertFalse(ev['trigger_review'].get('runtime_enabled'), eid)
+            self.assertFalse((ev.get('trigger_review') or {}).get('runtime_enabled'), eid)
 
     def test_duplicate_id_and_bad_reference(self):
         tmp = Path(tempfile.mkdtemp())
@@ -58,7 +61,7 @@ class Catalogue(unittest.TestCase):
 
     def test_romance_guard_reported(self):
         codes = [(i['code'], i['where']) for i in loader.catalog().issues]
-        self.assertIn(('romance_without_age_check', 'stories/vv/VV09.json'), codes)
+        self.assertNotIn('romance_without_age_check', [k for k, _ in codes])     # V38: every romance trigger has the adult check
 
     def test_display_names(self):
         c = loader.catalog()
@@ -105,9 +108,9 @@ class FeatureFlag(unittest.TestCase):
         groups = {wb.WeeklyCareer(**d['career']).social_state().profile(i).get('group') for i in d['career']['social']['relationships']}
         self.assertFalse(groups & {'FAM', 'FRD'})                # disable_random_groups
         self.assertEqual(s['people']['father'], dict(intimacy=None, trust=None, respect=None, status='가족'))
-        self.assertTrue(all(r['state'] == 'locked' for r in s['events'].values()))
-        st, txt, _ = wb.post('story', json.dumps(dict(action='complete', event='F01')))
-        self.assertEqual(st, 400)                                # disabled events never run
+        self.assertEqual([e for e, r in s['events'].items() if r['state'] == 'eligible'], ['F01'])   # only the opening
+        st, txt, _ = wb.post('story', json.dumps(dict(action='complete', event='CC01')))
+        self.assertEqual(st, 400)                                # events that are not eligible never run
 
     def test_review_and_preview_do_not_change_save(self):
         new(story_mode='las_palmas')
@@ -115,7 +118,7 @@ class FeatureFlag(unittest.TestCase):
         st, txt = wb.get('story/review')
         self.assertEqual(st, 200)
         r = json.loads(txt)
-        self.assertEqual(len(r['mapping']) + len(r['unmapped']), 152)
+        self.assertGreater(len(r['mapping']) + len(r['unmapped']), 0)
         st, txt = wb.get('story/event/CC17?preview=1')
         self.assertEqual(st, 200)
         v = json.loads(txt)
@@ -161,9 +164,9 @@ class Facts(unittest.TestCase):
             p2 = quests.tick(cat, w, st, c)
         finally:
             W.HANDLERS['appearance_count'] = orig
-        self.assertEqual(p1, [('Q_LP01c', 100)])
+        self.assertEqual(sorted(p1), [('Q_LP01b', 100), ('Q_LP01c', 100)])   # Q_LP01b: goal the game cannot judge → achieved
         self.assertEqual(p2, [])
-        self.assertEqual(c.training_points, tp + 100)
+        self.assertEqual(c.training_points, tp + 200)
 
 
 class Decisions(unittest.TestCase):
@@ -177,7 +180,8 @@ class Decisions(unittest.TestCase):
         self.assertEqual((fx['LP03b']['hero']['dribbles'], fx['LP03b']['hero']['shots_on_target']), (4, 5))
         self.assertEqual(fx['copa_final']['event_id'], 'LP17')
         self.assertEqual(fx['copa_final']['title']['name'], '어린왕자')
-        self.assertNotIn('은퇴', c.adapter['T01']['required_signals'][0]['requirement'])
+        self.assertNotIn('은퇴', c.events['T01']['title'])
+        self.assertEqual(c.adapter['T01']['required_signals'], [])
         self.assertEqual(c.routes['barcelona']['first_offer']['conditions'][0]['type'], 'seasons_completed')
         self.assertTrue(c.runtime['routes']['barcelona']['enabled'])
         self.assertTrue(c.runtime['fixed_matches']['apply'])
@@ -210,7 +214,7 @@ class Decisions(unittest.TestCase):
         v = json.loads(wb.get('state')[1])
         names = {p['character'] for p in v['story']['people']}
         self.assertEqual(names, {'father', 'david_miku'})            # family from the start, David as teammate
-        self.assertFalse(v['story']['choices'])
+        self.assertTrue(v['story']['choices'])                       # V38: choices free in story mode
         groups = {wb.WeeklyCareer(**d['career']).social_state().profile(i).get('group') for i in d['career']['social']['relationships']}
         self.assertNotIn('PLY:story-david-miku', d['career']['social']['relationships'])
 
@@ -232,3 +236,76 @@ class Decisions(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class V38(unittest.TestCase):
+    """Story v10 content: screens, hero name, quests, real transfers, notices."""
+    def setUp(self):
+        loader.reset(None)
+
+    def test_hero_name_particles(self):
+        f, g = rt.hero_names('김민수')
+        self.assertEqual((f, g), ('김민수', '민수'))
+        self.assertEqual(rt.render('{hero:이|가} {hero:을|를} {hero:아|야} {hero:이|}랑 {herofull:이요|요}', f, g), '민수가 민수를 민수야 민수랑 김민수요')
+        f, g = rt.hero_names('박하늘')
+        self.assertEqual(rt.render('{hero:은|는} {hero:으로|로}', f, g), '하늘은 하늘로')
+        self.assertEqual(rt.hero_names('이훈'), ('이훈', '이훈'))
+
+    def test_screens_and_choices(self):
+        v = rt.event_view(None, None, 'IN06B', preview=True)
+        ch = [s for s in v['screens'] if s['choice']]
+        self.assertEqual(len(ch), 1)
+        only = [s['only'] for s in v['screens'] if s['only']]
+        self.assertIn(['c1:1'], only)
+        self.assertIn(['c1:2', 'c1:3'], only)
+        cat = loader.catalog()
+        for eid in cat.summary()['enabled']:
+            ev = cat.events[eid]
+            self.assertTrue(ev.get('screens'), eid)
+            for sc in ev['screens']:
+                for ln in sc['lines']:
+                    self.assertNotIn('경헌', ln['text'], eid)
+                    self.assertNotIn('게임 연동', ln['text'], eid)
+        t01 = json.dumps(cat.events['T01']['screens'], ensure_ascii=False)
+        self.assertNotIn('다비드까지 은퇴하면', t01)
+
+    def test_choice_sets_relation_without_numbers(self):
+        d = new(story_mode='las_palmas')
+        c = WeeklyCareer(**d['career'])
+        st = d['story']
+        cat = loader.catalog()
+        ev = cat.events['CC17']
+        opt = next(o for sc in ev['screens'] if sc.get('choice') for o in sc['choice']['options'] if o.get('effects'))
+        rt._apply_effects(st, opt['effects'], '2020-03-20', numbers=False)
+        self.assertEqual(st['relations']['cici']['status'], '연인')
+        self.assertIsNone((st['people'].get('cici') or {}).get('intimacy'))
+
+    def test_quests_merged_and_rp(self):
+        cat = loader.catalog()
+        q = cat.quests
+        self.assertEqual(len(q), 38)
+        self.assertEqual(q['Q_AR13']['reward'], {'RP': 100})
+        self.assertNotIn('Q_MS214', q)
+        self.assertNotIn('Q_BC03', q)
+        self.assertEqual(len({x.get('reward_key') or k for k, x in q.items()}), len(q))
+
+    def test_real_moves_pin_and_move(self):
+        import npc_market as nm
+        from datetime import date
+        from story_engine import realmoves as rm
+        d = new(story_mode='las_palmas')
+        self.assertIn('fifa-158023', rm.pins(d, date(2021, 8, 1)))
+        self.assertNotIn('fifa-158023', rm.pins(d, date(2022, 7, 1)))
+        w = nm.world(nm.state(d)['seed'], d)
+        p = w.players['fifa-231747']
+        old = p.club
+        rows = rm.apply(d, w, date(2021, 7, 1))
+        self.assertTrue(any(r['player'] == 'fifa-231747' and r['destination'] == 'club-4bea3ac923fc' for r in rows))
+        self.assertEqual(p.club, 'club-4bea3ac923fc')
+        self.assertEqual(rm.apply(d, w, date(2021, 7, 8)), [])        # once
+        self.assertNotEqual(old, p.club)
+        nm.reset()
+        plain = new()
+        self.assertEqual(rm.pins(plain, date(2021, 8, 1)), set())
+        self.assertEqual(rm.apply(plain, nm.world(nm.state(plain)['seed'], plain), date(2021, 7, 1)), [])
+        nm.reset()

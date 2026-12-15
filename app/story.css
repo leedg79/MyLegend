@@ -38,3 +38,11 @@
 .st-staff-btn { margin-left: auto; padding: 3px 10px; min-height: 28px; font-size: 12px; }
 .st-person { display: flex; gap: 12px; align-items: flex-start; }
 .st-person-face { width: 84px; height: 96px; object-fit: cover; border-radius: 6px; flex: none; background: #293747; }
+/* V38: several lines per screen */
+.story-player .st-lines { display: flex; flex-direction: column; gap: 8px; }
+.story-player .st-line .st-face { flex: 0 0 auto; }
+@media (max-height: 500px) {
+  .story-player .st-box { max-height: 62vh; padding: 8px 12px; }
+  .story-player .st-lines { gap: 5px; }
+  .story-player .st-line p { font-size: 13.5px; line-height: 1.42; }
+}
