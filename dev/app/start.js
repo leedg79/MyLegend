@@ -1,5 +1,6 @@
 // 시작 흐름: 로고 → 타이틀(새로하기·이어하기·아카이브·설정) → 선수 생성 → 인트로 → 홈
 'use strict';
+window.LEGEND_DEV = window.LEGEND_DEV ?? (/\/dev\//.test(location.pathname) || new URLSearchParams(location.search).has('dev'));
 window.legendStart = (function () {
   const SLOT_COUNT = 10;
   const POS_LAYOUT = [ // 미니 피치 위 위치(%). 위쪽이 상대 골문
@@ -132,10 +133,32 @@ window.legendStart = (function () {
             <label class="row">리그<select name="league" onchange="legendStart.fillClubs(this.value)">${leagues.map(l => `<option value="${l}">${e(compName(l))}</option>`).join('')}</select></label>
             <label class="row">구단<select name="club"></select></label>
             <p class="muted small">키·몸무게·주발은 프로필 정보입니다. 생년은 2002년 고정, 2018년 7월에 시작합니다.</p>
+            ${window.LEGEND_DEV ? `<label class="row story-mode-row"><span>스토리 모드 <small class="tag">개발용</small></span><input type="checkbox" name="story_mode" value="las_palmas" onchange="legendStart.storyMode(this.checked)"></label>
+            <p class="muted small">스토리 모드는 라스팔마스(2부) 유스로 시작합니다. 검증을 마친 이벤트만 실행되며, 지금은 진행 상태만 기록합니다.</p>` : ''}
           </div>
         </section>
       </div></form>`);
     fillClubs(leagues[0], 'club-09c58af5e0ed');
+  }
+  // 스토리 모드(개발용): 구단을 라스팔마스로 고정하고 데이터의 기본값(이름·키·몸무게)을 채운다
+  async function storyMode(on) {
+    const root = document.querySelector('.create');
+    const lg = root.querySelector('select[name=league]'), cl = root.querySelector('select[name=club]');
+    if (!on) return;
+    const modes = await legendApi('story/modes').catch(() => []);
+    const m = modes.find(x => x.id === 'las_palmas');
+    if (!m) {
+      root.querySelector('[name=story_mode]').checked = false;
+      if (confirm('이 기기에 스토리 데이터가 없습니다. 인수인계 zip(data 폴더 포함)을 지금 불러올까요?')) legendStory.importPack();
+      return;
+    }
+    const club = clubs.find(c => c.id === m.club_id);
+    if (club) { lg.value = club.league; fillClubs(club.league, club.id); }
+    const h = m.hero_defaults || {};
+    const set = (n, v, unit) => { const i = root.querySelector(`[name=${n}]`); if (i && v != null) { i.value = v; if (unit) i.nextElementSibling.textContent = v + unit; } };
+    if (h.name && !root.querySelector('[name=name]').value) set('name', h.name);
+    set('height', h.height_cm, 'cm'); set('weight', h.weight_kg, 'kg');
+    if (h.nation) set('nation', h.nation);
   }
   function fillClubs(league, pick) {
     const sel = document.querySelector('.create select[name=club]');
@@ -218,6 +241,7 @@ window.legendStart = (function () {
       pos1: f.get('pos1'), pos2: f.get('pos2') || null, club: f.get('club'),
       seed: formSeed, attrs: attrState?.attrs,
     };
+    if (f.get('story_mode')) body.story_mode = f.get('story_mode');
     if (!body.name) return alert('이름을 입력하세요.');
     document.querySelectorAll('.create button[type=submit]').forEach(b => b.disabled = true);
     let made = null, failed = null, introDone = false;
@@ -315,6 +339,6 @@ window.legendStart = (function () {
     legendIntro.preload().catch(() => {});
   }
 
-  return { boot, title, slots, load, removeSlot, newGame, overwrite, form, fillClubs, create, submit, step, setAttr, bump, allAttr, resetAttr, archive, record, deleteRecord, settings, faces, importSaveFile, importDb, toTitle, currentSlot: () => currentSlot };
+  return { boot, title, slots, load, removeSlot, newGame, overwrite, form, fillClubs, storyMode, create, submit, step, setAttr, bump, allAttr, resetAttr, archive, record, deleteRecord, settings, faces, importSaveFile, importDb, toTitle, currentSlot: () => currentSlot };
 })();
 document.addEventListener('DOMContentLoaded', () => legendStart.boot());
