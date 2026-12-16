@@ -546,8 +546,8 @@ function layoutBubbles() {
   const map = document.querySelector('.bubblemap');
   if (!map) return;
   // V37: 창을 꽉 채우는 타원(세로 반지름 R = 높이의 절반, 가로 반지름 Rx = 너비의 절반, 가장자리 여백만 뺌)
-  const w = map.clientWidth, h = map.clientHeight, R = Math.max(40, h / 2 - 16);
-  const Rx = Math.max(R, w / 2 - 34), ex = Rx / R;
+  const w = map.clientWidth, h = map.clientHeight, R = Math.max(1, h / 2 - 5);
+  const Rx = Math.max(1, w / 2 - 5), ex = Rx / R;
   const k = Math.max(.62, Math.min(1.1, R / 120));
   const me = map.querySelector('.bubble.self');
   if (me) me.style.width = me.style.height = Math.round(64 * k) + 'px';
@@ -559,26 +559,27 @@ function layoutBubbles() {
     el.classList.toggle('tiny', sz < 22);
   });
   // 가장 가까운 원도 가운데 내 버블 바깥에서 시작한다(겹쳐 가려지지 않게)
-  const inner = Math.min(R * .55, Math.min(76, h * .34) / 2 + 14);
-  const dist = v => inner + (R - inner) * (1 - Math.max(0, Math.min(100, v)) / 100);
-  map.querySelectorAll('.bring').forEach(el => { const d = dist(+el.dataset.ring) * 2; el.style.width = d * ex + 'px'; el.style.height = d + 'px'; });
+  const inner = selfSize / 2;
+  const dist = v => (1 - Math.max(0, Math.min(100, v)) / 100);
+  const rx = r => inner + (Rx - inner) * r, ry = r => inner + (R - inner) * r;
+  map.querySelectorAll('.bring').forEach(el => { const d = dist(+el.dataset.ring); el.style.width = 2 * rx(d) + 'px'; el.style.height = 2 * ry(d) + 'px'; });
   const items = [...map.querySelectorAll('.bubble[data-id]')].map(el => ({ el, id: el.dataset.id, r: dist(+el.dataset.int), a: bubbleAngle(el.dataset.id), s: el.offsetWidth }));
   // 같은 거리(친밀도)는 지키고, 겹치는 버블은 원을 따라 각도만 벌린다
   for (let it = 0; it < 60; it++) {
     let moved = false;
     for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
       const p = items[i], q = items[j];
-      const dx = ex * (p.r * Math.cos(p.a) - q.r * Math.cos(q.a)), dy = p.r * Math.sin(p.a) - q.r * Math.sin(q.a);
+      const dx = rx(p.r) * Math.cos(p.a) - rx(q.r) * Math.cos(q.a), dy = ry(p.r) * Math.sin(p.a) - ry(q.r) * Math.sin(q.a);
       const need = (p.s + q.s) / 2 + 2, d = Math.hypot(dx, dy);
       if (d >= need) continue;
       let diff = Math.atan2(Math.sin(q.a - p.a), Math.cos(q.a - p.a)) || 0.01;
-      const step = Math.min(.25, (need - d) / Math.max(30, (p.r + q.r))) * Math.sign(diff);
+      const step = Math.min(.25, (need - d) / Math.max(30, (ry(p.r) + ry(q.r)))) * Math.sign(diff);
       p.a -= step / 2; q.a += step / 2; moved = true;
     }
     if (!moved) break;
   }
   for (const { el, id, r, a } of items) {
-    const x = w / 2 + Math.cos(a) * r * ex, y = h / 2 + Math.sin(a) * r;
+    const x = w / 2 + Math.cos(a) * rx(r), y = h / 2 + Math.sin(a) * ry(r);
     const old = bubblePos.get(id);
     if (old && (Math.abs(old[0] - x) > .5 || Math.abs(old[1] - y) > .5)) {
       el.style.transition = 'none'; el.style.left = old[0] + 'px'; el.style.top = old[1] + 'px';
@@ -598,7 +599,7 @@ function relations() {
     const size = 40 + (r.respect || 0) * .34;
     const color = CAT_COLOR[data.people_info?.[r.id]?.category] || CAT_COLOR.지인;
     return `<button class="bubble" data-id="${esc(r.id)}" data-int="${r.intimacy}" data-resp="${r.respect || 0}" style="left:50%;top:50%;width:${size}px;height:${size}px;border-color:${color};opacity:${.45 + .55 * r.trust / 100}" onclick="person(${i})">${portrait(r.id, 'bubble-face')}<span>${esc(r.name)}</span></button>`;
-  }).join('') + [20, 40, 60, 80].map(v => `<i class="bring" data-ring="${v}"><em>${v}</em></i>`).join('');
+  }).join('') + [0, 20, 40, 60, 80].map(v => `<i class="bring" data-ring="${v}"><em>${v}</em></i>`).join('');
   requestAnimationFrame(layoutBubbles);
   const inbox = w.inbox.map(e => `<li><span class="tag">${({ text: '문자', call: '전화', meet: '만남', proposal: e.topic })[e.kind] || e.kind}</span>${nm(e.person)}
       <span class="li-actions">${btn(e.kind === 'call' ? '받기' : '수락', `incoming('${e.id}','${e.kind}')`)}${btn('거절', `action('social_inbox',{id:'${e.id}',decision:'decline'})`)}</span></li>`).join('');

@@ -140,16 +140,20 @@ def next_members(s):
     return m
 
 
-@lru_cache(maxsize=2048)
-def lineups(club,tier,formation):
+def lineup_details(club,tier,formation):
     if club not in clubs():return None
-    pool=[(ident,positions.split(','),dict(zip(FIELDS,attrs))) for ident,_,_,_,t,positions,attrs in roster(club) if t==('youth','reserve','first')[tier]]
+    pool=[(ident,positions.split(','),dict(zip(FIELDS,attrs)),player_name) for ident,player_name,_,_,t,positions,attrs in roster(club) if t==('youth','reserve','first')[tier]]
     selected=[]
     for position,role,_ in SHAPES[formation]:
         available=[p for p in pool if p[0] not in {x[0] for x in selected} and any(k in p[1] for k in (position,role,BASE_GROUP.get(role,role)))]
         if not available:return None
         selected.append(max(available,key=lambda p:role_score(p[2],role)))
-    return tuple(p[2] for p in selected)
+    return tuple(selected)
+
+@lru_cache(maxsize=2048)
+def lineups(club,tier,formation):
+    rows=lineup_details(club,tier,formation)
+    return tuple(p[2] for p in rows) if rows else None
 
 def simulate_fixture(f,c=None,tier=2,item_effects=None):
     h,a=f['home'],f['away'];key=seed(f['id']);q=(strength(h),strength(a))
@@ -168,13 +172,15 @@ def simulate_fixture(f,c=None,tier=2,item_effects=None):
     interactive=session is not None and not fixed._arm.get("fx")
     extra={}
     if interactive:
-        coach=ms.InteractiveCoach(coach.initial,session,f["id"],name(h if side else a))
+        rows=lineup_details(c.social_club_id,tier,formation) if all(actual) else None
+        lineup=[dict(position=pos, name=(c.name if i==c.slot else rows[i][3] if rows else None), hero=i==c.slot) for i,(pos,_,_) in enumerate(SHAPES[formation])]
+        coach=ms.InteractiveCoach(coach.initial,session,f["id"],name(h if side else a),lineup,formation)
         extra=dict(mode="choice",chooser=ms.LiveChoices(session,f["id"],coach,f.get("stage") not in (None,"league")))
     totals,players=simulate(**extra,coach=coach,seed=key,quality=q,hero=c.slot,hero_profile={k:v+(item_effects or {}).get(k,0) for k,v in c.attributes.items()},tactics=tactics,fixed_rosters=actual if all(actual) else None)
     f['roster_source']='initial_db' if all(actual) else 'generated_fallback'
     score=[t['goals'] for t in totals];f['score']=score[::-1] if side else score
     report=coach.report(players[0][c.slot].stats)
-    if interactive: session.ask('result',f['id'],dict(score=score,report=report,opponent=coach.opponent))
+    if interactive: session.ask('result',f['id'],dict(score=score,report=report,opponent=coach.opponent,lineup=coach.lineup,formation=formation,stats=dict(players[0][c.slot].stats),minute=90))
     return dict(coach=report,date=f['date'],season=int(f['id'].split(':',1)[0]),competition=f['competition'],opponent=name(h if side else a),club=c.social_club_id,tier=tier,score=score,stats=dict(players[0][c.slot].stats),minutes=players[0][c.slot].stats.get('minutes',0))
 
 def split_calendar(s,korean=False):

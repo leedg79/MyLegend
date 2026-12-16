@@ -71,3 +71,13 @@ dialog#modal { box-sizing:border-box; max-width:min(92vw,760px); max-height:88vh
 .talk-cast .speaking .talk-portrait { border-color:#e2c47f; }
 .talk-cast figcaption { font-size:12px; }
 #modal:has(.talk-cast) .talk { max-height:25vh; }
+
+/* Story tab: constrain the flex chain to the viewport, scroll only the content. */
+#main .view > .st-wrap { display:flex; flex-direction:column; flex:1 1 0; min-height:0; min-width:0; overflow:hidden; gap:5px; }
+.st-wrap > .mini-seg { flex:none; }
+.st-wrap > .u8-panel { flex:1 1 0; min-height:0; overflow:hidden; }
+.st-wrap > .u8-panel > .u8-scroll { flex:1 1 0; min-height:0; overflow-y:auto; overflow-x:hidden; touch-action:pan-y; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+.st-wrap .st-review { display:flex; flex-direction:column; height:100%; min-height:0; overflow:hidden; }
+.st-wrap .st-review > .mini-seg { flex:none; overflow-x:auto; }
+.st-wrap .st-review-body { flex:1 1 0; min-height:0; overflow:auto; touch-action:pan-y pan-x; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+.st-wrap .st-issues { max-height:none; overflow:visible; }
