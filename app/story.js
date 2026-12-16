@@ -88,7 +88,7 @@
     } else if (reviewTab === 'CG') {
       body = `<p>CG: ${esc(JSON.stringify(r.cg.cg))}</p><p>프로필: ${esc(JSON.stringify(r.cg.portraits))} · 후보 ${esc(JSON.stringify(r.cg.candidates))}</p><h3>화면에 쓰는 파일</h3><ul>${r.cg.files.map(f => `<li>${esc(f)}</li>`).join('')}</ul>`;
     }
-    return head + body;
+    return `<div class="st-review">${head}<div class="st-review-body">${body}</div></div>`;
   }
   async function packInfo() {
     const el = document.getElementById('stPackInfo');
@@ -109,7 +109,30 @@
   SCREENS.일상.스토리 = screen;
 
   // ------------------------------------------------------------ dialogue player (V38: one screen = several lines per tap)
-  let P = null;
+  let P = null, autoOpening = false, autoBlocked = null, autoSave = null;
+  async function autoStart() {
+    if (!data?.story || document.body.classList.contains('in-start')) return;
+    const save = heroId();
+    if (autoSave !== save) { autoSave = save; autoBlocked = null; }
+    if (P || autoOpening || busy || document.querySelector('.match-live,.popup-wrap,#modal[open]')) return;
+    const event = data.story.pending?.[0];
+    if (!event || event.id === autoBlocked) return;
+    autoOpening = true;
+    try { await open(await api(`story/event/${encodeURIComponent(event.id)}`)); }
+    catch (e) { autoBlocked = event.id; console.error('Story auto start:', e); }
+    finally { autoOpening = false; }
+  }
+  // Poll only the already-loaded pending list; no network request unless an event is eligible.
+  setInterval(autoStart, 350);
+  const advanceBeforeStory = advance;
+  advance = async function () {
+    if (data?.story?.pending?.length) {
+      autoBlocked = null;
+      await autoStart();
+      return;
+    }
+    return advanceBeforeStory.apply(this, arguments);
+  };
   async function imgURL(path) { try { return await legendStoryFiles.url(path); } catch { return null; } }
   function sil() { return '<span class="st-sil"></span>'; }
   async function open(view) {
@@ -179,7 +202,7 @@
   async function finish() {
     const v = P.v, picks = P.picks;
     P = null; draw();
-    if (!v.preview) await action('story', { action: 'complete', event: v.event_id, choices: picks });
+    if (!v.preview) { await action('story', { action: 'complete', event: v.event_id, choices: picks }); if (data?.story?.pending?.some(x=>x.id===v.event_id)) autoBlocked=v.event_id; }
   }
 
   // ------------------------------------------------------------ story people on the relationship map (V37)
@@ -243,7 +266,7 @@
       const list = (data.relationships || []).filter(r => r.group === 'CLUB');
       openSheet(() => ({ title: '구단 스태프 · ' + list.length + '명', body: list.length ? list.map(r => `<button class="relation-person" onclick="openPerson(${arg(r.id)})">${portrait(r.id, 'relation-avatar', r.name)}<span class="relation-person-name"><b>${esc(r.name)}</b><small>${esc(data.people_info?.[r.id]?.title || r.job || '')}</small></span><span class="relation-values"><small>친밀</small><b>${Math.round(r.intimacy || 0)}</b></span><span class="relation-values"><small>신뢰</small><b>${Math.round(r.trust || 0)}</b></span><span class="relation-values"><small>존중</small><b>${Math.round(r.respect || 0)}</b></span></button>`).join('') : '<p class="muted">구단 스태프 정보가 없습니다.</p>' }));
     },
-    async play(id) { try { await open(await api(`story/event/${encodeURIComponent(id)}`)); } catch (e) { alert(e.message); } },
+    async play(id) { if(P || autoOpening) return; autoBlocked=null; try { await open(await api(`story/event/${encodeURIComponent(id)}`)); } catch (e) { alert(e.message); } },
     notice(i) {
       const n = (data.story?.notices || [])[i];
       if (!n) return;
@@ -258,7 +281,7 @@
           + table(['구분', '조건', '결과', '근거'], (r.rows || []).map(x => [x.kind === 'signal' ? '원문 조건' : '조건', esc(x.cond.requirement || x.cond.type), x.ok ? '충족' : x.ok === false ? '미충족' : '판정 불가', esc(x.why)])));
       } catch (e) { alert(e.message); }
     },
-    next, choose, close: () => { P = null; draw(); },
+    next, choose, close: () => { if (P && !P.v.preview) autoBlocked=P.v.event_id; P = null; draw(); },
     async importPack() {
       try {
         const r = await legendStoryFiles.importPack();

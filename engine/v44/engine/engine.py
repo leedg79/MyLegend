@@ -101,7 +101,7 @@ def simulate(seed=1, mode='auto', quality=(72,72), style=('balanced','balanced')
                 row['energy_sum']+=sum(p.energy for p in teams[k])/11
                 row['press_sum']+=effective_press(tc[k],t)
                 row['samples']+=1
-        if coach is not None and t>=2700: coach.half(tuple(a['goals'] for a in totals))
+        if coach is not None and t>=2700: coach.half(tuple(a['goals'] for a in totals), dict(teams[0][hero].stats))
         p=teams[side][owner]; s=side; z=zone;l=lane;start=t; opponent=1-side
         d=opportunity(opponent,z,2-l,True); press=clamp(B['pressure'][z]+(d.skill('decisions','tackle')-p.skill('touch','composure'))*.004+rng.uniform(-.18,.18),.03,.95)
         a=tc[s]; defending_tc=tc[opponent]; ep=effective_press(defending_tc,t); ready=readiness(a,t)
@@ -150,7 +150,7 @@ def simulate(seed=1, mode='auto', quality=(72,72), style=('balanced','balanced')
         options=[o for o in options if o[4]>0]; chosen=rng.choices(range(len(options)),weights=[o[4] for o in options])[0];manual=False
         if (s==0 and owner==hero) if lifecycle is None else lifecycle.active[(s,owner)][1].hero:
             if mode=='choice' and chooser and not corner:
-                k=chooser({'minute':t/60,'zone':z,'lane':l,'pressure':press,'score':tuple(a['goals'] for a in totals),'options':[{'action':a,'target':q.slot if q else None,'zone':nz,'lane':nl} for a,q,nz,nl,w in options]})
+                k=chooser({'minute':t/60,'zone':z,'lane':l,'pressure':press,'stats':dict(p.stats),'energy':p.energy,'score':tuple(a['goals'] for a in totals),'options':[{'action':a,'target':q.slot if q else None,'zone':nz,'lane':nl} for a,q,nz,nl,w in options]})
                 if k is not None:
                     if not isinstance(k,int) or not 0<=k<len(options):raise ValueError('invalid choice')
                     chosen=k;manual=True

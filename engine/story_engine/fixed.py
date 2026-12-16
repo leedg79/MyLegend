@@ -128,6 +128,10 @@ def _fixture(f, c=None, tier=2, item_effects=None):
         if fx and rec and _arm.get('hit') is not None:
             rec.update(fixed_id=fx['fixed_id'], timeline=_arm['timeline'])
             rec.pop('coach', None)  # scripted performance is not a user decision
+            import match_session as ms
+            session = ms.current.get()
+            if session is not None:
+                session.ask('result', f['id'], dict(score=rec['score'], stats=rec['stats'], opponent=rec['opponent'], minute=90, scripted=True))
         if c is not None and tier == 2 and rec and (rec.get('stats') or {}).get('appearances'):
             home = f['home'] == c.social_club_id
             _seen.append(dict(date=f['date'], season=int(f['id'].split(':')[0]), competition=f['competition'], club=c.social_club_id,

@@ -20,7 +20,7 @@ def fits(code, option, scene):
 class Coach:
     def __init__(self, instructions):
         self.initial=list(instructions); self.second=None; self.half_score=None; self.samples=[]
-    def half(self, score):
+    def half(self, score, stats=None):
         if self.second is None:
             self.half_score=list(score); self.second=halftime(self.initial,score)
     def observe(self, scene, chosen, weights):

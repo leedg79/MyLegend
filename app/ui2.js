@@ -339,7 +339,7 @@ async function showNotifications(list) {
 advance = async function () {
   if (busy) return;
   const before = snapshot(data);
-  const done = progressPopup();
+  const done = () => {};
   trainingCache = null;
   try { await action('advance', { play_match: true }); } finally { done(); }
   if (data.date === before.date) return;          // 실패(오류 알림은 action이 처리)
