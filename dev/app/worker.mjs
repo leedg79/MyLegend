@@ -3,7 +3,7 @@
 // 세이브: IndexedDB legend-db / save (slot-1 ~ slot-10), 슬롯 요약 / slots, 은퇴 기록 / archive
 // 선수 DB(world_real.sqlite)는 공개 저장소에 없고, 사용자가 기기에서 불러온 파일(legend-db / worlddb)을 쓴다.
 import { loadPyodide } from '../vendor/pyodide/pyodide.mjs';
-import { idb, idbAll } from './idb.mjs?v=37a5041562';
+import { idb, idbAll } from './idb.mjs?v=d7e1d16784';
 
 const SLOT_COUNT = 10;
 const slotKey = n => 'slot-' + n;

@@ -17,7 +17,7 @@
   const hooks = { progress() {}, ready() {}, fatal() {}, needDb() {} };
 
   function startWorker() {
-    worker = new Worker('app/worker.mjs?v=37a5041562', { type: 'module' });
+    worker = new Worker('app/worker.mjs?v=d7e1d16784', { type: 'module' });
     worker.onmessage = ev => {
       const m = ev.data;
       if (m.type === 'reply') { const w = waiting.get(m.id); waiting.delete(m.id); w && w(m); }
@@ -159,22 +159,39 @@
     }
     return m;
   }
-  async function faceURL(id) {
-    if (urls.has(id)) return urls.get(id);
-    let store = customs.has(id) ? 'faceCustom' : originals.has(id) ? 'faces' : null, key = id;
-    if (!store) {
-      const f = await poolFace(id);
-      if (!f) return FALLBACK;
-      store = 'facepool'; key = f;
-      if (urls.has('pool:' + f)) return urls.get('pool:' + f);
+  function lockedHero(id) {
+    const state = typeof data !== 'undefined' ? data : null;
+    return !!state?.story?.mode && (faceKey(id) === faceKey(state?.profile?.hero_id) || /^ST_PLAYER(?:_\d+)?$/.test(faceKey(id)));
+  }
+  async function faceURL(id, age, canonical) {
+    id = faceKey(id);
+    const state = typeof data !== 'undefined' ? data : null;
+    const info = state?.people_info?.[id] || Object.entries(state?.people_info || {}).find(([k]) => faceKey(k) === id)?.[1];
+    if (id === faceKey(state?.profile?.hero_id) && state?.story?.mode) {
+      canonical = 'ST_PLAYER'; age ??= state.player?.age;
     }
+    age ??= info?.age ?? (typeof playerCache !== 'undefined' ? playerCache.get(id)?.age : undefined);
+    canonical ??= info?.face_id !== id ? info?.face_id : undefined;
+    const keys = legendFacePolicy.candidates(id, age, originals, canonical);
+    let key = lockedHero(id) ? undefined : [id, ...keys].find(k => customs.has(k));
+    let store = key ? 'faceCustom' : 'faces';
+    if (!key) key = keys.find(k => originals.has(k));
+    if (!key) {
+      if (lockedHero(id)) return FALLBACK;
+      key = await poolFace(id);
+      if (!key) return FALLBACK;
+      store = 'facepool';
+    }
+    const cacheKey = store + ':' + key;
+    if (urls.has(cacheKey)) return urls.get(cacheKey);
     const rec = await tx(store, 'readonly', s => s.get(key));
     if (!rec) return FALLBACK;
+    if (urls.has(cacheKey)) return urls.get(cacheKey);
     const u = URL.createObjectURL(rec.blob);
-    urls.set(store === 'facepool' ? 'pool:' + key : id, u);
+    urls.set(cacheKey, u);
     return u;
   }
-  function forget(id) { const u = urls.get(id); if (u) URL.revokeObjectURL(u); urls.delete(id); }
+  function forget(id) { forgetAll(); }
   function forgetAll() { for (const u of urls.values()) URL.revokeObjectURL(u); urls.clear(); }
   async function hydrate(img) {
     if (img.dataset.loaded) return;
@@ -183,7 +200,7 @@
   }
   function rehydrate(id) {
     document.querySelectorAll('img[data-face]').forEach(img => {
-      if (id == null || img.dataset.face === id) { delete img.dataset.loaded; hydrate(img); }
+      delete img.dataset.loaded; hydrate(img);
     });
   }
   new MutationObserver(list => {
@@ -194,7 +211,7 @@
     }
   }).observe(document.documentElement, { childList: true, subtree: true });
 
-  const faceKey = id => String(id).replace(/^PLY:/, '').replace(/:/g, '_');   // V36: real-player contacts use the player's own face
+  const faceKey = legendFacePolicy.key;   // V36: real-player contacts use the player's own face
   window.faceKey = faceKey;
   window.facePortrait = (id, cls = 'face-thumb', name = '') =>
     `<img class="${cls} face" data-face="${escText(faceKey(id))}" data-name="${escText(name)}" src="${FALLBACK}" alt="">`;
@@ -221,6 +238,7 @@
     return { blob, ext };
   }
   async function setCustom(id, blob, ext) {
+    if (lockedHero(id)) return;
     const prev = await tx('faceCustom', 'readonly', s => s.get(id));
     const now = Date.now();
     await tx(['faceCustom', 'faceBackup'], 'readwrite', (s, t) => {
@@ -230,6 +248,7 @@
     customs.add(id); forget(id); rehydrate(id);
   }
   async function resetCustom(id) {
+    if (lockedHero(id)) return;
     const prev = await tx('faceCustom', 'readonly', s => s.get(id));
     if (!prev) return;
     await tx(['faceCustom', 'faceBackup'], 'readwrite', (s, t) => {
@@ -254,6 +273,7 @@
     return modal;
   }
   function editFace(id, name) {
+    if (lockedHero(id)) return;
     id = faceKey(id);
     const title = name || names.get(id) || id;
     const modal = modalOpen(`<div class="face-edit"><img class="face-large no-face-edit" data-face="${escText(id)}" src="${FALLBACK}" alt="">
@@ -280,6 +300,7 @@
     for (const f of files) {
       if (f.size > 64 * 1048576) throw new Error('파일이 너무 큽니다 (64MB 이하)');
       const add = (path, blobOf) => {
+        if (legendFacePolicy.storyPath(path)) return;
         const parts = path.split('/'), base = parts.pop(), m = base.match(/^(.+)\.(webp|png|jpe?g)$/i);
         const folder = parts.at(-1), parent = parts.at(-2);
         if (m && parent === 'faces' && poolMeta(m[1])) pooled.set(m[1], { blob: blobOf(m[2]), ext: m[2].toLowerCase() });
@@ -288,7 +309,7 @@
         else if (!m && base && !parts.includes('portraits') && !/\.(sqlite|db|json)$/i.test(base)) extra.set(base, { blob: blobOf(null), parts });
       };
       if (/\.zip$/i.test(f.name) || f.type.includes('zip')) {
-        const entries = fflate.unzipSync(new Uint8Array(await f.arrayBuffer()), { filter: e => !/\.(sqlite|db)$/i.test(e.name) });
+        const entries = fflate.unzipSync(new Uint8Array(await f.arrayBuffer()), { filter: e => !legendFacePolicy.storyPath(e.name) && !/\.(sqlite|db)$/i.test(e.name) });
         for (const [path, bytes] of Object.entries(entries)) {
           if (path.endsWith('/') || /(^|\/)(__MACOSX|\.)/.test(path) || path.includes('..')) continue;
           add(path, ext => new Blob([bytes], ext ? { type: IMG_EXT[ext.toLowerCase()] } : {}));
@@ -355,7 +376,7 @@
   async function exportFacepack() {
     const files = {};
     const put = async (path, blob, level) => { files['LEGEND-facepack/' + path] = [new Uint8Array(await blob.arrayBuffer()), { level }]; };
-    for (const [name, b] of await getAllKV('packfiles')) if (name !== NPC_MANIFEST && name !== NPC_README) await put(name, b, 6);
+    for (const [name, b] of await getAllKV('packfiles')) if (name !== NPC_MANIFEST && name !== NPC_README && !legendFacePolicy.storyPath(name)) await put(name, b, 6);
     for (const [id, r] of await getAllKV('faces')) await put(`portraits/${id}.${r.ext}`, r.blob, 0);
     for (const [id, r] of await getAllKV('faceCustom')) await put(`custom/${id}.${r.ext}`, r.blob, 0);
     for (const [, r] of await getAllKV('faceBackup')) await put(`backups/${r.id}/${r.ts}.${r.ext}`, r.blob, 0);
@@ -519,7 +540,8 @@
   // ================= 파일 저장 =================
   function offerFile(file, note = '') {
     const url = URL.createObjectURL(file);
-    const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+    let canShare = false;
+    try { canShare = !!navigator.canShare?.({ files: [file] }); } catch {}
     const modal = modalOpen(`<h2>파일 준비 완료</h2><p>${escText(file.name)} · ${(file.size / 1048576).toFixed(1)}MB</p>${note ? `<p class="smalltext">${escText(note)}</p>` : ''}
       <div class="actions">${canShare ? '<button class="primary" id="fileShare">공유 / 파일에 저장</button>' : ''}<a class="button" id="fileDl" href="${url}" download="${escText(file.name)}">다운로드</a><button id="fileClose">닫기</button></div>`);
     modal.querySelector('#fileClose').onclick = () => { modal.close(); setTimeout(() => URL.revokeObjectURL(url), 60000); };
@@ -610,6 +632,7 @@
 
   window.legendFaces = {
     init: loadIndex,
+    url: faceURL,
     count: () => new Set([...originals, ...customs]).size,
     customCount: () => customs.size,
     poolCount: () => pool.length,
