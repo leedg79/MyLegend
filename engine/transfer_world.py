@@ -2,7 +2,7 @@
 All trading decisions consume scouting estimates, not hidden OVR/PA.
 Initial wages, contracts, fan counts and registration limits are synthetic.
 """
-import sqlite3, json, sys, argparse, math
+import json, sys, argparse, math
 from pathlib import Path
 from collections import defaultdict, Counter
 from dataclasses import dataclass, asdict
@@ -19,7 +19,7 @@ from role_growth import score as true_score
 from wage_policy import renewal_reasons, renewal_quote
 from strategic import motive, approach_probability, request_bonus
 from wage_policy import wage_pressure, disposal_bonus, consent, WAGE_SHARE, BUFFER
-DB=Path(__file__).parent/'v44/world_real.sqlite'
+from world_db import DB, read_db
 ROLES=('GK','CB','FB','DM','CM','AM','WG','ST')
 REGION={'ENG':'England','ESP':'Spain','GER':'Germany','ITA':'Italy','FRA':'France','NED':'Netherlands','POR':'Portugal','SCO':'Scotland','TUR':'Turkey','KOR':'South Korea'}
 # Gameplay placeholder, not historical registration law.
@@ -33,7 +33,7 @@ class Club:
 class World:
     def __init__(self,seed=44,demand_rate=.62,strategic=True):
         self.strategic=strategic;self.seed=seed;self.rng=Random(seed);self.demand_rate=demand_rate;self.clubs={};self.players={};self.attrs={};self.rosters=defaultdict(set);self.events=[];self.counts=Counter();self.month=0;self.moved=set();self.report_cache={};self.initial_cash=0
-        with sqlite3.connect(DB) as db:
+        with read_db(DB) as db:
             self.league_strength=dict(db.execute('select id,strength from league'))
             for ident,name,league,rep in db.execute('select c.id,c.name,c.league_id,c.reputation from club c join league l on c.league_id=l.id where l.active=1'):
                 b=club_budget(rep);rev=sum(b['income'].values());scope,acc=club_capability(rep,rev,ident);cash=b['cash'];self.clubs[ident]=Club(ident,name,league,rep,rev,ClubFinance(cash,transfer_budget(rev,cash),cash*.10),scope,acc,self.rng.uniform(15,85),{},{});self.initial_cash+=cash
@@ -49,6 +49,36 @@ class World:
             ordered=sorted((c for c in self.clubs.values() if c.league==league),key=lambda c:(-c.rep,c.id))
             for i,c in enumerate(ordered[:6]):self.cups[c.id]=3 if i<3 else 2 if i<5 else 1
         self.index={r:[p.id for p in self.players.values() if r in p.roles] for r in ROLES}
+    def register_unattached(self, row):
+        """Load a season-eligible DB entrant without putting him in any club squad.
+
+        Use an independent RNG so registration does not change transfer-round randomness.
+        Signing is an explicit later operation, not a side effect of loading data.
+        """
+        ident = row['id']
+        if ident in self.players:
+            return self.players[ident]
+        if row['club_id'] is not None:
+            raise ValueError('unattached player required')
+        roles = tuple(dict.fromkeys(role_key(x) for x in row['positions'].split(',')))
+        attrs = dict(zip(FIELDS, row['attrs']))
+        report = ScoutReport(ident, 'public-market', roles[0], row['start_age'], 65)
+        observe(report, attrs, 1)
+        score = report.score()
+        value = market_value(MarketInput(grade(score), row['start_age'], roles[0], 0))
+        rng = stable_rng('unattached', self.seed, ident)
+        player = Player(ident, row['name'], row['nation'] or '', row['start_age'], None,
+                        row['tier'], roles, score, report.future_center, value, 0, 0,
+                        *[rng.random() for _ in range(4)], rng.uniform(.8, 1.2),
+                        max(100, ((score / 100) ** 7) * 500000))
+        player.signed_ovr = true_score(attrs, roles[0])
+        player.signed_value = value
+        self.players[ident] = player
+        self.attrs[ident] = attrs
+        # Ordinary seller-based negotiation must not treat an unattached player as a club.
+        # The explicit signing path will register him with the buyer in stage 5.
+        return player
+
     def report(self,c,p):
         key=(c.id,p.id);r=self.report_cache.get(key)
         if r is None:
@@ -67,7 +97,9 @@ class World:
         # Indexed, bounded sampling. High scope gets a broader sample.
         sample=r.sample(pool,min(len(pool),int(40+c.scope*2.5)));result=[]
         for ident in sample:
-            p=self.players[ident];seller=self.clubs[p.club]
+            p=self.players[ident]
+            if p.club not in self.clubs:continue
+            seller=self.clubs[p.club]
             if p.id in self.moved or p.club==c.id or p.tier!='first' or p.years<=0 or p.value>c.finance.available()*1.35:continue
             same=c.league[:3]==seller.league[:3]
             if not r.random()<discovery_probability(c.scope,0 if same else .7,min(1,p.value/40e6)):continue
@@ -126,7 +158,7 @@ class World:
             pool=self.index[role]
             for ident in rng.sample(pool,min(len(pool),350)):
                 p=self.players[ident]
-                if p.club==c.id or p.id in self.moved or p.tier!='first' or p.value>c.finance.available()*1.4:continue
+                if p.club not in self.clubs or p.club==c.id or p.id in self.moved or p.tier!='first' or p.value>c.finance.available()*1.4:continue
                 slots=self.slots(c,p)
                 if slots is not None and slots<=0:continue
                 seller=self.clubs[p.club]
@@ -148,7 +180,7 @@ class World:
                 seller.demand[role]='replacement before sale';self.counts['replacement_pending']+=1;return None
         return None
     def deal(self,c,p,role,kind=None):
-        if p.id in self.moved:return False
+        if p.id in self.moved or p.club not in self.clubs:return False
         seller=self.clubs[p.club];report=self.report(c,p);score=report.score();slots=self.slots(c,p)
         if slots is not None and slots<=0:return False
         self.counts['proposals']+=1
@@ -258,8 +290,8 @@ class World:
         assert len(self.moved)==len(self.events)
         assert all(e['fee']<=e['ceiling']+1e-6 for e in self.events)
         assert abs(sum(c.finance.cash for c in self.clubs.values())+sum(e['signing'] for e in self.events)-self.initial_cash)<.01
-        assert sum(map(len,self.rosters.values()))==len(self.players)
-        assert all(p.id in self.rosters[p.club] for p in self.players.values())
+        assert sum(map(len,self.rosters.values()))==sum(p.club in self.clubs for p in self.players.values())
+        assert all(p.id in self.rosters[p.club] for p in self.players.values() if p.club in self.clubs)
         assert all(c.finance.cash>=-1e-5 and c.finance.transfer_budget>=-1e-5 for c in self.clubs.values())
         return dict(finance_before=initial_finance,finance_after=self.financial_snapshot(),disposal_sales=sum(e["sale_score"]>=90 for e in self.events),pressure_sales=sum(e["seller_pressure"]>1+BUFFER for e in self.events),seed=self.seed,clubs=len(self.clubs),players=len(self.players),initial_shortlist_entries=initial_slots,initial_reports=initial_reports,counts=dict(self.counts),mean_in=len(self.events)/len(self.clubs),active_clubs=sum(bool(incoming[k]+outgoing[k]) for k in self.clubs),clubs_0=sum(not incoming[k] for k in self.clubs),clubs_1=sum(incoming[k]==1 for k in self.clubs),clubs_2plus=sum(incoming[k]>=2 for k in self.clubs),fees=sum(x['fee'] for x in self.events),max_fee=max((x['fee'] for x in self.events),default=0),events=self.events)
 if __name__=='__main__':

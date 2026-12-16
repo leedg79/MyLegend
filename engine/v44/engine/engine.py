@@ -17,7 +17,7 @@ GROUPS=['GK','FB','CB','DM','CM','WG','ST']
 IDX=[GROUPS.index(g) for g in ROLE_GROUP]
 LANES=[1,0,0,2,2,1,0,2,0,1,2]
 
-def simulate(seed=1, mode='auto', quality=(72,72), style=('balanced','balanced'), hero=9, chooser=None, hero_elite=False, defense=True, keeper_factor=.98, fixed_rosters=None, hero_role='normal', trace=None, hero_profile=None, anticipation=False, familiarity=(.8,.8), patterns=False, player_traits=None, stage=8, limit=5400, risk_preferences=None, tactics=None, periods=None, lifecycle=None, big_match=False):
+def simulate(seed=1, mode='auto', quality=(72,72), style=('balanced','balanced'), hero=9, chooser=None, hero_elite=False, defense=True, keeper_factor=.98, fixed_rosters=None, hero_role='normal', trace=None, hero_profile=None, anticipation=False, familiarity=(.8,.8), patterns=False, player_traits=None, stage=8, limit=5400, risk_preferences=None, tactics=None, periods=None, lifecycle=None, big_match=False, coach=None):
     rng=Random(seed); teams=[roster(rng,i,quality[i]) for i in range(2)]
     if fixed_rosters is not None:teams=[[Player(i,j,dict(a),Counter()) for j,a in enumerate(g)] for i,g in enumerate(fixed_rosters)]
     if isinstance(player_traits,dict):
@@ -101,6 +101,7 @@ def simulate(seed=1, mode='auto', quality=(72,72), style=('balanced','balanced')
                 row['energy_sum']+=sum(p.energy for p in teams[k])/11
                 row['press_sum']+=effective_press(tc[k],t)
                 row['samples']+=1
+        if coach is not None and t>=2700: coach.half(tuple(a['goals'] for a in totals))
         p=teams[side][owner]; s=side; z=zone;l=lane;start=t; opponent=1-side
         d=opportunity(opponent,z,2-l,True); press=clamp(B['pressure'][z]+(d.skill('decisions','tackle')-p.skill('touch','composure'))*.004+rng.uniform(-.18,.18),.03,.95)
         a=tc[s]; defending_tc=tc[opponent]; ep=effective_press(defending_tc,t); ready=readiness(a,t)
@@ -148,13 +149,15 @@ def simulate(seed=1, mode='auto', quality=(72,72), style=('balanced','balanced')
                 if l!=1:options.append(('cross',opportunity(s,3,1,exclude=owner),3,1,B['cross']*(1 if g in ('WG','FB') else .35)*role[3]*(1+.5*a.width)))
         options=[o for o in options if o[4]>0]; chosen=rng.choices(range(len(options)),weights=[o[4] for o in options])[0];manual=False
         if (s==0 and owner==hero) if lifecycle is None else lifecycle.active[(s,owner)][1].hero:
-            if mode=='choice' and chooser:
-                k=chooser({'minute':t/60,'score':tuple(a['goals'] for a in totals),'options':[{'action':a,'target':q.slot if q else None,'zone':nz} for a,q,nz,nl,w in options]})
+            if mode=='choice' and chooser and not corner:
+                k=chooser({'minute':t/60,'zone':z,'lane':l,'pressure':press,'score':tuple(a['goals'] for a in totals),'options':[{'action':a,'target':q.slot if q else None,'zone':nz,'lane':nl} for a,q,nz,nl,w in options]})
                 if k is not None:
                     if not isinstance(k,int) or not 0<=k<len(options):raise ValueError('invalid choice')
                     chosen=k;manual=True
             elif mode=='manual':manual=True
-        action,q,nz,nl,_=options[chosen]; boost=1.10 if manual else 1.
+            if coach is not None and not corner:
+                coach.observe(dict(minute=t/60,zone=z,lane=l,score=tuple(a['goals'] for a in totals),options=[dict(action=a,zone=nz,lane=nl) for a,q,nz,nl,w in options]),chosen,[o[4] for o in options])
+        action,q,nz,nl,_=options[chosen]; boost=1.
         if corner:action='shot';corner=False;boost=1.;setpiece=True
         else:setpiece=False
         dt=rng.uniform(4,7)/(a.tempo*(P['gegen_tempo']*(.75+.25*ready) if gegen(a) else 1))

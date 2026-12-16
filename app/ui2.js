@@ -192,7 +192,7 @@ function personSheet(id) {
         <div class="mood mood-${esc(mood.label || '평온')}"><b>${esc(mood.label || '평온')}</b><p>${esc(moodSentence(pi, r))}</p></div>
         <h3>나와의 일정</h3>
         ${appts.length || inbox.length ? `<ul class="feed">${appts.map(a => `<li><span class="tag">약속</span>${esc(w.people[a.person]?.topics.find(t => t.id === a.topic)?.label || '만남')} · ${a.week === data.week ? '<b>이번 주</b>' : (a.week - data.week) + '주 후'}${a.week === data.week ? `<span class="li-actions">${btn('만나기', `meeting('${a.id}')`)}</span>` : ''}</li>`).join('')}
-          ${inbox.map(e => `<li><span class="tag">${({ text: '문자', call: '전화', meet: '만남' })[e.kind] || e.kind}</span>받은 연락<span class="li-actions">${btn(e.kind === 'call' ? '받기' : '수락', `incoming('${e.id}','${e.kind}')`)}${btn('거절', `action('social_inbox',{id:'${e.id}',decision:'decline'})`)}</span></li>`).join('')}</ul>` : '<p class="muted small">예정된 약속이나 대기 중인 연락 없음</p>'}
+          ${inbox.map(e => `<li><span class="tag">${({ text: '문자', call: '전화', meet: '만남', proposal: e.topic })[e.kind] || e.kind}</span>받은 연락<span class="li-actions">${btn(e.kind === 'call' ? '받기' : '수락', `incoming('${e.id}','${e.kind}')`)}${btn('거절', `action('social_inbox',{id:'${e.id}',decision:'decline'})`)}</span></li>`).join('')}</ul>` : '<p class="muted small">예정된 약속이나 대기 중인 연락 없음</p>'}
         ${pi.elastic ? `<p class="muted small">반응 성향: ${esc(pi.elastic)}</p>` : ''}
         ${relReasons(id)}
         <h3>최근 일</h3>
@@ -266,7 +266,7 @@ function weekResultHtml(before) {
   const extra = mine.filter(m => !results.some(f => f.date === m.date)).map(m => `<div class="wk-row"><span class="wk-res">${m.score[0] > m.score[1] ? '승' : m.score[0] < m.score[1] ? '패' : '무'}</span><span class="wk-main">${esc(m.date.slice(5))} · ${esc(compName(m.competition))}<br><b>vs ${esc(m.opponent)} ${m.score.join(' : ')}</b></span><span class="wk-me">${m.minutes}분 · ${m.stats.goals ? `<b class="gold">${m.stats.goals}골</b> ` : ''}${m.stats.assists ? `<b class="gold">${m.stats.assists}도움</b> ` : ''}평점 ${fmt(m.stats.rating_sum)}</span></div>`).join('');
   const lw = data.body?.last_week;
   const inj = lw?.injuries?.length ? `<p class="bad">부상: ${lw.injuries.map(i => esc(i.detail) + ' (' + esc(i.severity_ko) + ', ' + i.days + '일)').join(', ')}</p>` : '';
-  return `<h2>${esc(before.date)} → ${esc(data.date)}</h2>${rows + extra || '<p class="muted">이번 주는 경기가 없었습니다.</p>'}${inj}
+  return `<h2>${esc(before.date)} → ${esc(data.date)}</h2>${rows + extra || '<p class="muted">이번 주는 경기가 없었습니다.</p>'}${inj}${mine.map(m => legendMatchSummary(m)).join('')}
     <p class="muted small">훈련 ${lw?.sessions ?? 0}회 · 피로 ${fmt(lw?.fatigue_start)}→${fmt(lw?.fatigue_end)} · 능력치 상승 ${Object.keys(data.last?.gains || {}).length}개 항목</p>`;
 }
 function notifications(before) {
@@ -341,8 +341,7 @@ advance = async function () {
   const before = snapshot(data);
   const done = progressPopup();
   trainingCache = null;
-  await action('advance', { play_match: true });
-  done();
+  try { await action('advance', { play_match: true }); } finally { done(); }
   if (data.date === before.date) return;          // 실패(오류 알림은 action이 처리)
   await popup(weekResultHtml(before), 'week');
   await showNotifications(notifications(before));

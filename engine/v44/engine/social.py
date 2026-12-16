@@ -4,6 +4,9 @@ from datetime import date, timedelta
 from pathlib import Path
 import random, json
 from collections import Counter
+import npc_catalogue as npc
+from functools import lru_cache
+from copy import deepcopy
 
 START = date(2018, 7, 1)
 FAMOUS = {'ACT','MOD','SNG','SPM','SPF'}
@@ -15,7 +18,8 @@ def age_on(birth, day):
     b = date.fromisoformat(birth)
     return day.year-b.year-((day.month,day.day)<(b.month,b.day))
 
-def catalogue():
+@lru_cache(maxsize=1)
+def _legacy_catalogue():
     rng = random.Random(4106)
     counts = Counter(); result = {}
     for line in Path(__file__).with_name('social_profiles.txt').read_text().splitlines():
@@ -29,6 +33,12 @@ def catalogue():
         student = group in {'FRD','CIV','FAM'} and age<20
         result[ident] = dict(id=ident,name=name,country=country,residence=country,sex=sex,birth=birthday.isoformat(),appearance=looks,mbti=mbti,fame=fame,wealth=wealth,job='학생' if student else job,future_job=job,career_age=26 if job in {'의사','변호사','약사','수의사'} else 22,group=group,hobbies=rng.sample(HOBBIES.get(group,'음악 게임 스포츠 독서 영화 여행').split(),rng.randint(2,4)),values={'성취':rng.randint(35,85),'안정':rng.randint(45,85) if mbti[-1]=='J' else rng.randint(20,75),'공감':rng.randint(55,90) if mbti[2]=='F' else rng.randint(25,80),'자율':rng.randint(40,90)},skill=rng.randint(60,95),photo_id=ident)
     return result
+
+def catalogue():
+    people = npc.db_catalogue()
+    if people is not None:
+        return people
+    return deepcopy({i:p for i,p in _legacy_catalogue().items() if p['group'] != 'FAM'})
 
 # activity -> (route, eligible groups, fame threshold, minimum cash, cost, hours)
 EVENTS = {
@@ -64,6 +74,7 @@ class SocialState:
     ledger: list = field(default_factory=list)
     referral_offers: dict = field(default_factory=dict)
     economy: dict | None = None
+    story_restricted: bool = False
 
     @property
     def date(self): return date.fromisoformat(self.day)
@@ -73,27 +84,36 @@ class SocialState:
         self.rolls+=1
         return random.Random(self.seed*1000003+self.rolls)
     def profile(self, ident):
-        p = dict((catalogue()|self.club_people)[ident]); age=age_on(p['birth'],self.date)
-        p['age']=age
-        if p['job']=='학생' and age>=p['career_age']: p['job']=p['future_job']
-        elif p['job']=='학생' and age>=18: p['job']='대학생'
-        if p['group']=='FAM': p['country']=self.country; p['residence']=self.country
-        years=max(0,self.date.year-2018)
-        p['wealth']+=years*(max(0,p['wealth']//30) if p['job'] not in {'학생','대학생'} else 0)
+        raw = self.club_people.get(ident)
+        if raw is None:
+            raw = npc.raw_profile(ident)
+            if raw is None:
+                if ident.startswith('FAM'):
+                    raise KeyError(ident)
+                raw = _legacy_catalogue()[ident]
+        p = npc.current_profile(raw, self.date)
+        if p.get('group') == 'FAM':
+            p['country'] = p['residence'] = self.country
+        years = max(0, self.date.year-2018)
+        if p['wealth'] is not None and p.get('job') not in {'학생','대학생'}:
+            p['wealth'] += years * max(0,p['wealth']//30)
         return p
     def register(self, ident, route):
-        self.profile(ident)
+        p = self.profile(ident)
+        if not npc.available(p,self):
+            raise ValueError('스토리 전용 인물입니다')
         if ident not in self.relationships:
             self.relationships[ident] = dict(origin=route, since=self.day, last=self.day, intimacy=60 if ident.startswith('FAM') else 25 if route=='basic' else 5, trust=65 if ident.startswith('FAM') else 20, affinity=20, status='가족' if ident.startswith('FAM') else '지인', active=True)
         self.relationships[ident]['active']=True
     def initialize(self):
         for ident,p in catalogue().items():
-            if p['group']=='FAM' or p['group']=='FRD' and p['country']==self.country: self.register(ident,'basic')
+            if p['group']=='FRD' and p['country']==self.country and npc.available(p,self): self.register(ident,'basic')
         self.languages.setdefault(LANG[self.country],100)
     def set_club(self, people):
         for ident in self.club_people:
             if ident in self.relationships: self.relationships[ident]['active']=False
         for p in people:
+            p = npc.staff_override(p)
             self.club_people[p['id']]=p
             self.register(p['id'],'basic')
     def advance(self, days=1):
@@ -106,25 +126,40 @@ class SocialState:
         if activity=='agent_offer' and (self.potential<75 or 'agent' in self.contracts): return []
         if activity in {'shoot','tv'} and activity not in self.contracts: return []
         if activity=='introduction' and (introducer not in self.relationships or self.relationships[introducer]['intimacy']<35): return []
-        loc=location or self.location or self.country; out=[]
-        for ident,p in catalogue().items():
-            group=p['group']
-            if activity=='introduction':
-                q=self.profile(introducer)
-                if group=='FAM' or not (group==q['group'] or p['residence']==q['residence']): continue
-            elif group not in groups: continue
-            if group in FAMOUS and (not self.first_team or self.fame<max(10,p['fame']-25)): continue
-            if group in {'FRD','CIV'} and abs(age_on(p['birth'],self.date)-self.age)>6: continue
-            if activity=='language' and p['country']!=loc: continue
-            if route=='chance' and p['residence']!=loc: continue
-            if route=='passive' and p['residence']!=loc and self.fame<50: continue
-            if route=='active' and p['residence']!=loc and group!='AGT': continue
-            if activity in {'finance','investment_offer'} and not any(x in p['future_job'] for x in ('자산','투자','금융','회계')) and group=='LAW': continue
-            if activity=='legal' and not any(x in p['future_job'] for x in ('계약','법')): continue
-            key=f'{activity}:{ident}'
-            if self.cooldowns.get(key,'')>self.day: continue
-            out.append(ident)
-        return sorted(out,key=lambda i:(catalogue()[i]['residence']!=loc, -catalogue()[i]['skill'],i))
+        loc = location or self.location or self.country
+        out = []
+        for ident, raw in catalogue().items():
+            if (route != 'passive' and ident in self.relationships) or not npc.available(raw,self):
+                continue
+            p = npc.current_profile(raw,self.date)
+            group = p['group']
+            if activity == 'introduction':
+                q = self.profile(introducer)
+                if group == 'FAM' or not (group == q['group'] or p['residence'] == q['residence']):
+                    continue
+            elif group not in groups:
+                continue
+            if group in FAMOUS and (not self.first_team or self.fame < max(10,p['fame']-25)):
+                continue
+            if p['age'] is None or (group in {'FRD','CIV'} and abs(p['age']-self.age)>6):
+                continue
+            if route == 'active' and p['age'] < 18:
+                continue
+            if activity == 'language' and p['country'] != loc:
+                continue
+            if route == 'chance' and p['residence'] != loc:
+                continue
+            if route == 'passive' and p['residence'] != loc and self.fame < 50:
+                continue
+            if route == 'active' and p['residence'] != loc and group != 'AGT':
+                continue
+            purpose = {'coach_offer':'coach','investment_offer':'finance'}.get(activity,activity)
+            if not (purpose == 'finance' and group == 'BIZ') and not npc.matches_job(p,purpose):
+                continue
+            if self.cooldowns.get(f'{activity}:{ident}','') > self.day:
+                continue
+            out.append(p)
+        return [p['id'] for p in sorted(out,key=lambda p:npc.rank_key(p,loc))]
     def offer(self, activity, **kwargs):
         route=EVENTS[activity][0]; choices=self.candidates(activity,**kwargs); rng=self.rng()
         if route=='chance' and rng.random()>.30: choices=[]
@@ -138,6 +173,7 @@ class SocialState:
         if decision not in {'accept','decline','hold'}: raise ValueError('선택 오류')
         if decision=='hold': return False
         route,_,_,minimum,cost,hours=EVENTS[activity]
+        if decision=='accept' and ((route!='passive' and ident in self.relationships) or not npc.available(self.profile(ident),self)): raise ValueError('현재 탐색 조건 미충족')
         if decision=='accept' and (self.cash<max(minimum,cost) or self.hours_used+hours>6): raise ValueError('시간 또는 비용 부족')
         self.offers.pop(activity); self.cooldowns[f'{activity}:{ident}']=(self.date+timedelta(days=1 if route=='active' else 14)).isoformat()
         if decision=='decline': return False
@@ -148,16 +184,17 @@ class SocialState:
         if activity=='advert': self.contracts['shoot']=ident
         if activity=='broadcast': self.contracts['tv']=ident
         if activity=='language' and self.economy is None:
-            lang=self.profile(ident)['future_job']; self.languages[lang]=min(100,self.languages.get(lang,0)+3)
+            lang=self.profile(ident)['job']; self.languages[lang]=min(100,self.languages.get(lang,0)+3)
         self.log.append(dict(day=self.day,activity=activity,person=ident)); return True
     def interact(self, ident, action='talk', *, cost_hours=1):
-        if ident not in self.relationships: raise ValueError('미등록 관계')
+        if ident not in self.relationships or not self.relationships[ident].get('active'): raise ValueError('미등록 관계')
         if action not in {'talk','hobby','support','conflict','date','breakup'}: raise ValueError('행동 오류')
         r=self.relationships[ident]; p=self.profile(ident)
+        if not npc.available(p,self): raise ValueError('스토리 전용 인물입니다')
         if self.hours_used+cost_hours>6: raise ValueError('시간 부족')
         if action=='date':
-            if p['group']=='FAM' or abs(p['age']-self.age)>3 or (p['age']<18)!=(self.age<18) or r['affinity']<60 or r['intimacy']<50: raise ValueError('교제 조건 미충족')
-            if any(x['status']=='연인' for k,x in self.relationships.items() if k!=ident): raise ValueError('기존 연인 관계')
+            if not romance_allowed(self,p) or abs(p['age']-self.age)>3 or r['affinity']<60 or r['intimacy']<50: raise ValueError('교제 조건 미충족')
+            if any(x['status'] in ('연인','동거','약혼','배우자') for k,x in self.relationships.items() if k!=ident): raise ValueError('기존 연인 관계')
             r['status']='연인'
         if action=='breakup':
             if r['status']!='연인': raise ValueError('연인 관계 아님')
@@ -176,6 +213,13 @@ class SocialState:
     def save(self,path): Path(path).write_text(json.dumps(asdict(self),ensure_ascii=False),encoding='utf-8')
     @classmethod
     def load(cls,path): return cls(**json.loads(Path(path).read_text(encoding='utf-8')))
+
+
+def romance_allowed(state,p):
+    if not npc.available(p,state) or p.get('age') is None:
+        return False
+    enabled = p.get('romance_enabled',p.get('group') in {'FRD','CIV','ACT','MOD','SNG','SPM','SPF'})
+    return bool(enabled) and state.age >= 18 and p['age'] >= max(18,p.get('adult_romance_min_age') or 18)
 
 
 def club_staff(club_id, country, seed=41):
@@ -199,4 +243,4 @@ def club_staff(club_id, country, seed=41):
             if name not in used: used.add(name); break
         age=rng.randint(42,65) if index<3 else rng.randint(30,55); ident=f'CLUB:{club_id}:{index}'
         out.append(dict(id=ident,name=name,country=country,residence=country,sex='F' if i>=len(first)-2 else 'M',birth=f'{2018-age}-07-01',appearance=rng.choice('BCCCD'),mbti=rng.choice(['ESTJ','ENTJ','ISTJ','ENFJ','INTJ','ISFJ']),fame=rng.randint(5,45),wealth=rng.randint(50000,500000) if index else rng.randint(1000000,50000000),job=role,future_job=role,career_age=18,group='CLUB',hobbies=['축구','독서'],values={'성취':rng.randint(50,90)},skill=rng.randint(55,90),photo_id='generated_common'))
-    return out
+    return [npc.staff_override(p) for p in out]

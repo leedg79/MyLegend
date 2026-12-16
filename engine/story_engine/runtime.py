@@ -63,6 +63,7 @@ def start(d, c, m):
     """Called once at career creation for a story-mode save."""
     cat = catalog()
     s = c.social_state()
+    s.story_restricted = True
     if m.get('start_date') and s.date.isoformat() != m['start_date']:
         raise ValueError('스토리 시작일 불일치')
     removed = []
@@ -186,6 +187,8 @@ def tick(d, c):
     _ledger(w, st, c)
     rstate = route.tick(cat, w, st, d, c)
     joined = roster.tick(cat, w, st)
+    from . import db_players
+    db_players.sync(d, w)
     _titles(cat, w, st)
     sch = Scheduler(cat, w, st)
     changed = sch.run()
@@ -288,7 +291,11 @@ def event_view(d, c, eid, preview=False):
         sp = ln.get('speaker')
         if sp not in ('narration', 'extra', None) and sp not in people:
             age = hero_age if sp == 'hero' else (W.World(d, c, cat).person_age(sp) if d and c else None)
-            people[sp] = dict(name=cat.display_name(sp, given), portrait=cg.portrait(cat, sp, age))
+            import npc_catalogue as npc
+            face_id = 'ST_PLAYER' if sp == 'hero' else (cat.characters.get(sp, {}).get('db_player_id') or npc.source_id(sp))
+            if face_id == sp and npc.story_profile('ST_' + sp.upper()):
+                face_id = 'ST_' + sp.upper()
+            people[sp] = dict(name=cat.display_name(sp, given), portrait=cg.portrait(cat, sp, age), face_id=face_id, age=age)
         name = ln.get('name') if sp == 'extra' else (cat.display_name(sp, given) if sp else '')
         if ln.get('tag'):
             name = f'{name} · {ln["tag"]}' if name else ln['tag']
@@ -386,7 +393,19 @@ def act(d, c, body):
             if g.get('mode') == 'exclusive':
                 st['incidents'].setdefault(g['key'], dict(event=eid, at=today))
     st.setdefault('log', []).append([today, eid, st['events'][eid]['state'], kind])
-    tick(d, c)
+    if eid == 'S1_FREEPLAY' and kind == 'complete':
+        st['freeplay'] = True
+        st['relation_transition_pending'] = dict(st.get('relations') or {})
+        st['ended_mode'] = st['mode']
+        st['mode'] = None
+        st['pending'] = []
+        for q in st['quests'].values():
+            if q.get('state') != 'claimed': q['state'] = 'expired'
+        social = c.social_state()
+        social.story_restricted = False
+        c.update_social(social)
+    else:
+        tick(d, c)
     return st['events'][eid]
 
 
@@ -434,14 +453,24 @@ def story_people(d, c):
         jobs[ch] = {'active': '팀 동료', 'coach': '코치'}.get(r.get('status'), r.get('status'))
     w = W.World(d, c, cat, st)
     out = []
+    import npc_catalogue as npc
+    social = d.get("career", {}).get("social", {})
+    represented = {p.get("source_id") for i, p in social.get("club_people", {}).items()
+                   if social.get("relationships", {}).get(i, {}).get("active")}
     for cid, src in first.items():
         ch = cat.characters.get(cid)
         if not ch or cid in ('hero', 'narration') or ch.get('real_player'):
             continue
         rel = (st.get('relations') or {}).get(cid) or {}
-        out.append(dict(id='STORY:' + cid, character=cid, name=cat.display_name(cid), original=ch.get('name_original'),
+        if npc.source_id(cid) in represented:
+            continue
+        raw = npc.story_profile(npc.source_id(cid))
+        profile = npc.current_profile(raw,w.today) if raw else {}
+        out.append(dict(id='STORY:' + cid, character=cid, source_id=npc.source_id(cid),
+                        photo_id=profile.get('photo_id'), db_name=profile.get('name'), age=profile.get('age'),
+                        name=profile.get('name') or cat.display_name(cid), original=ch.get('name_original'),
                         name_ko=ch.get('name_ko'), category=ch.get('category') or '지인', role=ch.get('role'),
-                        job=jobs.get(cid), status=rel.get('status') or ((st.get('people') or {}).get(cid) or {}).get('status'),
+                        job=jobs.get(cid) or profile.get('job'), status=rel.get('status') or ((st.get('people') or {}).get(cid) or {}).get('status'),
                         since=src, portrait=cg.portrait(cat, cid, w.person_age(cid)).get('file')))
     order = ['가족', '구단', '선수', '친구', '전문가', '지인']
     out.sort(key=lambda x: (order.index(x['category']) if x['category'] in order else 9, x['name']))

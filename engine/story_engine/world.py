@@ -81,7 +81,7 @@ class World:
                     opp = parts[4] if home else parts[3]
             score = r.get('score') or [None, None]
             apps = st.get('appearances') or 1
-            out.append(dict(date=r['date'], season=r.get('season'), competition=r.get('competition'), club=r.get('club'),
+            out.append(dict(fixture_id=fid, minutes=r.get('minutes',0), date=r['date'], season=r.get('season'), competition=r.get('competition'), club=r.get('club'),
                             opponent=opp, home=home, stage=stage, team=score[0], opp=score[1],
                             goals=st.get('goals', 0), assists=st.get('assists', 0), key_pass=st.get('key_pass', 0),
                             dribble_success=st.get('dribble_success', 0), shots=st.get('shots', 0), on_target=st.get('on_target', 0),
@@ -178,7 +178,9 @@ class World:
 
     def person_age(self, person):
         c = self.cat.characters.get(person) or {}
-        birth = c.get('birth')
+        import npc_catalogue as npc
+        profile = npc.story_profile(npc.source_id(person)) or {}
+        birth = profile.get('birth') or profile.get('birth_date') or c.get('birth')
         if birth:
             try:
                 b = date.fromisoformat(birth)
@@ -196,6 +198,9 @@ def _first(rows):
 
 def evaluate(cond, w):
     t = cond.get('type')
+    if t in ("s1_trigger", "s1_quest"):
+        from . import s1
+        return (s1.trigger if t == "s1_trigger" else s1.objective)(cond,w)
     f = HANDLERS.get(t)
     if f is None:
         return Result(None, None, f'해석 불가 조건 {t}')

@@ -2,7 +2,7 @@
 Yearly sandbox; public club/NT selection uses observed reports, not actual OVR/PA.
 """
 from pathlib import Path
-import sys, sqlite3
+import sys
 from dataclasses import dataclass, field
 from collections import defaultdict, Counter
 from random import Random
@@ -19,11 +19,11 @@ from retirement_policy import Floors, CareerPeak
 from scouting import ScoutReport, observe, decision_score, role_key, stable_rng
 from tactics import SHAPES
 from engine import simulate
-DB=Path(__file__).parent/'v44/world_real.sqlite'
+from world_db import DB, read_db
 
 @lru_cache(None)
 def metadata():
-    with sqlite3.connect(DB) as db:
+    with read_db(DB) as db:
         info={r[0]:r[1:] for r in db.execute('select c.id,c.reputation,l.strength,l.id from club c join league l on c.league_id=l.id')}
         people={r[0]:r[1:] for r in db.execute('select id,name,nation from player')}
     return info,people

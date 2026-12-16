@@ -1,6 +1,7 @@
 """Stable contact graph; only accepted meetings create protagonist relationships."""
 from datetime import timedelta
 from functools import lru_cache
+import npc_catalogue as npc
 import random
 
 # purpose: eligible group, occupation keywords, minimum fame, first-team requirement
@@ -15,8 +16,11 @@ PURPOSES = {
     'social': (None, (), 0, False),
 }
 
-@lru_cache(maxsize=1)
 def network():
+    return _network(npc.signature())
+
+@lru_cache(maxsize=2)
+def _network(signature):
     from social import catalogue
     people = catalogue()
     graph = {i: set() for i in people}
@@ -30,7 +34,7 @@ def network():
         if p['group']=='AGT':
             for group, words, _, _ in PURPOSES.values():
                 if not group: continue
-                pool=[j for j,q in people.items() if q['group']==group and (not words or any(w in q['future_job'] for w in words))]
+                pool=[j for j,q in people.items() if q['group']==group and (not words or any(w in q.get('job','') for w in words))]
                 pool.sort(key=lambda j: (people[j]['country']!=p['country'],j))
                 for j in pool[:2]: graph[i].add(j); graph[j].add(i)
     return {i:frozenset(v) for i,v in graph.items()}
@@ -51,15 +55,15 @@ def candidates(state, introducer, purpose='social'):
         contacts=[i for i,p in people.items() if p['country']==state.club_people[introducer]['country']]
     result=[]
     for i in contacts:
-        p=people[i]; g=p['group']
-        if i in state.relationships or g=='FAM' or group and g!=group: continue
-        if words and not any(w in p['future_job'] for w in words): continue
+        p=npc.current_profile(people[i],state.date); g=p['group']
+        if i in state.relationships or not npc.available(p,state) or g=='FAM' or group and g!=group: continue
+        if words and (p['age'] is None or p['age']<18 or not npc.matches_job(p,{'trainer':'coach','doctor':'injury','lawyer':'legal'}.get(purpose,purpose))): continue
         if g in FAMOUS and (not state.first_team or state.fame<max(10,p['fame']-25)): continue
         if g in {'CIV','FRD'} and abs(age_on(p['birth'],state.date)-state.age)>6: continue
         if state.cooldowns.get('referral:'+i,'')>state.day: continue
-        if p['country']!=loc and not agent and state.fame<50: continue
+        if p['residence']!=loc and not agent and state.fame<50: continue
         result.append(i)
-    return sorted(result,key=lambda i:(people[i]['country']!=loc,-people[i]['skill'],i))
+    return sorted(result,key=lambda i:npc.rank_key(npc.current_profile(people[i],state.date),loc))
 
 def offer(state, introducer, purpose='social'):
     if state.referral_offers: return []

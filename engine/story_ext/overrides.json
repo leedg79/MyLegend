@@ -59,19 +59,19 @@
  },
  "fixed_matches": {
   "apply": true,
-  "ignore_fields": [
-   "starts",
-   "enter_minute",
-   "timeline"
-  ],
+  "ignore_fields": [],
   "set": {
    "LP03b": {
     "hero": {
-     "dribbles": 4,
-     "shots_on_target": 5
+     "dribbles": 5,
+     "shots_on_target": null
     }
    },
+   "LP01d_2": {
+    "hero": {"starts": false, "enter_minute": null, "goals": 1}
+   },
    "copa_final": {
+    "hero": {"goals": 3},
     "event_id": "LP17",
     "title": {
      "id": "little_prince",

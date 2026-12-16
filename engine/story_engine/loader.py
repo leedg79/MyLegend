@@ -30,7 +30,7 @@ KNOWN_CONDITIONS = {
     # engine facts used by signal bindings / alternatives / quests
     'story_started', 'hero_match', 'cup_eliminated', 'scored_and_lost', 'club_goals', 'transferred',
     'appearance_count', 'award', 'npc_state', 'competition_stage_reached', 'incident_done', 'promotion', 'seasons_completed',
-    'unsupported',
+    'unsupported', 's1_trigger', 's1_quest',
     # V38 (story v10)
     'date_after', 'date_before', 'any_of', 'season_month_after', 'season_done', 'season_apps', 'route_offered',
     'event_done_days', 'q_auto', 'q_sum', 'q_apps', 'q_single', 'q_last', 'q_cup_won', 'q_league_rank',
@@ -143,6 +143,8 @@ class Catalog:
         self._apply_overrides()
         self.quests = {q['id']: q for q in self.quest_doc.get('quests', [])}
         self._apply_v10()
+        from .s1 import configure
+        configure(self, self._opt("config/s1_v2_schedule.json", {}), self._opt("config/s1_v2_quests.json", {}))
         self.group_of = {}
         for g in self.duplicates.get('groups', []):
             for m in g['members']:

@@ -1,7 +1,6 @@
 """Read-only screen data adapter for V44. No simulation or save mutation."""
 from copy import deepcopy
-from pathlib import Path
-import csv, sqlite3
+import csv
 from dataclasses import asdict
 from performance import summary
 from role_growth import score
@@ -48,8 +47,8 @@ def asset_view(career):
     return dict(currency='EUR',krw_per_eur=KRW_PER_EUR,cash=s.cash,economy_enabled=s.economy is not None,annual_salary=e.annual_salary,contract=deepcopy(e.contract),investments=deepcopy(e.investments),house=deepcopy(e.house),cars=deepcopy(e.cars),staff=deepcopy(e.staff),ads=deepcopy(e.ads),ledger=deepcopy(s.ledger))
 
 def roster_view(db,club_id):
-    with sqlite3.connect(Path(db).resolve().as_uri()+'?mode=ro',uri=True) as c:
-        c.row_factory=sqlite3.Row
+    from world_db import read_db
+    with read_db(db, rows=True) as c:
         return [dict(r) for r in c.execute('SELECT id,name,nation,start_age,club_id,tier,positions,ovr FROM initial_player WHERE club_id=? ORDER BY tier,ovr DESC,id',(club_id,))]
 
 def photo_index(manifest):

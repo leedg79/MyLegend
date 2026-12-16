@@ -117,10 +117,16 @@
     const cgFile = view.cg?.[0]?.files?.[0];
     if (cgFile) P.cg = await imgURL(cgFile);
     P.faces = {};
-    for (const [id, p] of Object.entries(view.people || {})) if (p.portrait?.file) P.faces[id] = await imgURL(p.portrait.file);
+    P.cast = new Map();
+    for (const [id, p] of Object.entries(view.people || {})) {
+      P.faces[id] = (p.portrait?.file && await imgURL(p.portrait.file)) || await legendFaces.url(p.face_id || id, p.age);
+    }
+    if (!P.faces.hero) P.faces.hero = await legendFaces.url('ST_PLAYER', data?.player?.age);
     let el = document.getElementById('storyPlayer');
     if (!el) { el = document.createElement('div'); el.id = 'storyPlayer'; document.body.appendChild(el); }
     el.className = 'story-player';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
     skip(); draw();
   }
   // screens limited to a branch ("only": ["c1:2"]) show only after that pick
@@ -129,14 +135,22 @@
   function nextIndex(from) { let j = from + 1; while (j < P.v.screens.length && !visible(P.v.screens[j])) j++; return j; }
   function lineHTML(line) {
     const narr = !line.speaker || line.speaker === 'narration';
-    const face = !narr && line.speaker !== 'extra' ? (P.faces[line.speaker] ? `<img src="${P.faces[line.speaker]}" alt="">` : sil()) : (line.speaker === 'extra' ? sil() : '');
-    return `<div class="st-line ${narr ? 'narr' : ''}">${face ? `<div class="st-face">${face}</div>` : ''}<div>${line.name ? `<b>${esc(line.name)}</b>` : ''}<p>${esc(line.text)}</p>${line.original ? `<p class="st-orig">${esc(line.original)}</p>` : ''}</div></div>`;
+    return `<div class="st-line ${narr ? 'narr' : ''}"><div>${line.name ? `<b>${esc(line.name)}</b>` : ''}<p>${esc(line.text)}</p>${line.original ? `<p class="st-orig">${esc(line.original)}</p>` : ''}</div></div>`;
+  }
+  function castHTML(lines) {
+    const speakers = lines.filter(l => l.speaker && l.speaker !== 'narration');
+    const key = l => l.speaker === 'extra' ? 'extra:' + (l.name || '') : l.speaker;
+    for (const l of speakers) P.cast.set(key(l), { id: l.speaker, name: P.v.people?.[l.speaker]?.name || l.name || '등장인물' });
+    if (P.cast.size === 1 && !P.cast.has('hero') && P.v.people?.hero) P.cast.set('hero', {id:'hero', name:P.v.people.hero.name});
+    const active = new Set(speakers.map(key));
+    const cast = [...P.cast.entries()].sort(([a],[b]) => a === 'hero' ? -1 : b === 'hero' ? 1 : 0);
+    return `<div class="st-cast ${cast.length > 2 ? 'multi' : ''}">${cast.map(([k,p]) => `<figure class="st-portrait ${active.has(k) ? 'speaking' : ''}">${P.faces[p.id] ? `<img src="${esc(P.faces[p.id])}" alt="${esc(p.name)}">` : sil()}<figcaption>${esc(p.name)}</figcaption></figure>`).join('')}</div>`;
   }
   function draw() {
     const el = document.getElementById('storyPlayer');
     if (!P) { el?.remove(); return; }
     const s = P.v.screens[P.i];
-    if (s?.scene) P.scene = s.scene;
+    if (s?.scene && s.scene !== P.scene) { P.scene = s.scene; P.cast.clear(); }
     const lines = P.reply ? P.reply : (s?.lines || []);
     const atChoice = !P.reply && s?.choice && !P.picked[s.choice.id + ':*'];
     const last = !atChoice && nextIndex(P.i) >= P.v.screens.length;
@@ -144,9 +158,10 @@
     const shown = P.v.screens.filter(visible).length, at = P.v.screens.slice(0, P.i + 1).filter(visible).length;
     el.innerHTML = `<div class="st-stage" ${P.cg ? `style="background-image:url('${P.cg}')"` : ''}>
       <div class="st-top"><span>${esc(P.v.title)} <small>${esc(P.v.event_id)}${P.scene ? ' · ' + esc(P.scene) : ''}${P.v.preview ? ' · 미리보기' : ''}</small></span><button onclick="legendStory.close()">✕</button></div>
+      ${castHTML(lines)}
       <div class="st-box" onclick="${atChoice ? '' : 'legendStory.next()'}"><div class="st-lines">${lines.map(lineHTML).join('')}</div>${choices}
         <div class="st-foot"><small>${at}/${shown}</small>${atChoice ? '' : `<small>${last ? (P.v.preview ? '끝' : '눌러서 완료') : '눌러서 계속 ›'}</small>`}</div></div></div>`;
-    el.querySelector('.st-lines')?.scrollTo?.(0, 1e6);
+    el.querySelector('.st-box')?.scrollTo?.(0, 0);
   }
   async function next() {
     if (P.reply) { P.reply = null; }
@@ -171,11 +186,11 @@
   // 스토리 모드에는 관계 수치가 없다: 분류별 고정 거리에 점선 테두리로 두고, 누르면 인물 정보만 보여 준다.
   const STORY_RING = { 가족: 82, 구단: 62, 선수: 62, 친구: 55, 전문가: 40, 지인: 45 };
   const SIL = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#293747"/><circle cx="60" cy="42" r="23" fill="#8494a5"/><path d="M14 120v-12a46 46 0 0 1 92 0v12z" fill="#8494a5"/></svg>');
-  const storyFace = (p, cls) => `<img class="${cls}" src="${SIL}" ${p.portrait ? `data-story-img="${esc(p.portrait)}"` : ''} alt="">`;
+  const storyFace = (p, cls) => `<img class="${cls}" src="${SIL}" data-story-img="${esc(p.portrait || '')}" data-story-face="${esc(p.source_id || p.character || p.id)}" data-story-age="${esc(p.age ?? '')}" alt="">`;
   async function hydrateStoryFaces() {
     for (const img of document.querySelectorAll('img[data-story-img]:not([data-done])')) {
       img.dataset.done = '1';
-      const u = await legendStoryFiles.url(img.dataset.storyImg).catch(() => null);
+      const u = (img.dataset.storyImg && await imgURL(img.dataset.storyImg)) || await legendFaces.url(img.dataset.storyFace, img.dataset.storyAge ? Number(img.dataset.storyAge) : undefined);
       if (u) img.src = u;
     }
   }

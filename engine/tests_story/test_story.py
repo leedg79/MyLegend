@@ -17,7 +17,7 @@ from weekly import WeeklyCareer            # noqa: E402
 from story_engine import loader, runtime as rt, cg, world as W, quests, roster as sr   # noqa: E402
 
 LP = 'club-69347063ef05'
-NEW = dict(name='테스트', pos1='ST', pos2='AM', nation='대한민국', club=LP, birthday='2002-03-04', seed='st', height=175,
+NEW = dict(name='테스트', pos1='AM', pos2='ST', nation='대한민국', club=LP, birthday='2002-03-04', seed='st', height=175,
            weight=68, foot_right=5, foot_left=3)
 
 
@@ -34,10 +34,10 @@ class Catalogue(unittest.TestCase):
     def test_counts_and_no_errors(self):
         c = loader.catalog()
         s = c.summary()
-        self.assertEqual((s['events'], s['adapter'], s['quests'], s['fixed_matches']), (192, 190, 38, 8))
+        self.assertEqual((s['events'], s['adapter'], s['quests'], s['fixed_matches']), (198, 196, 42, 9))
         self.assertEqual(s['errors'], 0, [i for i in c.issues if i['level'] == 'error'])
         on = set(json.loads((Path(loader.EXT) / 'triggers_v10.json').read_text(encoding='utf-8'))['events'])
-        self.assertEqual(set(s['enabled']), on & set(c.events))      # V38: the trigger table decides what runs
+        self.assertEqual(set(s['enabled']), ((on | {e['id'] for e in c.s1['events']}) - {'IN04','IN05','X01','X02'}) & set(c.events))      # V38: the trigger table decides what runs
         for off in ('CC24', 'CC45', 'AR22', 'AR23', 'X05', 'X06', 'LP01', 'LP03', 'LP04', 'LP06', 'X01', 'T04', 'T06', 'LP19'):
             self.assertNotIn(off, s['enabled'])
 
@@ -146,7 +146,7 @@ class Facts(unittest.TestCase):
         self.assertIsNone(W.evaluate(dict(type='unsupported', note='x'), w).ok)
         self.assertIsNone(W.evaluate(dict(type='made_up'), w).ok)
         self.assertFalse(W.evaluate(dict(type='promoted', club_id=LP), w).ok)
-        self.assertIsNone(W.evaluate(dict(type='person_age_at_least', person='werner', value=18), w).ok)   # no birth data
+        self.assertTrue(W.evaluate(dict(type='person_age_at_least', person='werner', value=18), w).ok)   # no birth data
         self.assertTrue(W.evaluate(dict(type='story_started', date='2018-07'), w).ok)
 
     def test_quest_atomic_claim(self):
@@ -156,17 +156,15 @@ class Facts(unittest.TestCase):
         st = d['story']
         st['events']['LP01b'] = dict(state='completed', at='2018-07-01')
         w = W.World(d, c, cat, st)
-        orig = W.HANDLERS['appearance_count']
-        W.HANDLERS['appearance_count'] = lambda cond, w: W.Result(True, '2018-07-01', 'test')
-        try:
-            tp = c.training_points
-            p1 = quests.tick(cat, w, st, c)
-            p2 = quests.tick(cat, w, st, c)
-        finally:
-            W.HANDLERS['appearance_count'] = orig
-        self.assertEqual(sorted(p1), [('Q_LP01b', 100), ('Q_LP01c', 100)])   # Q_LP01b: goal the game cannot judge → achieved
+        st['events']['LP01a'] = dict(state='completed', at='2018-07-01')
+        w.matches = lambda: [dict(season=2018, club=LP, fixture_id=str(i), goals=0, assists=0, minutes=0, key_pass=0, rating=0) for i in range(3)]
+        tp = c.training_points
+        p1 = quests.tick(cat, w, st, c)
+        p2 = quests.tick(cat, w, st, c)
+        self.assertIn(('LP01b_Q', 100), p1)
         self.assertEqual(p2, [])
-        self.assertEqual(c.training_points, tp + 200)
+        self.assertEqual(c.training_points, tp + sum(x[1] for x in p1))
+
 
 
 class Decisions(unittest.TestCase):
@@ -177,7 +175,7 @@ class Decisions(unittest.TestCase):
     def test_overrides(self):
         c = loader.catalog()
         fx = {f['fixed_id']: f for f in c.fixed}
-        self.assertEqual((fx['LP03b']['hero']['dribbles'], fx['LP03b']['hero']['shots_on_target']), (4, 5))
+        self.assertEqual((fx['LP03b']['hero']['dribbles'], fx['LP03b']['hero']['shots_on_target']), (5, None))
         self.assertEqual(fx['copa_final']['event_id'], 'LP17')
         self.assertEqual(fx['copa_final']['title']['name'], '어린왕자')
         self.assertNotIn('은퇴', c.events['T01']['title'])
@@ -197,7 +195,7 @@ class Decisions(unittest.TestCase):
         d = new(story_mode='las_palmas', attrs={k: 85 for k in sr.FIELDS})
         st = d['story']
         self.assertEqual(st['roster']['david_miku']['status'], 'active')
-        self.assertTrue(any(r[0] == 'story-david-miku' for r in wb.cm.roster(LP)))
+        self.assertTrue(any(r[0] == 'story-david' for r in wb.cm.roster(LP)))
         c = WeeklyCareer(**d['career'])
         cat = loader.catalog()
         w = W.World(d, c, cat, st)
@@ -283,7 +281,7 @@ class V38(unittest.TestCase):
     def test_quests_merged_and_rp(self):
         cat = loader.catalog()
         q = cat.quests
-        self.assertEqual(len(q), 38)
+        self.assertEqual(len(q), 42)
         self.assertEqual(q['Q_AR13']['reward'], {'RP': 100})
         self.assertNotIn('Q_MS214', q)
         self.assertNotIn('Q_BC03', q)

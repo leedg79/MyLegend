@@ -1,5 +1,6 @@
 """V35 P0 tests (CPython): python3 -m unittest tests35.test_v35 (run from engine/)."""
 import sys, os, json, copy, unittest
+from unittest.mock import patch
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [HERE, os.path.join(HERE, 'v44', 'engine')]
 import web_bridge as wb
@@ -92,12 +93,12 @@ class Game(unittest.TestCase):
             self.assertEqual(fc['sessions'], lw['sessions'])
 
     def test_forced_injury_flow(self):
-        old = dict(ie.NORM)
-        ie.NORM.update(match=1e-6, training=1e-6)       # every activity injures
-        try:
+        # A long injury is required for the active-injury assertions below.
+        # Random short injuries can legitimately heal before the week ends.
+        injury = dict(severity='moderate', severity_ko='중간', part='knee', part_ko='무릎',
+                      type='ligament', type_ko='인대 손상', detail='무릎 인대 손상', base_days=14, days=14)
+        with patch.object(ie, 'activity_p', return_value=1.0), patch.object(ie, 'draw', return_value=injury):
             st, txt, _ = wb.post('advance', '{}')
-        finally:
-            ie.NORM.update(old)
         self.assertEqual(st, 200, txt)
         d = wb._state
         lw = d['body']['last_week']
@@ -117,10 +118,13 @@ class Game(unittest.TestCase):
         self.assertEqual(s.injury_days, d['body']['current']['remaining'])
         self.assertEqual(sum(d['body']['parts'].values()), len(lw['injuries']))
         # heal: weeks pass, the injury closes and moves to history
-        for _ in range(60):
-            if not d['body']['current']:
-                break
-            wb.post('advance', '{}'); d = wb._state
+        with patch.object(ie, 'activity_p', return_value=0.0):
+            for _ in range(60):
+                if not d['body']['current']:
+                    break
+                st, txt, _ = wb.post('advance', '{}')
+                self.assertEqual(st, 200, txt)
+                d = wb._state
         self.assertIsNone(d['body']['current'])
         self.assertEqual(d['body']['history'][-1]['id'], inj['id'])
         self.assertFalse(WeeklyCareer(**d['career']).social_state().injured)
@@ -179,18 +183,24 @@ class Queries(unittest.TestCase):
         d = wb._state
         c = WeeklyCareer(**d['career'])
         s = c.social_state()
-        pid = next(i for i, r in s.relationships.items() if r.get('active') and r.get('status') == '가족')
+        candidates = sorted(i for i, r in s.relationships.items()
+                            if r.get('active') and s.profile(i).get('group') == 'FRD'
+                            and r.get('trust', 0) >= 5 and r.get('intimacy', 0) >= 3)
+        self.assertTrue(candidates, 'No active friend NPC in current catalogue')
+        pid = candidates[0]
         before = dict(s.relationships[pid])
         sw.state(d)['appointments'].append(dict(id='test-ap', person=pid, topic='lunch', week=c.week, status='booked', bond=None))
         wb._text = json.dumps(d)
-        wb.post('advance', '{}')
-        wb.post('advance', '{}')
+        self.assertEqual(wb.post('advance', '{}')[0], 200)
+        self.assertEqual(wb.post('advance', '{}')[0], 200)
         d = wb._state
         a = next(x for x in sw.state(d)['appointments'] if x['id'] == 'test-ap')
         self.assertEqual(a['status'], 'missed')
-        self.assertIn('penalized', a)
+        self.assertEqual(a['penalized'], dict(intimacy=-3, trust=-5))
+        events = sw.state(d)['people'][pid]['events']
+        self.assertEqual(sum(e['kind'] == 'appointment_missed' for e in events), 1)
         after = WeeklyCareer(**d['career']).social_state().relationships[pid]
-        self.assertLess(after['trust'], before['trust'] + .5)
+        self.assertLess(after['trust'], before['trust'])
 
 
 class Migration(unittest.TestCase):

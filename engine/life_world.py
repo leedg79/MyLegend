@@ -1,18 +1,24 @@
 """V19 protagonist life bridge; original V44 economy remains authoritative."""
 import math
 from economy import state,save,staff_fee,HOUSE,CITY,CARS,eur
-from social import EVENTS, catalogue
+from social import EVENTS
+from npc_catalogue import matches_job
 import social_world as sw
 
 ACTIVITIES={'cafe':'카페','shopping':'쇼핑','hobby':'취미 활동','spectator':'경기 관람','club_event':'구단 행사','travel':'여행','coach':'트레이너 탐색','injury':'의료진 탐색','legal':'법률 전문가 탐색','finance':'자산관리사 탐색','language':'언어 교사 탐색','nutrition':'영양 상담'}
 PASSIVE={'interview':'인터뷰','broadcast':'방송','party':'파티','charity':'자선 행사','advert':'광고 촬영','investment_offer':'투자 상담','coach_offer':'코치 제안','contact':'유명인 연락'}
-WORDS={'coach':('DOC',('트레이닝','체력관리','운동생리')),'medical':('DOC',('의학','정형외과','재활')),'legal':('LAW',('계약','법')),'manager':('LAW',('자산','투자','금융','회계')),'mentor':('CLUB',())}
+ROLE_GROUP = {'coach':'DOC','medical':'DOC','legal':'LAW','manager':'LAW','mentor':'CLUB','tutor':'TUT'}
+ROLE_PURPOSE = {'medical':'injury','manager':'finance'}
 def eligible(p,role):
-    if role=='tutor':return p['group']=='TUT' and p['age']>=18
-    g,words=WORDS[role];return p['age']>=18 and p['group']==g and (not words or any(x in p['future_job'] for x in words))
-def grade(p):return 'A' if p['skill']>=85 else 'B' if p['skill']>=72 else 'C'
+    return (p.get('age',0) >= 18 and p['group'] == ROLE_GROUP[role]
+            and matches_job(p,ROLE_PURPOSE.get(role,role)))
+def grade(p):
+    skill = p.get('skill')
+    return None if skill is None else 'A' if skill>=85 else 'B' if skill>=72 else 'C'
 def person_options(s,role):
-    return [dict(id=i,name=p['name'],job=p['job'],grade=grade(p)) for i,r in s.relationships.items() if r.get('active') and eligible(p:=s.profile(i),role)]
+    return [dict(id=i,name=p['name'],job=p['job'],grade=grade(p))
+            for i,r in s.relationships.items() if r.get('active')
+            and eligible(p:=s.profile(i),role) and (role in ('tutor','manager') or grade(p) is not None)]
 def public(d,c):
     s=c.social_state();e=state(s);w=sw.state(d);reserved=sum(sw.TOPICS[a['topic']][1] for a in w['appointments'] if a['week']==c.week and a['status']=='booked')
     return dict(hours_left=max(0,6-s.hours_used-reserved),happiness=round(e.happiness,1),stress=round(e.stress,1),status=round(e.status,1),arrears=round(e.arrears,2),staff=e.staff,tutor=e.tutor,training_multiplier=e.training_multiplier(),medical_effect=e.medical_effect(),staff_options={r:person_options(s,r) for r in ('coach','medical','legal','manager','tutor')},manager=d.get('life_manager'),activities=[dict(key=k,name=v,cost=EVENTS[k][4],hours=EVENTS[k][5]) for k,v in ACTIVITIES.items()],offers=[dict(activity=k,label=ACTIVITIES.get(k,PASSIVE.get(k,k)),id=i,name=s.profile(i)['name'],job=s.profile(i)['job']) for k,ids in s.offers.items() if k in ACTIVITIES or k in PASSIVE for i in ids],referrals=[dict(id=i,name=s.profile(i)['name'],job=s.profile(i)['job'],purpose=a['purpose']) for i,a in s.referral_offers.items()],homes=[dict(grade=g,price=eur(p),monthly=eur(m)) for g,(p,m) in HOUSE.items()],cities=CITY,cars=[dict(model=k,grade=g,price=eur(p)) for k,(g,p) in CARS.items()],staff_fees={g:staff_fee(e.annual_salary,g) for g in 'ABC'},languages=s.languages)
@@ -45,7 +51,7 @@ def act(d,c,action,b):
         if role=='manager':d['life_manager']=i
         elif role=='tutor':
             if e.tutor:raise ValueError('기존 교사 계약 종료 필요')
-            e.hire_tutor(s,i,p['future_job'])
+            e.hire_tutor(s,i,p['job'])
         else:
             if role in e.staff:raise ValueError('기존 계약 종료 필요')
             if s.cash<staff_fee(e.annual_salary,g)/12:raise ValueError('첫 달 급여 부족')

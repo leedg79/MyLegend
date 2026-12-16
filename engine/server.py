@@ -1,5 +1,5 @@
 """Local single-player HTTP bridge; V44 source is read-only."""
-import json, sys, math, threading, sqlite3, argparse
+import json, sys, math, threading, argparse
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from dataclasses import asdict
@@ -21,7 +21,7 @@ import reward_growth as rg
 from scheduled_growth import advance_week as scheduled_week
 from datetime import timedelta
 from scouting_bridge import refresh as refresh_scouting, public_view as scouting_view
-DB=ROOT/'v44'/'world_real.sqlite'
+from world_db import DB
 CLUB='club-09c58af5e0ed'
 SAVE=ROOT/'save.json'
 LOCK=threading.RLock()
@@ -62,7 +62,20 @@ def mutate(d,action,b):
         bw.apply_injury_to_social(c,dict(injury_days=(d['body']['current'] or {}).get('remaining',0)))
         play=b.get('play_match',True) is True and selected and not c.social_state().injured
         if not play:cm.market_state(d,c)['selected']=False
-        matches=comp.advance(d,c,tier,play,c.social_state().date+timedelta(days=7),item_effects=rg.effects(d))
+        from story_engine.positions import secondary_available
+        match_c = c
+        if not selected and secondary_available(d) and not c.social_state().injured and b.get('play_match', True) is True:
+            from copy import deepcopy
+            alt = deepcopy(c)
+            alt.position, alt.slot = 'ST', 9
+            # Reuse existing selection on a trial state; do not overwrite primary scouting or tier.
+            trial = deepcopy(d)
+            trial['career_market']['scout_cache'] = {}
+            alt_tier, alt_selected = cm.selection(trial, alt)
+            if alt_selected and alt_tier == tier:
+                match_c, play = alt, True
+                cm.market_state(d,c)['selected'] = True
+        matches=comp.advance(d,match_c,tier,play,c.social_state().date+timedelta(days=7),item_effects=rg.effects(d))
         run=bw.finish(d,c,run,matches)
         types=run['attended']
         d['last']=scheduled_week(c,matches,training_sessions=len(types),roster_tier=tier,session_types=types,shop_multiplier=mult,injury_days=run['injury_days'],session_scale=tplan.SESSION_SCALE)
