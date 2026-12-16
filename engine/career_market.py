@@ -4,10 +4,8 @@ No historical real-player match records are invented.
 """
 from dataclasses import asdict
 from functools import lru_cache
-from contextlib import closing
 from statistics import mean
 from pathlib import Path
-import sqlite3
 from scouting import ScoutReport, observe, decision_score, role_key, grade, stable_rng, discovery_probability, club_capability
 from market import (MarketInput, market_value, FanMarket, fan_value, registration_probability, ClubFinance, Investment, Negotiation, contract_quote, salary_budget, signing_quote, sponsor_quote, win_revenue)
 from economy import state, save, club_budget
@@ -16,17 +14,17 @@ from wage_policy import renewal_reasons
 from role_growth import score as true_score
 from engine import FIELDS
 from roster_management import market_open
-DB=Path(__file__).parent/'v44/world_real.sqlite'
+from world_db import DB, read_db
 COUNTRIES={'ENG':'EN','ESP':'ES','GER':'DE','ITA':'IT','FRA':'FR','NED':'NL','POR':'PT','SCO':'SC','TUR':'TR','KOR':'KR'}
 # Prototype slot rule only for Spain; other leagues have no verified registration rule here.
 EU={'Spain','France','Germany','Italy','Portugal','Netherlands','Belgium','Croatia','Poland','Austria','Denmark','Sweden','Finland','Ireland','Greece','Romania','Bulgaria','Hungary','Czech Republic','Slovakia','Slovenia','Estonia','Latvia','Lithuania','Luxembourg','Malta','Cyprus'}
 @lru_cache(maxsize=1)
 def clubs():
-    with closing(sqlite3.connect(DB)) as db:
+    with read_db(DB) as db:
         return {r[0]:dict(id=r[0],name=r[1],league=r[2],rep=r[3],strength=r[4]) for r in db.execute('select c.id,c.name,c.league_id,c.reputation,l.strength from club c join league l on c.league_id=l.id where l.active=1')}
 @lru_cache(maxsize=512)
 def roster(club):
-    with closing(sqlite3.connect(DB)) as db:
+    with read_db(DB) as db:
         return db.execute('select id,name,nation,start_age,tier,positions,attrs from initial_player where club_id=?',(club,)).fetchall()
 def relevant(positions,role):
     r=role_key(role); p={role_key(x) for x in positions.split(',')}
@@ -56,9 +54,14 @@ def competitor_scores(club,role,tier,quality):
         observe(report,dict(zip(FIELDS,attrs)),0)
         out.append(decision_score(report,50,50,85,55,50))
     return sorted(out,reverse=True)
+def rotation_probability(trust):
+    # Existing 18% at the default trust (65); bounded linear adjustment.
+    return max(.05,min(.30,.18+(trust-65)*.002))
+
 def selection(d,c):
     m=market_state(d,c);r,_,q=scouting_for(m,c,c.social_club_id)
-    tier=m['tier']; recent=r.form; score=decision_score(r,recent,50,85,65,min(100,c.social_state().fame+30))
+    from coach_match import trust
+    tier=m['tier']; recent=r.form; score=decision_score(r,recent,50,85,trust(d,c.social_club_id),min(100,c.social_state().fame+30))
     # One level per review; initial DB peers are observed snapshots, not true OVR.
     if c.week and c.week%8==0 and tier<2:
         next_scores=competitor_scores(c.social_club_id,c.position,('youth','reserve','first')[tier+1],q)
@@ -66,8 +69,16 @@ def selection(d,c):
         call=decision_score(r,recent,50,85,65,40,'callup')
         if call>=threshold:
             tier+=1;m['tier']=tier;m['events'].append({'week':c.week,'text':'상위 선수단 콜업'})
-    scores=competitor_scores(c.social_club_id,c.position,('youth','reserve','first')[tier],q)
-    selected=not c.social_state().injured and (not scores or score>=scores[min(2,len(scores)-1)] or stable_rng('rotation',c.week).random()<.18)
+    from selection_retirement import choose_ranked
+    # Compare ability first, then make a single independent trust-gap draw.
+    club=c.social_club_id
+    npc_trust=d.get('npc_coach_trust',{}).get(club,{})
+    candidates=[('hero',true_score(c.attributes,c.position),trust(d,club))]
+    for ident,_,_,_,t,positions,attrs in roster(club):
+        if t==('youth','reserve','first')[tier] and relevant(positions,c.position):
+            candidates.append((ident,true_score(dict(zip(FIELDS,attrs)),c.position),npc_trust.get(ident,65)))
+    winner=choose_ranked(candidates,stable_rng('selection-trust',club,c.week,c.position).random())
+    selected=not c.social_state().injured and winner=='hero'
     m['selected']=selected
     return tier,selected
 

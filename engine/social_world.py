@@ -1,8 +1,11 @@
-"""Protagonist social layer. Engine owns all state; Gemini only supplies dialogue."""
+"""Protagonist social layer; dialogue and state are resolved locally."""
 import os, json, random, urllib.request
 from datetime import timedelta
 import skill_progress as sp
 import dialogue_engine as de
+import adult_relationships as ar
+from social import romance_allowed
+from npc_catalogue import available
 
 TOPICS={'lunch':('점심 식사',2,25),'dinner':('저녁 식사',2,50),'cafe':('카페',1,10),'training':('개인 훈련',2,0),'advice':('커리어 상담',1,0),'therapy':('심리 상담',1,60),'contract':('계약 상담',1,0),'interview':('인터뷰',1,0),'finance':('자산 상담',1,0),'date':('데이트',2,40),'travel':('여행',6,200),'family':('가족 방문',2,20),'hobby':('취미 활동',2,20)}
 GRID={'PLY':['training','hobby'],'FAM':['family'],'FRD':['hobby'],'CLUB':['advice','training'],'WFC':['training'],'AGT':['contract','advice'],'DOC':['therapy','training'],'LAW':['finance'],'BIZ':['finance'],'MED':['interview'],'SPM':['training'],'SPF':['training']}
@@ -13,30 +16,26 @@ def state(d):
 def uid(w):
     w['serial']+=1;return f"social-{w['serial']}"
 def person(w,s,i):
-    if not s.relationships.get(i,{}).get('active'):raise ValueError('연락 가능한 인물이 아닙니다')
+    if not s.relationships.get(i,{}).get('active') or not available(s.profile(i),s):raise ValueError('연락 가능한 인물이 아닙니다')
     r=s.relationships[i];r.setdefault('respect',r.get('affinity',20));r.setdefault('conflict',0)
     return r,w['people'].setdefault(i,dict(events=[],text_week=-999,call_week=-999,special_week=-999,active=False))
-def topics(p,r):
-    return list(dict.fromkeys(['lunch','dinner','cafe']+GRID.get(p['group'],['hobby'])+(['date','travel'] if r['status'] in ('연인','약혼','배우자') else [])))
+def topics(p,r,s=None):
+    romantic = r['status'] in ar.ROMANTIC and (s is None or romance_allowed(s,p))
+    return list(dict.fromkeys(['lunch','dinner','cafe']+GRID.get(p['group'],['hobby'])+(['date','travel'] if romantic else [])))
 def specials(s,p,r):
-    a,t,v,g=[r[k] for k in ('intimacy','trust','respect','conflict')];out=[]
-    adult=s.age>=18 and p['age']>=18
-    if p['group'] in ('FRD','CIV','ACT','MOD','SNG','SPM','SPF') and r['status']=='친구' and a>=65 and t>=45 and g<35 and abs(s.age-p['age'])<=3 and (s.age>=18)==(p['age']>=18):out+=['confess']
-    if r['status']=='연인' and adult and a>=80 and t>=75 and g<25:out+=['cohabit']
-    if r['status']=='연인' and adult and a>=90 and t>=85 and g<20:out+=['propose']
-    if r['status']=='약혼' and adult and a>=90 and t>=85 and g<20:out+=['marry']
-    if r['status'] in ('연인','약혼','배우자'):out+=['breakup']
+    a,t,v,g=[r[k] for k in ('intimacy','trust','respect','conflict')]
+    out=ar.options(s,p,r)
     if g>=20:out+=['apology']
     if p['group'] in ('CLUB','SPM','SPF') and a>=70 and v>=80:out+=['mentor']
     if p['group']=='AGT' and t>=80:out+=['special_agent']
     if p['group']=='MED' and t>=70:out+=['exclusive']
     return out
-LABELS=dict(confess='고백하기',cohabit='동거 제안',propose='프로포즈',marry='결혼 제안',breakup='결별하기',apology='사과하기',mentor='멘토 요청',special_agent='특별 협상 요청',exclusive='단독 인터뷰')
+LABELS=dict(interest='호감 표현',partner='비독점적 만남 제안',confess='고백하기',cohabit='동거 제안',propose='프로포즈',marry='결혼 제안',breakup='결별하기',apology='사과하기',mentor='멘토 요청',special_agent='특별 협상 요청',exclusive='단독 인터뷰')
 def change(r,**kw):
     for k,v in kw.items():r[k]=round(max(0,min(100,r.get(k,0)+v)),2)
     if r['status']=='지인' and r['intimacy']>=40:r['status']='친구'
 def record(w,s,i,kind,text,**extra):
-    r,m=person(w,s,i);e=dict(id=uid(w),day=s.day,kind=kind,text=text,**extra);m['events'].append(e);r['last']=s.day;m['active']=r['intimacy']>=55 or r['status'] in ('가족','연인','약혼','배우자');w['last']=dict(e,person=i);return e
+    r,m=person(w,s,i);e=dict(id=uid(w),day=s.day,kind=kind,text=text,**extra);m['events'].append(e);r['last']=s.day;m['active']=r['intimacy']>=55 or r['status'] in (ar.ROMANTIC | {'가족'});w['last']=dict(e,person=i);return e
 
 def dialogue(s,i,mem,kind,message):
     return ('그 제안은 받아들일게.' if '수락' in kind else '지금은 어려울 것 같아.'),'offline'
@@ -46,14 +45,16 @@ def choose_dialogue(s,i,m,r,b,week,meeting=False):
     choice=b.get('choice','0')
     if b.get('scene',prompt['scene'])!=prompt['scene']:raise ValueError('대화가 변경되었습니다. 다시 열어 주세요.')
     text,delta,extra=de.resolve(p,r,m,prompt['scene'],choice,f'{s.seed}:{week}:{i}:{len(m["events"])}',meeting)
+    if meeting and romance_allowed(s,p) and 'intimacy' in delta:
+        delta['intimacy']=ar.affection(p,delta['intimacy'])
     change(r,**delta)
-    if r['status'] in ('연인','약혼') and r['conflict']>=75 and r['trust']<30:
-        r['status']='지인';text+=' 우리 관계는 여기까지인 것 같아.'
+    if r['status'] in ar.EXCLUSIVE and r['conflict']>=75 and r['trust']<30:
+        ar.transition(r,m,'breakup');text+=' 우리 관계는 여기까지인 것 같아.'
     return text,extra
 
 def book(w,s,i,topic,week,current,bond=None):
     r,m=person(w,s,i);p=s.profile(i)
-    if topic not in topics(p,r) or type(week) is not int or not current+1<=week<=current+4:raise ValueError('만남 유형 또는 날짜 오류')
+    if topic not in topics(p,r,s) or type(week) is not int or not current+1<=week<=current+4:raise ValueError('만남 유형 또는 날짜 오류')
     if any(a['week']==week and a['person']==i and a['status']=='booked' for a in w['appointments']):raise ValueError('이미 해당 주 약속이 있습니다')
     hours=TOPICS[topic][1]
     if sum(TOPICS[a['topic']][1] for a in w['appointments'] if a['week']==week and a['status']=='booked')+hours>6:raise ValueError('주간 여유 시간 부족')
@@ -72,8 +73,13 @@ def weekly(d,s,week,sessions=0,appearances=0,seed=41):
     for i,r in s.relationships.items():
         if not r.get('active'):continue
         r,m=person(w,s,i);de.cool(m);days=(s.date-__import__('datetime').date.fromisoformat(r['last'])).days
-        if days>28:change(r,intimacy=-.35,trust=-.08)
-        m['active']=r['intimacy']>=55 or r['status'] in ('가족','연인','약혼','배우자')
+        if days>28:
+            p=s.profile(i)
+            factor=ar.absence_factor(p) if romance_allowed(s,p) and r['status'] in ar.ROMANTIC else 1
+            change(r,intimacy=-.35*factor,trust=-.08*factor)
+            if r['status'] in ar.EXCLUSIVE and romance_allowed(s,p) and ar.jealousy(p):
+                change(r,conflict=ar.jealousy(p))
+        m['active']=r['intimacy']>=55 or r['status'] in (ar.ROMANTIC | {'가족'})
         if not (i.startswith('PLY:') and r['intimacy']<30):active.append(i)   # V36: barely-known players do not send messages
     for a in w['appointments']:
         if a['status']=='booked' and a['week']<week:
@@ -97,9 +103,20 @@ def weekly(d,s,week,sessions=0,appearances=0,seed=41):
     # Existing calibrated bond offer frequency; acceptance schedules a meeting, not immediate SP.
     sp.weekly(d,week,s.relationships,seed)
     if active and rng.random()<.65:
-        i=rng.choices(active,weights=[1+s.relationships[k]['intimacy']/35 for k in active])[0];r=s.relationships[i];p=s.profile(i)
+        def contact_weight(k):
+            base = 1+s.relationships[k]["intimacy"]/35
+            if not ar.strength(): return base
+            profile = s.profile(k)
+            return base * (ar.contact_weight(profile) if romance_allowed(s,profile) else 1)
+        i=rng.choices(active,weights=[contact_weight(k) for k in active])[0];r=s.relationships[i];p=s.profile(i)
         kind=rng.choices(['text','call','meet'],[.55,.2,.25])[0]
-        w['inbox'].append(dict(id=uid(w),person=i,kind=kind,topic=rng.choice(topics(p,r)),week=week,expires=week+1,status='pending'))
+        # Reuse existing contact cadence and relationship eligibility; no new personality coefficients.
+        proposals=[a for a in ar.options(s,p,r) if a not in ('breakup','partner')]
+        if not s.story_restricted and kind=='meet' and proposals and not any(e['person']==i and e['status']=='pending' for e in w['inbox']):
+            proposal=proposals[0]
+            w['inbox'].append(dict(id=uid(w),person=i,kind='proposal',topic=LABELS[proposal],proposal=proposal,week=week,expires=week+1,status='pending'))
+            return
+        w['inbox'].append(dict(id=uid(w),person=i,kind=kind,topic=rng.choice(topics(p,r,s)),week=week,expires=week+1,status='pending'))
 
 def act(d,s,week,action,b):
     w=state(d);i=b.get('id');rng=random.Random(f'{s.seed}:{week}:{w["serial"]}:{action}')
@@ -109,7 +126,13 @@ def act(d,s,week,action,b):
         if b.get('decision')=='decline':e['status']='declined';return
         if b.get('decision')!='accept':raise ValueError('응답 오류')
         i=e['person'];r,m=person(w,s,i)
-        if e['kind']=='meet':book(w,s,i,e['topic'],b.get('week',week+1),week)
+        if e['kind']=='proposal':
+            proposal=e.get('proposal')
+            if s.story_restricted or proposal not in ar.options(s,s.profile(i),r):
+                raise ValueError('현재 수락할 수 없는 관계 제안입니다')
+            ar.transition(r,m,proposal)
+            record(w,s,i,'proposal',LABELS[proposal]+' 수락')
+        elif e['kind']=='meet':book(w,s,i,e['topic'],b.get('week',week+1),week)
         elif e['kind']=='text':
             if m['text_week']!=week:change(r,intimacy=.5);m['text_week']=week
             record(w,s,i,'text','안부 문자에 답장했다.')
@@ -120,18 +143,23 @@ def act(d,s,week,action,b):
         if not e or e['id']!=i:raise ValueError('인연 이벤트 없음')
         if b.get('accept') is True:
             p=s.profile(e['person']);r,m=person(w,s,e['person']);topic=GRID.get(p['group'],['cafe'])[0]
-            if topic not in topics(p,r):topic='cafe'
+            if topic not in topics(p,r,s):topic='cafe'
             book(w,s,e['person'],topic,week+1,week,bond=dict(e))
         sp.state(d)['pending']=None;return
     if action=='social_complete':
         a=next((a for a in w['appointments'] if a['id']==i and a['status']=='booked' and a['week']==week),None)
         if not a:raise ValueError('이번 주 약속만 진행 가능합니다')
         i=a['person'];r,m=person(w,s,i);label,hours,cost=TOPICS[a['topic']]
+        if a['topic'] not in topics(s.profile(i),r,s):raise ValueError('현재 가능한 만남이 아닙니다')
         if s.cash<cost or s.hours_used+hours>6:raise ValueError('시간 또는 비용 부족')
         s.cash-=cost;s.hours_used+=hours
         if cost:s.ledger.append(dict(day=s.day,kind='social_meeting',amount=-cost))
         text,extra=choose_dialogue(s,i,m,r,b,week,True)
         record(w,s,i,'meeting',text,mode='offline',topic=a['topic'],**extra);a['status']='complete'
+        if romance_allowed(s,s.profile(i)) and ar.strength():
+            for other, rel in s.relationships.items():
+                if other!=i and rel['status'] in ar.EXCLUSIVE and romance_allowed(s,s.profile(other)):
+                    change(rel,conflict=ar.jealousy(s.profile(other)))
         if a['bond']:
             e=a['bond'];p=s.profile(i);chain=CHAINS.get(p['group'])
             if chain and rng.random()<.50 and not any(x['person']==i and x['status']=='active' for x in w['missions']):
@@ -161,13 +189,15 @@ def act(d,s,week,action,b):
     if action=='social_special':
         k=b.get('kind')
         if k not in specials(s,p,r) or m['special_week']==week:raise ValueError('현재 가능한 제안이 아닙니다')
-        if k=='confess' and any(x['status'] in ('연인','약혼','배우자') for j,x in s.relationships.items() if j!=i):raise ValueError('기존 교제 관계')
-        m['special_week']=week;accepted=k in ('apology','breakup') or rng.random()<max(.05,min(.97,(r['trust']+r['intimacy']-r['conflict'])/210))
+        if k=='confess' and ar.has_exclusive(s,i):raise ValueError('기존 교제 관계')
+        m['special_week']=week
+        base=(r['trust']+r['intimacy']-r['conflict'])/210
+        accepted=k in ('apology','breakup') or rng.random()<ar.chance(p,k,base)
         if accepted:
-            if k in ('confess','propose','marry','breakup'):r['status']={'confess':'연인','propose':'약혼','marry':'배우자','breakup':'지인'}[k]
-            if k=='cohabit':m['cohabiting']=True
+            ar.transition(r,m,k)
             if k=='mentor':m['mentor']=True
             change(r,intimacy=-12 if k=='breakup' else 2,trust=1,conflict=-5 if k=='apology' else 0)
+            if k=='breakup': r['status']='지인'
         else:change(r,intimacy=-1,conflict=2)
         text,mode=dialogue(s,i,m,LABELS[k]+(' 수락' if accepted else ' 거절'),str(b.get('message','')));record(w,s,i,k,text,accepted=accepted,mode=mode);return
     raise ValueError('알 수 없는 연락 방식')
@@ -176,5 +206,5 @@ def public(d,s,week):
     w=state(d);out={}
     for i,r in s.relationships.items():
         if not r.get('active'):continue
-        r,m=person(w,s,i);p=s.profile(i);out[i]=dict(topics=[dict(id=k,label=TOPICS[k][0],hours=TOPICS[k][1],cost=TOPICS[k][2]) for k in topics(p,r)],specials=[dict(id=k,label=LABELS[k]) for k in specials(s,p,r)],events=m['events'][-12:],active=m['active'],respect=r['respect'],conflict=r['conflict'],dialogue=de.prompt(p,r,m,f'{s.seed}:{week}:{i}'))
+        r,m=person(w,s,i);p=s.profile(i);out[i]=dict(topics=[dict(id=k,label=TOPICS[k][0],hours=TOPICS[k][1],cost=TOPICS[k][2]) for k in topics(p,r,s)],specials=[dict(id=k,label=LABELS[k]) for k in specials(s,p,r)],events=m['events'][-12:],active=m['active'],respect=r['respect'],conflict=r['conflict'],dialogue=de.prompt(p,r,m,f'{s.seed}:{week}:{i}'))
     return dict(people=out,inbox=[e for e in w['inbox'] if e['status']=='pending'],appointments=[a for a in w['appointments'] if a['status']=='booked'],missions=[m for m in w['missions'] if m['status'] in ('offered','active','complete')],last=w['last'],gemini_configured=False)

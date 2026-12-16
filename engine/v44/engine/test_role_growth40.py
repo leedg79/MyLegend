@@ -4,7 +4,8 @@ from types import SimpleNamespace
 from role_growth import weights,score,profile,allocate,FIELDS,PROFILES
 from growth import threshold
 from player_traits import assign,delta,NEG,NEUTRAL
-from world_roster import connect, initial_roster
+from world_roster import initial_roster
+from world_db import read_db
 class Tests(unittest.TestCase):
  def test_profiles(self):
   for r in PROFILES:
@@ -27,7 +28,7 @@ class Tests(unittest.TestCase):
    a=dict.fromkeys(FIELDS,60);raw=dict.fromkeys(FIELDS,10);adj=allocate(raw,a,role,100,threshold);w=weights(role)
    self.assertAlmostEqual(sum(w[k]*adj[k]/threshold(a[k]) for k in FIELDS),sum(w[k]*raw[k]/threshold(a[k]) for k in FIELDS))
  def test_db(self):
-  with connect() as c:
+  with read_db(rows=True) as c:
    self.assertEqual(c.execute('select count(*) from (select p.id from player p join player_trait t on p.id=t.player_id where p.ovr<=80 group by p.id having count(*)>1)').fetchone()[0],0)
    self.assertEqual(c.execute('select count(*) from player where id not in(select player_id from real_source) and pa>=90').fetchone()[0],60)
    self.assertEqual(c.execute('pragma integrity_check').fetchone()[0],'ok')

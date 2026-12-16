@@ -69,9 +69,8 @@ class Voices(unittest.TestCase):
     def test_sibling_result_lines(self):
         fresh()
         st, txt, _ = wb.post('people', json.dumps(dict(id='FAM04', kind='counsel')))
-        text = json.loads(txt)['people_world']['last']['text']
-        self.assertNotIn('누나', text)
-        self.assertNotIn('{', text)
+        self.assertEqual(st, 400)
+        self.assertNotIn('FAM04',wb._state['career']['social']['relationships'])
 
 
 class Invite(unittest.TestCase):
@@ -128,15 +127,15 @@ class Time(unittest.TestCase):
 
     def test_no_text_sending(self):
         fresh()
-        st, txt, _ = wb.post('social_text', json.dumps(dict(id='FAM01')))
+        st, txt, _ = wb.post('social_text', json.dumps(dict(id='FRD01')))
         self.assertEqual(st, 400)
 
     def test_same_week_half(self):
         fresh()
-        r0 = wb._state['career']['social']['relationships']['FAM01']
+        r0 = wb._state['career']['social']['relationships']['FRD01']
         before = r0['intimacy']
-        wb.post('people', json.dumps(dict(id='FAM01', kind='counsel')))
-        r = wb._state['career']['social']['relationships']['FAM01']
+        wb.post('people', json.dumps(dict(id='FRD01', kind='counsel')))
+        r = wb._state['career']['social']['relationships']['FRD01']
         self.assertEqual(r['wk_n'], 1)
         self.assertLessEqual(r['wk_g'], 7.0)
 

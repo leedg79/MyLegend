@@ -98,11 +98,12 @@ class Economy:
     def hire(self,s,role,ident,grade):
         if role not in {'coach','medical','legal'} or grade not in 'ABC' or len(grade)!=1 or ident not in s.relationships: raise ValueError('고용 조건 오류')
         p=s.profile(ident)
-        if p['group']!=('LAW' if role=='legal' else 'DOC'): raise ValueError('직종 오류')
+        from npc_catalogue import matches_job
+        if p['group']!=('LAW' if role=='legal' else 'DOC') or p['age'] < 18 or not matches_job(p, 'injury' if role=='medical' else role): raise ValueError('직종 오류')
         self.staff[role]={'id':ident,'grade':grade,'months':12}
 
     def hire_tutor(self,s,ident,language):
-        if ident not in s.relationships or s.profile(ident)['group']!='TUT' or s.profile(ident)['future_job']!=language: raise ValueError('교사 오류')
+        if ident not in s.relationships or s.profile(ident)['group']!='TUT' or s.profile(ident)['job']!=language: raise ValueError('교사 오류')
         self.tutor={'id':ident,'language':language,'months':0}
         s.languages[language]=max(25,s.languages.get(language,0))
 
@@ -128,7 +129,7 @@ class Economy:
 
     def invest(self,s,kind,amount,manager=None):
         if kind not in {'bank','stock','property','business'}: raise ValueError('투자 유형 오류')
-        if kind in {'property','business'} and (manager not in s.relationships or s.profile(manager)['group']!='LAW' or not any(x in s.profile(manager)['future_job'] for x in ('자산','투자','금융','회계'))): raise ValueError('자산관리사 필수')
+        if kind in {'property','business'} and (manager not in s.relationships or s.profile(manager)['group']!='LAW' or not any(x in s.profile(manager)['job'] for x in ('자산','투자','금융','회계'))): raise ValueError('자산관리사 필수')
         if amount<=0: raise ValueError('투자금 오류')
         if kind in self.investments: raise ValueError('기존 투자 정산 후 추가')
         spend(s,'investment:'+kind,amount); self.investments[kind]={'principal':amount,'value':amount,'manager':manager,'year_start':amount,'fee_months':0}

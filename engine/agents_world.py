@@ -22,6 +22,7 @@ INTRO = {'S': .75, 'A': .62, 'B': .50, 'C': .38}       # base success of an intr
 CATALOGUE_GRADE = {'Daniel Morgan': 'S', 'Miguel Pereira': 'A', 'Marco Bellini': 'A', 'Víctor Martínez': 'A',
                    'Katharina Braun': 'B', 'Antoine Perret': 'B', 'Robin Bakker': 'B', '박현우': 'B',
                    'David Fraser': 'C', '다나카 켄': 'C'}
+CATALOGUE_GRADE_BY_ID = dict(zip((f'AGT{i:02d}' for i in range(1,11)), ('S','A','A','B','B','A','B','B','C','C')))
 NATION_KO = {'England': '잉글랜드', 'Spain': '스페인', 'France': '프랑스', 'Italy': '이탈리아', 'Germany': '독일',
              'Netherlands': '네덜란드', 'Portugal': '포르투갈', 'Turkey': '튀르키예', 'Korea Republic': '대한민국',
              'Scotland': '스코틀랜드', 'Brazil': '브라질', 'Argentina': '아르헨티나', 'Belgium': '벨기에', 'Japan': '일본'}
@@ -81,20 +82,20 @@ def _agency(nation, last, grade, rng):
     return f'{last} {rng.choice(SUFFIX)}'
 
 
-def _build(world):
+def _build(world, initial_ids=None):
     """Static agent list and base assignment for the untouched world (cached)."""
     from social import catalogue
     from collections import Counter
     rng = Random('agents-v36')
     used = set()
-    nations = Counter(p.nation for p in world.players.values())
+    nations = Counter(p.nation for p in world.players.values() if initial_ids is None or p.id in initial_ids)
     big = [n for n, _ in nations.most_common() if n in NAMES]
     weights = [nations[n] for n in big]
     agents = {}
     for ident, p in sorted(catalogue().items()):
         if p['group'] != 'AGT':
             continue
-        g = CATALOGUE_GRADE.get(p['name'], 'C')
+        g = CATALOGUE_GRADE_BY_ID.get(ident, 'C')
         nat = CODE_NATION.get(p.get('country'), 'England')
         used.add(p['name'])
         agents[ident] = dict(id=ident, name=p['name'], grade=g, nation=nat, specialty=p['job'], contractable=True,
@@ -187,8 +188,9 @@ def base():
         # reuse whatever world npc_market already holds; its snapshot keeps the untouched 2018 values
         w = npc_market._cache['world'] or npc_market.world()
         snap, vi = npc_market._cache['base'], npc_market.DYNAMIC.index('value')
-        ranked = [(p.id, p.nation) for p in sorted(w.players.values(), key=lambda p: (-snap[p.id][vi], p.id))]
-        agents = _build(w)
+        ranked = [(p.id, p.nation) for p in sorted(w.players.values(), key=lambda p: (-snap[p.id][vi], p.id))
+                  if snap[p.id][npc_market.DYNAMIC.index('club')] is not None]
+        agents = _build(w, {pid for pid, _ in ranked})
         _cache.update(agents=agents, base=_assign(agents, ranked), nation=dict(ranked))
     return _cache['agents'], _cache['base']
 
@@ -246,7 +248,7 @@ def grade_of(d, ident):
     if ident.startswith('AGT'):            # contractable agents: no need to build the world
         from social import catalogue
         p = catalogue().get(ident)
-        return CATALOGUE_GRADE.get(p['name'], 'C') if p else None
+        return CATALOGUE_GRADE_BY_ID.get(ident, 'C') if p else None
     a = info(ident)
     return a['grade'] if a else None
 

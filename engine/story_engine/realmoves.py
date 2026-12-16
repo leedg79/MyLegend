@@ -20,17 +20,20 @@ def _cfg():
 def pins(d, day):
     if not (d.get('story') or {}).get('mode'):
         return set()
-    return {p['player'] for p in _cfg().get('pin') or [] if day <= date.fromisoformat(p['until'])}
+    from .db_players import DAVID, RECRUITS, ids
+    done = d['story'].get('real_moves', {})
+    return ({p['player'] for p in _cfg().get('pin') or [] if day <= date.fromisoformat(p['until'])}
+            | ({DAVID} | {p for p in RECRUITS if p not in done}) & ids())
 
 
-def apply(d, w, day):
+def apply(d, w, day, moves=None):
     """Run due forced moves in world w (already loaded). Returns the new transfer-news rows."""
     st = d.get('story') or {}
     if not st.get('mode'):
         return []
     done = st.setdefault('real_moves', {})
     rows = []
-    for mv in _cfg().get('moves') or []:
+    for mv in (moves if moves is not None else _cfg().get('moves') or []):
         pid = mv['player']
         if pid in done or day < date.fromisoformat(mv['date']):
             continue

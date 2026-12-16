@@ -40,6 +40,9 @@ def tick(cat, w, st, c):
         if qid in bad or (allowed != 'all_valid' and qid not in (allowed or [])):
             qs[qid] = dict(state='locked', reason='비활성')
             continue
+        if q.get('s1') and W.year_for(w.today)>2018:
+            qs[qid] = dict(state='expired', reason='시즌 종료')
+            continue
         state, reason = _active(cat, w, st, q, done)
         if state != 'active':
             qs[qid] = dict(state=state, reason=reason)
@@ -66,5 +69,12 @@ def public(cat, st):
         s = (st.get('quests') or {}).get(qid) or {}
         out.append(dict(id=qid, title=q.get('title'), tp=(q.get('reward') or {}).get('TP'), rp=(q.get('reward') or {}).get('RP'),
                         state=s.get('state', 'locked'),
-                        reason=s.get('reason'), target=q.get('target_event')))
+                        reason=s.get('reason'), at=s.get('at'), target=q.get('target_event'), condition=condition_text(q), deadline='2019-06-30' if q.get('s1') else None))
     return out
+
+
+def condition_text(q):
+    obj=q.get('objective') or {}
+    labels={'official_appearances':'공식 경기 출전','goal_plus_assist':'골 + 도움','goal_plus_assist_watched_match':'관람 경기 골 + 도움','full_90_appearances':'풀타임 출전','key_passes_single_match':'한 경기 키패스','cup_win':'컵 경기 승리','return_match_rating':'복귀 경기 평점','wins_in_next_five_league_matches':'다음 리그 5경기 승리','cup_win_or_post_elimination_league_streak_5':'컵 우승 또는 탈락 후 리그 5연승','single_match_rating':'한 경기 평점','promotion':'승격'}
+    metric=obj.get('metric')
+    return f"{labels[metric]} {obj.get('min')} 이상" if metric in labels else q.get('description') or q.get('title')

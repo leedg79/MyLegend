@@ -8,14 +8,17 @@
   function nameOf(id) {
     return data.relationships.find(r => r.id === id)?.name || data.talk?.name || '';
   }
+  function talkCast(id, active = 'npc') {
+    return `<div class="talk-cast"><figure class="${active === 'me' ? 'speaking' : ''}">${portrait(heroId(), 'talk-portrait no-face-edit', data.player.name)}<figcaption>${esc(data.player.name)}</figcaption></figure><figure class="${active === 'npc' ? 'speaking' : ''}">${portrait(id, 'talk-portrait no-face-edit', nameOf(id))}<figcaption>${esc(nameOf(id))}</figcaption></figure></div>`;
+  }
   function bubbles(id) {
     const name = nameOf(id);
     return `<div class="talk">${log.map(x => x.who === 'npc'
-      ? `<div class="bub npc">${portrait(id, 'bub-face', name)}<p>${esc(x.text)}</p></div>`
+      ? `<div class="bub npc"><p>${esc(x.text)}</p></div>`
       : `<div class="bub me"><p>${esc(x.text)}</p></div>`).join('')}</div>`;
   }
   function show(id, html) {
-    $('modal').innerHTML = `<h2>${esc(talkTitle)} · ${esc(nameOf(id))}</h2>${bubbles(id)}${html}`;
+    $('modal').innerHTML = `<h2>${esc(talkTitle)} · ${esc(nameOf(id))}</h2>${talkCast(id, log.at(-1)?.who)}${bubbles(id)}${html}`;
     if (!$('modal').open) $('modal').showModal();
     const t = $('modal').querySelector('.talk');
     if (t) t.scrollTop = t.scrollHeight;
@@ -106,7 +109,7 @@
   };
   function popupResult(title, last) {
     dialog(`<h2>${esc(title)}${last.outcome !== title ? ' · ' + esc(last.outcome) : ''}</h2>
-      <div class="talk"><div class="bub npc">${portrait(last.person, 'bub-face', last.name)}<p>${esc(last.text)}</p></div></div>`);
+      <div class="talk-cast">${portrait(heroId(), 'talk-portrait no-face-edit', data.player.name)}${portrait(last.person, 'talk-portrait no-face-edit', last.name)}</div><div class="talk"><div class="bub npc"><p>${esc(last.text)}</p></div></div>`);
   }
   window.peopleMenu = function (id) {
     const m = data.people_world?.menus?.[id];

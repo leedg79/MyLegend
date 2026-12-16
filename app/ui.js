@@ -191,7 +191,7 @@ function lifeHighlights() {
   const w = data.social_world, l = data.life_world, items = [];
   const nm = id => personLink(id, data.relationships.find(r => r.id === id)?.name || id);
   for (const a of w.appointments) items.push(`<li><span class="tag">약속</span>${nm(a.person)} · ${esc(w.people[a.person]?.topics.find(t => t.id === a.topic)?.label || '만남')} · ${a.week === data.week ? '<b>이번 주</b>' : (a.week - data.week) + '주 후'}</li>`);
-  for (const e of w.inbox) items.push(`<li><span class="tag">연락</span>${nm(e.person)} · ${({ text: '안부 문자', call: '통화 요청', meet: '만남 제안' })[e.kind] || e.kind}</li>`);
+  for (const e of w.inbox) items.push(`<li><span class="tag">연락</span>${nm(e.person)} · ${({ text: '안부 문자', call: '통화 요청', meet: '만남 제안', proposal: e.topic })[e.kind] || e.kind}</li>`);
   for (const m of w.missions) items.push(missionItem(m));
   if (data.skill_progress.pending) items.push(`<li><span class="tag">인연</span>새 인연 이벤트 제안</li>`);
   if (l.arrears > 0) items.push(`<li><span class="tag warn">미납</span>생활비 €${fmt(l.arrears)}</li>`);
@@ -600,7 +600,7 @@ function relations() {
     return `<button class="bubble" data-id="${esc(r.id)}" data-int="${r.intimacy}" data-resp="${r.respect || 0}" style="left:50%;top:50%;width:${size}px;height:${size}px;border-color:${color};opacity:${.45 + .55 * r.trust / 100}" onclick="person(${i})">${portrait(r.id, 'bubble-face')}<span>${esc(r.name)}</span></button>`;
   }).join('') + [20, 40, 60, 80].map(v => `<i class="bring" data-ring="${v}"><em>${v}</em></i>`).join('');
   requestAnimationFrame(layoutBubbles);
-  const inbox = w.inbox.map(e => `<li><span class="tag">${({ text: '문자', call: '전화', meet: '만남' })[e.kind] || e.kind}</span>${nm(e.person)}
+  const inbox = w.inbox.map(e => `<li><span class="tag">${({ text: '문자', call: '전화', meet: '만남', proposal: e.topic })[e.kind] || e.kind}</span>${nm(e.person)}
       <span class="li-actions">${btn(e.kind === 'call' ? '받기' : '수락', `incoming('${e.id}','${e.kind}')`)}${btn('거절', `action('social_inbox',{id:'${e.id}',decision:'decline'})`)}</span></li>`).join('');
   const appts = w.appointments.map(a => `<li><span class="tag">약속</span>${nm(a.person)} · ${esc(w.people[a.person]?.topics.find(t => t.id === a.topic)?.label)} · ${a.week === data.week ? '이번 주' : (a.week - data.week) + '주 후'}
       ${a.week === data.week ? `<span class="li-actions">${btn('만나기', `meeting('${a.id}')`)}</span>` : ''}</li>`).join('');

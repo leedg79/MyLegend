@@ -14,11 +14,11 @@ Additions for the web build (V23):
 import json
 import secrets
 import sqlite3
-from contextlib import closing
 from dataclasses import asdict
 from datetime import date, timedelta
 
 import server
+from world_db import read_db
 import career_market as cm
 import competitions as comp
 from economy import state as economy_state, save as economy_save
@@ -77,7 +77,11 @@ def _profile(d):
 
 def _view(d):
     v = server.view(d)
-    v['profile'] = _profile(d)
+    from story_engine.positions import public_profile
+    v['profile'] = public_profile(d)
+    import coach_match
+    club=d['career']['social_club_id']
+    v['coach'] = dict(trust=coach_match.trust(d,club), band=coach_match.band(coach_match.trust(d,club)), labels=coach_match.LABELS, recent=[r['coach'] for r in (d['career'].get('history') or []) if r.get('coach')][-5:])
     c = WeeklyCareer(**d['career'])
     v['staff_world'] = staff_world.public(d, c)
     v['people_world'] = people_world.public(d, c)
@@ -210,7 +214,7 @@ def _player_name(pid, club):
         if row[0] == pid:
             return row[1]
     if pid not in _NAME_CACHE:
-        with closing(sqlite3.connect(server.DB)) as db:
+        with read_db(server.DB) as db:
             r = db.execute('select name from player where id=?', (pid,)).fetchone()
         _NAME_CACHE[pid] = r[0] if r else pid
     return _NAME_CACHE[pid]
@@ -248,7 +252,7 @@ def _career_rows(d, pid):
 
 
 def _years_passed(d):
-    return max(0, date.fromisoformat(d['career']['social']['day']).year - 2018) if d else 0
+    return max(0, comp_mod.year_for(date.fromisoformat(d['career']['social']['day'])) - 2018) if d else 0
 
 
 def tactics():
@@ -283,6 +287,13 @@ _original_discovery = cm.discovery_probability
 
 def _selection_with_promise(d, c):
     tier, selected = _original_selection(d, c)
+    from story_engine.s1 import CLUB, callup_due
+    if callup_due(d, c):
+        market = cm.market_state(d, c)
+        if tier < 2:
+            market['events'].append({'week': c.week, 'text': '스토리 1군 콜업'})
+        tier = market['tier'] = 2
+        selected = market['selected'] = not c.social_state().injured
     if not selected and staff_world.promise_active(d, c) and not c.social_state().injured:
         selected = True
         cm.market_state(d, c)['selected'] = True
@@ -313,7 +324,8 @@ def _roster_now(club):
     else:
         rows = _original_roster(club)
     extra = _story_rows.get(club)
-    return list(rows) + extra if extra else rows
+    from story_engine.db_players import filter_rows
+    return filter_rows(_state or {}, list(rows) + extra if extra else rows)
 
 
 # V37: fictional story players (story-mode saves only) are added to their club's roster.
@@ -323,11 +335,14 @@ _story_rows, _story_sig = {}, ()
 def _sync_story_roster(d):
     """Refresh the story-player rows for the current save; clear roster caches only when they change."""
     global _story_rows, _story_sig
+    # No loaded career is a valid state (boot, failed creation, rollback).
+    d = d if isinstance(d, dict) else {}
     try:
         rows = story_rt.roster_rows(d) if story_rt.active(d) else {}
     except Exception:
         rows = {}
     sig = tuple(sorted((k, tuple(r[0] for r in v)) for k, v in rows.items()))
+    sig = (sig, (d.get('npc_market') or {}).get('rev', 0), bool((d.get('story') or {}).get('mode')), bool(((d.get('story') or {}).get('npc') or {}).get('david_miku', {}).get('retired')))
     if sig != _story_sig:
         _story_rows, _story_sig = rows, sig
         comp_mod.lineups.cache_clear()
@@ -575,6 +590,8 @@ def _advance_with_stats(d, body):
     ps.ctx['total'] = ps.engine_count(d, str(end)) + 1
     try:
         npc_market.advance(d, before, end)
+        _sync_story_roster(d)
+        ps.ctx['rev'] = (d.get('npc_market') or {}).get('rev', 0)
         d = server.mutate(d, 'advance', body)
     finally:
         ps.ctx['d'] = None
@@ -631,20 +648,6 @@ def _media_week(d, before):
                 debut=not before['debuted'] and any(x.get('tier') == 2 and (x.get('stats') or {}).get('appearances') for x in week),
                 first_goal=not before['scored'] and any((x.get('stats') or {}).get('goals') for x in week))
     media_rich.weekly(d, c, info, club.get('name', ''), club.get('league', ''))
-
-# 인물 목록(social.catalogue)은 고정 시드로 매번 같은 결과를 만든다. 한 번 만들어 두고 복사본을 돌려준다(속도).
-import social as _social
-import life_world as _life_world
-_catalogue_base = _social.catalogue()
-
-
-def _catalogue_cached():
-    return {k: dict(v) for k, v in _catalogue_base.items()}
-
-
-_social.catalogue = _catalogue_cached
-_life_world.catalogue = _catalogue_cached
-
 
 # ---------------------------------------------------------------- people categories
 GROUP_CATEGORY = {
@@ -714,7 +717,7 @@ def people_info(c, d=None):
         stage = '업무 관계' if group == 'CLUB' else ('' if group == 'FAM' else rel.get('status', ''))
         out[ident] = dict(category=category, title=title, sub=sub, stage=stage, age=p.get('age'), sex=p.get('sex'),
                           club=ident.split(':')[1] if group == 'CLUB' else None, mood=_mood(mem.get(ident)),
-                          mbti=p.get('mbti'), group=group, elastic=rp.describe_elastic(rel.get('elastic')))
+                          face_id=p.get('source_id') or p.get('id') or ident, mbti=p.get('mbti'), group=group, elastic=rp.describe_elastic(rel.get('elastic')))
     return out
 
 
@@ -738,6 +741,8 @@ def _number(body, key, low, high):
 
 
 def new_career_state(body):
+    from story_engine.positions import validate_new
+    validate_new(body)
     name = str(body.get('name', '')).strip()[:24]
     if not name:
         raise ValueError('이름을 입력하세요')
@@ -780,7 +785,7 @@ def new_career_state(body):
 
     c = WeeklyCareer(name=name, position=group1, slot=slot, attributes=attributes,
                      social_club_id=club_id, social_country=club_country, booster_enabled=False)
-    s = SocialState(country=NATIONS[nation], birthday=birthday)
+    s = SocialState(country=NATIONS[nation], birthday=birthday, story_restricted=bool(story_mode))
     s.initialize()
     c.update_social(s)
     s = c.social_state()
@@ -823,7 +828,7 @@ def preview(query):
 
 
 def comp_leagues():
-    with closing(sqlite3.connect(server.DB)) as db:
+    with read_db(server.DB) as db:
         return {r[0] for r in db.execute('select id from league where active=1')}
 
 
@@ -835,10 +840,10 @@ def boot(save_text):
     npc_market.reset()
     if save_text:
         _state = json.loads(save_text)
-        _text = save_text
         migrate(_state)
         _sync_hero(_state)
         _ensure_rel(_state)
+        _text = _dump(_state)
     else:
         _state = _text = None
     _sync_story_roster(_state)
@@ -879,6 +884,8 @@ def get(path):
             return 200, _dump(res)
         if path.startswith('player/'):
             pid = path[7:]
+            from world_db import canonical_player_id
+            pid = canonical_player_id(pid)
             card = (story_rt.player_card(_state, pid, _years_passed(_state)) if pid.startswith('story-') else None) \
                 or npc_market.card(pid, years_passed=_years_passed(_state), d=_state) or player(pid)
             if _state is not None and isinstance(card, dict):
@@ -973,11 +980,29 @@ def post(path, body_text):
             d = _need_state()
             _talk_followup(d, body)
         elif path == 'advance':
+            import match_session as ms
+            from match_intervention import ChoiceRequired
+            session = ms.Session(body['match_mode'], body.get('match_answers', [])) if 'match_mode' in body else None
             d = _need_state()
             v36.before_action(d, WeeklyCareer(**d['career']), path, body)
             v36._ctx['week'] = None
             d.pop('talk_rich', None)
-            d = _advance_with_stats(d, body)
+            from story_engine import fixed
+            fixed._seen.clear()
+            token = ms.current.set(session)
+            try:
+                d = _advance_with_stats(d, body)
+                if session and session.index != len(session.answers): raise ValueError('unused match responses')
+            except ChoiceRequired as pending:
+                v36._ctx['week'] = None
+                npc_market.reset()
+                _restore()
+                comp_mod.lineups.cache_clear()
+                ps._lineup.cache_clear()
+                return 200, _dump({'match_pending': pending.scene}), None
+            finally:
+                ms.current.reset(token)
+                fixed._seen.clear()
         else:
             v36.before_action(_need_state(), WeeklyCareer(**_need_state()['career']), path, body)
             d = server.mutate(_need_state(), path, body)
@@ -986,6 +1011,8 @@ def post(path, body_text):
             if path in ('social_call', 'social_inbox', 'social_complete'):
                 _talk_after(d)
         v36.after_action(d, path, body)
+        from story_engine.positions import refresh
+        refresh(d)
         _sync_story_roster(d)
         v = _view(d)
         text = _dump(d)
@@ -1087,7 +1114,7 @@ def club(club_id):
 
 
 def player(player_id):
-    with closing(sqlite3.connect(server.DB)) as db:
+    with read_db(server.DB) as db:
         db.row_factory = sqlite3.Row
         r = db.execute('select p.id,p.name,p.nation,p.birth_date,p.start_age,p.club_id,p.tier,p.positions,'
                        'r.height,r.weight,r.foot,r.exact_positions from player p '
@@ -1125,11 +1152,13 @@ def migrate(d):
             b['fatigue'] = round(max(0.0, min(100.0, 100.0 - cond)), 1)
     import training_plan as tplan
     tplan.plan_state(d)
+    story_rt.migrate(d)
+    import npc_migration
+    npc_migration.migrate(d)
     try:
         v36.after_action(d, 'migrate', {})
     except Exception:
         pass
-    story_rt.migrate(d)
     d['save_version'] = max(SAVE_VERSION, d.get('save_version') or 0)
     return d
 

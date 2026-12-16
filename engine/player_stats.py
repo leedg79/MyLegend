@@ -84,8 +84,13 @@ def _record_engine(f, side_clubs, sides, players):
             if pid is None:
                 continue
             st = p.stats
+            if st.get('injury') or st.get('injured') or st.get('injury_days', 0):
+                ctx['d'].setdefault('npc_season_injuries', {}).setdefault(_season(f), {})[pid] = True
             if not st.get('appearances'):
                 continue
+            if pid in ('story-david', 'story-david-miku'):
+                from story_engine.david_health import record
+                record(ctx['d'], f, next((dict(zip(FIELDS, row[-1])) for row in comp.roster(club) if row[0] == pid), {}), st)
             _add(f, pid, club, st.get('appearances', 1), st.get('minutes', 90), st.get('goals', 0), st.get('assists', 0),
                  st.get('dribble_success', 0), st.get('rating_sum', 0))
 
@@ -185,7 +190,9 @@ def simulate_fixture(f, c=None, tier=2, item_effects=None):
             if lm and lo:
                 ids = [x[0] for x in lm]
                 ids[c.slot] = ctx['hero_id']
-                _record_engine(f, (mine_club, opp_club), (ids, [x[0] for x in lo]), r[1])
+                from story_engine import fixed
+                mapped = fixed._arm.get('ids') or (ids, [x[0] for x in lo])
+                _record_engine(f, (mine_club, opp_club), mapped, r[1])
         return rec
     if is_engine(f) and _engine_fixture(f):
         _tick()

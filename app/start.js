@@ -144,11 +144,15 @@ window.legendStart = (function () {
   async function storyMode(on) {
     const root = document.querySelector('.create');
     const lg = root.querySelector('select[name=league]'), cl = root.querySelector('select[name=club]');
+    const st = root.querySelector('input[name=pos1][value=ST]');
+    st.disabled = on;
+    if (on && st.checked) root.querySelector('input[name=pos1][value=AM]').checked = true;
     if (!on) return;
     const modes = await legendApi('story/modes').catch(() => []);
     const m = modes.find(x => x.id === 'las_palmas');
     if (!m) {
       root.querySelector('[name=story_mode]').checked = false;
+      st.disabled = false;
       if (confirm('이 기기에 스토리 데이터가 없습니다. 인수인계 zip(data 폴더 포함)을 지금 불러올까요?')) legendStory.importPack();
       return;
     }

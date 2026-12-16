@@ -11,9 +11,7 @@
 - Players and club people only appear on the relationship map from intimacy 80 (UI rule).
 Read-only queries never change the save or any game RNG (all randomness is seeded from fixed strings).
 """
-import sqlite3
 from roles import josa
-from contextlib import closing
 from random import Random
 
 PREFIX = 'PLY:'
@@ -38,7 +36,8 @@ def pid_of(ident):
 
 def _db():
     import server
-    return closing(sqlite3.connect(server.DB))
+    from world_db import read_db
+    return read_db(server.DB)
 
 
 def meta(pids):

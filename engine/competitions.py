@@ -160,10 +160,22 @@ def simulate_fixture(f,c=None,tier=2,item_effects=None):
     tactics=(Tactic(formation='4231'),Tactic(formation='4231')) if c.position=='AM' else None
     formation='4231' if c.position=='AM' else '433'
     actual=(lineups(a if side else h,tier,formation),lineups(h if side else a,tier,formation))
-    totals,players=simulate(seed=key,quality=q,hero=c.slot,hero_profile={k:v+(item_effects or {}).get(k,0) for k,v in c.attributes.items()},tactics=tactics,fixed_rosters=actual if all(actual) else None)
+    import coach_match
+    coach=coach_match.Coach(coach_match.plan(f,c.position,q))
+    import match_session as ms
+    from story_engine import fixed
+    session=ms.current.get()
+    interactive=session is not None and not fixed._arm.get("fx")
+    extra={}
+    if interactive:
+        coach=ms.InteractiveCoach(coach.initial,session,f["id"],name(h if side else a))
+        extra=dict(mode="choice",chooser=ms.LiveChoices(session,f["id"],coach,f.get("stage") not in (None,"league")))
+    totals,players=simulate(**extra,coach=coach,seed=key,quality=q,hero=c.slot,hero_profile={k:v+(item_effects or {}).get(k,0) for k,v in c.attributes.items()},tactics=tactics,fixed_rosters=actual if all(actual) else None)
     f['roster_source']='initial_db' if all(actual) else 'generated_fallback'
     score=[t['goals'] for t in totals];f['score']=score[::-1] if side else score
-    return dict(date=f['date'],season=int(f['id'].split(':',1)[0]),competition=f['competition'],opponent=name(h if side else a),club=c.social_club_id,tier=tier,score=score,stats=dict(players[0][c.slot].stats),minutes=players[0][c.slot].stats.get('minutes',0))
+    report=coach.report(players[0][c.slot].stats)
+    if interactive: session.ask('result',f['id'],dict(score=score,report=report,opponent=coach.opponent))
+    return dict(coach=report,date=f['date'],season=int(f['id'].split(':',1)[0]),competition=f['competition'],opponent=name(h if side else a),club=c.social_club_id,tier=tier,score=score,stats=dict(players[0][c.slot].stats),minutes=players[0][c.slot].stats.get('minutes',0))
 
 def split_calendar(s,korean=False):
     def kor(code):return code in ('KOR1','KORCUP','ACL') or code.startswith('KOR1:')
@@ -215,9 +227,20 @@ def advance(d,c,tier,selected,end,item_effects=None):
             first=min(f['date'] for s,f in pending)
             affected={}
             for s,f in sorted(((s,f) for s,f in pending if f['date']==first),key=lambda p:p[1]['id']):
+                from story_engine.david_health import unavailable
+                old = d.get('_david_unavailable', False)
+                d['_david_unavailable'] = unavailable(d, f['date'])
+                if old != d['_david_unavailable']:
+                    lineups.cache_clear()
+                    import player_stats
+                    player_stats._lineup.cache_clear()
                 hero=selected and f['tier']==tier and c.social_club_id in (f['home'],f['away']) and str(start)<f['date']
                 rec=simulate_fixture(f,c if hero else None,tier,item_effects)
-                if rec:records.append(rec);w['hero_matches'].append(dict(rec,fixture_id=f['id']))
+                if rec:
+                    if rec.get('coach'):
+                        import coach_match
+                        coach_match.update(d,c.social_club_id,rec['coach'])
+                    records.append(rec);w['hero_matches'].append(dict(rec,fixture_id=f['id']))
                 affected[id(s)]=s
             for s in affected.values():advance_brackets(s)
     cursor=start+D
@@ -226,6 +249,10 @@ def advance(d,c,tier,selected,end,item_effects=None):
             resolve(cursor-D);ensure(d,cursor)
         cursor+=D
     resolve(end)
+    if d.pop('_david_unavailable', False):
+        lineups.cache_clear()
+        import player_stats
+        player_stats._lineup.cache_clear()
     w['last_day']=str(end)
     return sorted(records,key=lambda r:r['date'])
 

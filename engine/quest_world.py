@@ -472,7 +472,7 @@ def _end_E(d, c, s, q, cid):
     m['fan_count'] = max(0, int(m.get('fan_count', 0) * (1 + fans / 100)))
     _life(s, stress=stress)
     eff = dict(recognition=rec, fans_pct=fans, stress=stress)
-    reporter = next((x['person'] for x in q['log'] if x.get('person') and s.profile(x['person']).get('group') == 'MED'), None)
+    reporter = next((x['person'] for x in q['log'] if x.get('person') in s.relationships and s.profile(x['person']).get('group') == 'MED'), None)
     if rep_t and reporter:
         eff.update(_rel(s, reporter, trust=rep_t))
     if club_t:

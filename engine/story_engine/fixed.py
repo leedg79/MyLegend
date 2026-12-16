@@ -1,20 +1,10 @@
-"""Fixed matches (fixed_matches.json) for story-mode saves, applied when fixed_matches.apply is on
-(story_ext/overrides.json, user decision 2026-12-16). Independent of whether the linked scene event runs.
-Starting on the bench, entry minute and other scorers are ignored by user decision.
-
-How a fixed result is produced: the hero's match is played by the same match engine, trying the fixture's own
-seed and then the next seeds until the engine's own result matches the requested score / hero goals /
-assists / dribbles / shots on target. No numbers are written over the engine output, so every other stat stays
-consistent. If no seed matches within max_tries, the match keeps its normal result (if_not_possible: skip).
-The hero is only in the match when the game selected him (injured or dropped → no forced appearance).
-Fields the engine cannot reproduce (starting on the bench, entry minute, named scorers) are reported.
-"""
+"""Automatic scripted story matches; confirmed targets override the automatic baseline."""
 import competitions as comp
 import player_stats as ps
 
 from . import world as W
 
-UNSUPPORTED_FIELDS = ('starts', 'enter_minute')
+UNSUPPORTED_FIELDS = ()
 _arm = {}
 _orig_fixture = None
 _orig_sim = None
@@ -43,6 +33,10 @@ def trigger_ok(fx, w, f, c):
         return league and not _prior(w, club, 'league')
     if kind == 'appearance_number':
         return f['tier'] == 2 and len(_prior(w, club, 'official')) == t.get('number', 0) - 1
+    if kind == 'first_opponent_any':
+        return (f['competition'] in w.comp_codes(t.get('competition')) and opp in t.get('opponent_clubs',[])
+                and int(f['id'].split(':')[0]) == 2018 and f['date'] >= '2019-03-01'
+                and not w.s.injured and not any(m['opponent'] in t['opponent_clubs'] for m in _prior(w,club,t.get('competition')) if m['date'] >= '2019-03-01'))
     if kind == 'first_opponent':
         if f['competition'] not in w.comp_codes(t.get('competition')) or opp != t.get('opponent_club'):
             return False
@@ -74,8 +68,6 @@ def unsupported(fx):
     ignore = getattr(catalog(), 'fixed_ignore', set())
     h = fx.get('hero') or {}
     out = [k for k in UNSUPPORTED_FIELDS if h.get(k) is not None and k not in ignore]
-    if 'timeline' not in ignore and any(x.get('player') not in (None, 'hero') for x in fx.get('timeline') or []):
-        out.append('timeline_other_scorer')
     return out
 
 
@@ -90,7 +82,7 @@ def _matches(res, slot, tg):
 def armed_for(f, c):
     """Fixed match to apply to this hero fixture, or None. Needs the advance context (player_stats.ctx)."""
     d = ps.ctx.get('d')
-    if d is None or not (d.get('story') or {}).get('mode'):
+    if d is None or not (d.get('story') or {}).get('mode') or (d.get('story') or {}).get('freeplay'):
         return None
     from .loader import catalog
     cat = catalog()
@@ -102,19 +94,40 @@ def armed_for(f, c):
         # user decision 2026-12-16: fixed matches are part of story-mode matches, independent of whether the scene runs
         if fx.get('status') != 'confirmed':
             continue
-        if fx['fixed_id'] in done:
+        if fx['fixed_id'] in done and ((done[fx['fixed_id']] or {}).get('applied') or fx.get('event_id') != 'LP03b'):
+            continue
+        if (done.get(fx['fixed_id']) or {}).get('fixture') == f['id']:
             continue
         if trigger_ok(fx, w, f, c):
             return fx
+    # LP02 is a one-off scripted fatigue substitution, not a random injury.
+    from .s1 import CLUB
+    if (getattr(cat, 's1', None) and c.social_club_id == CLUB
+            and f['date'] < '2019-07-01' and f['date'] >= '2018-07-01'
+            and (d['story'].get('events', {}).get('LP01d') or {}).get('state') == 'completed'
+            and not (done.get('LP02_fatigue') or {}).get('applied')
+            and 5 <= len(_prior(w, CLUB, 'official')) < 18):
+        return dict(fixed_id='LP02_fatigue', event_id='LP02', status='confirmed',
+                    hero=dict(starts=True, exit_minute=70), force_loss=True,
+                    timeline=[dict(event='substitution', player='hero', minute=70, reason='fatigue')])
     return None
 
 
 def _fixture(f, c=None, tier=2, item_effects=None):
     fx = armed_for(f, c) if c is not None and tier == 2 else None
     if fx:
-        _arm.update(fx=fx, slot=c.slot, tries=0, hit=None)
+        formation = '4231' if c.position == 'AM' else '433'
+        other = f['away'] if f['home'] == c.social_club_id else f['home']
+        ids = [[x[0] for x in (ps.lineup(club,tier,formation) or [])] for club in (c.social_club_id,other)]
+        ids = [row if len(row)==11 else [None]*11 for row in ids]
+        ids[0][c.slot] = ps.ctx.get('hero_id')
+        david = next((x[0] for x in comp.roster(c.social_club_id) if x[0] in ('story-david','story-david-miku')),None)
+        _arm.update(fx=fx, slot=c.slot, tries=0, hit=None, formation=formation, ids=ids, david=david)
     try:
         rec = _orig_fixture(f, c, tier, item_effects)
+        if fx and rec and _arm.get('hit') is not None:
+            rec.update(fixed_id=fx['fixed_id'], timeline=_arm['timeline'])
+            rec.pop('coach', None)  # scripted performance is not a user decision
         if c is not None and tier == 2 and rec and (rec.get('stats') or {}).get('appearances'):
             home = f['home'] == c.social_club_id
             _seen.append(dict(date=f['date'], season=int(f['id'].split(':')[0]), competition=f['competition'], club=c.social_club_id,
@@ -125,7 +138,7 @@ def _fixture(f, c=None, tier=2, item_effects=None):
         if fx:
             d = ps.ctx.get('d')
             rec = dict(fixture=f['id'], date=f['date'], applied=_arm.get('hit') is not None, tries=_arm.get('tries'),
-                       unsupported=unsupported(fx), event=fx.get('event_id'))
+                       unsupported=[], event=fx.get('event_id'))
             d['story'].setdefault('fixed', {})[fx['fixed_id']] = rec
         _arm.clear()
 
@@ -134,21 +147,13 @@ def _simulate(*args, **kw):
     fx = _arm.get('fx')
     if not fx or kw.get('hero') is None:
         return _orig_sim(*args, **kw)
-    from .loader import catalog
-    tries = int((catalog().runtime.get('fixed_matches') or {}).get('max_tries') or 400)
-    base = kw.get('seed', 0)
-    tg = targets(fx)
-    first = None
-    for i in range(tries):
-        res = _orig_sim(*args, **dict(kw, seed=base + i * 7919))
-        first = first or res
-        _arm['tries'] = i + 1
-        if _matches(res, _arm['slot'], tg):
-            _arm['hit'] = i
-            ps._last['r'] = res
-            return res
-    ps._last['r'] = first
-    return first
+    from .scripted_match import apply
+    res = _orig_sim(*args, **dict(kw, mode='auto', chooser=None))
+    res, teams, timeline = apply(fx, res, _arm['slot'], _arm['formation'], _arm['ids'], _arm['david'])
+    result = (res, teams)
+    _arm.update(hit=0, tries=1, timeline=timeline)
+    ps._last['r'] = result
+    return result
 
 
 def install():

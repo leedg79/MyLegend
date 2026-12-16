@@ -15,6 +15,8 @@ POS = {'ST': '스트라이커', 'CB': '센터백', 'CM': '중앙 미드필더', 
 def label(p, grade=None):
     """(title, sub) for a non-family, non-club person."""
     g, job = p.get('group'), p.get('job') or ''
+    if p.get('source_group') == 'STORY':
+        return job, ''
     if g == 'AGT':
         sub = f'{job} 전문'
         return '에이전트', (f'{grade}급 · {sub}' if grade else sub)

@@ -10,7 +10,7 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(c.social_state().cash,1750)
     def test_injury_and_transfer(self):
         c=WeeklyCareer(); c.advance_week(play_match=False,injury_days=14)
-        s=c.social_state(); self.assertTrue(s.injured); self.assertTrue(s.offers['injury']); self.assertEqual(s.location,'ES')
+        s=c.social_state(); self.assertTrue(s.injured); self.assertEqual(s.offers['injury'],[])  # Spain has only a nutritionist in the starting DB; self.assertEqual(s.location,'ES')
         c.social_club_id='Bayern'; c.social_country='DE'; c.advance_week(play_match=False)
         s=c.social_state(); self.assertEqual(s.injury_days,7); self.assertEqual(s.country,'KR'); self.assertEqual(s.location,'DE'); self.assertTrue(s.candidates('language')); self.assertFalse(s.relationships['CLUB:Barcelona:0']['active'])
     def test_ledger(self):

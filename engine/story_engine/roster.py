@@ -82,6 +82,9 @@ def rows(cat, st, years_passed=0):
     out = {}
     ps = players(cat)
     for ch, cur in (st.get('roster') or {}).items():
+        from .db_players import ids, PLAYER_ALIASES
+        if PLAYER_ALIASES.get(cur.get('id')) in ids():
+            continue
         p = ps.get(cur.get('id'))
         if not p or cur.get('status') != 'active':
             continue

@@ -1,12 +1,10 @@
 """Explicit season-gated loading of v36 world DB. Future players never load at initial start."""
-import sqlite3
-from pathlib import Path
 from engine import FIELDS
 from roster_management import PlayerRecord, overall
-DB=Path(__file__).resolve().parent.parent/'world_real.sqlite'
+from world_db import DB, connect as _connect, read_db
 
 def connect(path=DB):
-    c=sqlite3.connect(path);c.row_factory=sqlite3.Row;return c
+    return _connect(path, rows=True)
 
 def record(row, traits=()):
     roles=tuple(row['positions'].split(','))
@@ -26,13 +24,13 @@ def trait_map(c):
     return result
 
 def initial_roster(path=DB):
-    with connect(path) as c:
+    with read_db(path, rows=True) as c:
         traits=trait_map(c)
         return [record(row,traits[row['id']]) for row in c.execute('SELECT * FROM initial_player ORDER BY id')]
 
 def new_entrants(season, existing_ids=(), path=DB):
     if season<=2018:raise ValueError('future season required')
     seen=set(existing_ids)
-    with connect(path) as c:
+    with read_db(path, rows=True) as c:
         traits=trait_map(c)
         return [record(row,traits[row['id']]) for row in c.execute('SELECT * FROM future_player WHERE debut_season=? ORDER BY id',(season,)) if row['id'] not in seen]

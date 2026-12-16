@@ -29,7 +29,7 @@ def prompt(p,r,m,seed):
 
 def resolve(p,r,m,scene,choice,seed,meeting=False):
  if scene not in SCENES or str(choice) not in ('0','1','2'):raise ValueError('대화 선택 오류')
- line,options=SCENES[scene];spoken,tag=options[int(choice)];v=p.get('values') or {};e=mood(m);rng=random.Random(str(seed));mbti=p.get('mbti','')
+ line,options=SCENES[scene];spoken,tag=options[int(choice)];v=p.get('values') or {};e=mood(m);rng=random.Random(str(seed));mbti=p.get('mbti') or ''
  val={'empathy':v.get('공감',60),'autonomy':v.get('자율',60),'stability':v.get('안정',60),'achievement':v.get('성취',60),'respect':max(v.get('성취',60),v.get('공감',60))}.get(tag,0)
  score=(val-60)/13+(r.get('trust',30)-50)/75-e['anger']/23-e['hurt']/40+rng.uniform(-.65,.65)
  if tag=='dismiss':score=-2.1-e['offenses']*.35-v.get('공감',60)/100

@@ -7,11 +7,10 @@ are for now (2026-12-12) and calibrate later.
 Stage 1 (this file): the world is built from the 2018 initial state and cached in memory.
 Stage 2 adds weekly NPC transfers and keeps the world state in the save.
 """
-import sqlite3
-from contextlib import closing
 from statistics import mean
 
 import server
+from world_db import read_db, unattached_entrant
 import transfer_world as tw
 from scouting import ScoutReport, observe, grade, AREAS
 from engine import FIELDS
@@ -43,15 +42,78 @@ def world(seed=44, d=None):
     if _cache['key'] == key and _cache['world'] is not None:
         return _cache['world']
     w = tw.World(seed=seed)
+    if st:
+        for pid, season in sorted(st.get('registered_entrants', {}).items()):
+            if pid in w.players:
+                continue  # v47 promotes the three recruits to initial rosters
+            row = unattached_entrant(pid, season, server.DB)
+            if row is None:
+                raise ValueError(f'registered entrant missing from installed DB: {pid}')
+            w.register_unattached(row)
     base = _snapshot(w)
     if st:
         _apply(w, st)
+        _grow_world(w, st.get("season") or 2018, st.get("registered_entrants", {}), bool(st.get("story_growth")))
     _cache.update(key=key, world=w, base=base)
     return w
 
 
+def register_entrant(d, player_id, day):
+    """Explicit, idempotent activation of a future unattached DB player.
+
+    The caller must own the approved story/market trigger; registration itself
+    never signs a contract, changes the club roster, or advances the calendar.
+    """
+    season = day.year if day.month >= 7 else day.year - 1
+    row = unattached_entrant(player_id, season, server.DB)
+    if row is None:
+        raise ValueError(f'player not eligible for registration in {season}: {player_id}')
+    st = state(d)
+    registered = st.setdefault('registered_entrants', {})
+    ident = row['id']
+    if ident not in registered:
+        registered[ident] = season
+        st['rev'] += 1
+    return world(st['seed'], d).players[ident]
+
+
+def _grow_world(w, season, entrants, story_mode=False):
+    """Rebuild annual attributes from the immutable DB snapshot, not last year's values."""
+    from npc_aging import NPCGrowth
+    from world_roster import record
+    from functools import lru_cache
+    import role_growth
+    if not hasattr(role_growth.weights, 'cache_info'):
+        role_growth.weights = lru_cache(None)(role_growth.weights)
+    if season == 2018:
+        return
+    if not hasattr(w, '_growth') or not set(w.players).issubset(w._growth):
+        w._growth = {}
+        with read_db(server.DB, rows=True) as db:
+            for table in ('initial_player', 'future_player'):
+                for row in db.execute(f'SELECT * FROM {table}'):
+                    if row['id'] in w.players:
+                        w._growth[row['id']] = NPCGrowth(record(row))
+    for pid, p in w.players.items():
+        g = w._growth.get(pid)
+        if g is None:
+            continue
+        age = int(g.age) + max(0, season - entrants.get(pid, 2018))
+        p.age = age
+        if p.tier == 'retired' or (story_mode and pid == 'story-david'):
+            continue
+        if age == g.age:
+            continue
+        w.attrs[pid] = g.at(age)
+        r = ScoutReport(pid, 'public-market', p.roles[0], age, 65)
+        observe(r, w.attrs[pid], 1)
+        p.public_score, p.future = r.score(), r.future_center
+    w.report_cache.clear()
+
+
 def reset():
     _cache.update(key=None, world=None, base=None)
+    _roster_cache.clear()
 
 
 def _apply(w, st):
@@ -63,8 +125,13 @@ def _apply(w, st):
         for f, v in zip(DYNAMIC, vals):
             setattr(p, f, v)
         if p.club != old:
-            w.rosters[old].discard(pid)
-            w.rosters[p.club].add(pid)
+            if old in w.clubs:
+                w.rosters[old].discard(pid)
+            if p.club in w.clubs:
+                w.rosters[p.club].add(pid)
+                for role in p.roles:
+                    if pid not in w.index[role]:
+                        w.index[role].append(pid)
     for cid, (cash, budget, reserve) in st['clubs'].items():
         if cid in w.clubs:
             fin = w.clubs[cid].finance
@@ -109,6 +176,68 @@ def _run_round(w, day):
     return w.events[before:]
 
 
+def retire_age_limit(w, d, season):
+    from npc_aging import retirement_protected
+    st=state(d)
+    retired=st.setdefault('retirements', {})
+    for pid,p in sorted(w.players.items()):
+        age=p.age
+        if not p.club or age<55 or retirement_protected(pid,age): continue
+        if (d.get('story') or {}).get('mode') and pid.startswith('story-'): continue
+        retired[pid]=dict(season=season,age=age,club=p.club,reason='age_limit')
+        w.rosters[p.club].discard(pid)
+        p.club,p.tier,p.salary,p.years,p.value=None,'retired',0,0,0
+    return retired
+
+
+def retire_low_usage(w,d,season):
+    """Review completed European seasons before the summer transfer window.
+    No inference from incomplete/absent fixture or player-stat records.
+    """
+    from selection_retirement import retirement_probability
+    from scouting import stable_rng
+    from npc_aging import retirement_protected
+    st=state(d); retired=st.setdefault('retirements',{})
+    year=season-1
+    stats=d.get('pstats',{}).get('seasons',{})
+    current=stats.get(str(year)); previous=stats.get(str(year-1))
+    fixtures=d.get('competitions',{}).get('seasons',{}).get(f'E{year}',{}).get('fixtures',[])
+    if not current or not fixtures: return retired
+    from collections import Counter
+    totals=Counter(); pending=set()
+    for f in fixtures:
+        if f.get('tier')!=2: continue
+        for club in (f['home'],f['away']):
+            if f.get('score') is None: pending.add(club)
+            else: totals[club]+=1
+    def apps(rows):
+        out=Counter()
+        for code,table in (rows or {}).items():
+            if code == "_all" or " : " in code: continue
+            for pid,row in table.items(): out[pid]+=row[0]
+        return out
+    now,prior=apps(current),apps(previous)
+    covered=Counter()
+    for pid, count in now.items():
+        p=w.players.get(pid)
+        if p and p.club:
+            covered[p.club]+=count
+    # Skip transferred players: current club denominator is not their full-season exposure.
+    moved={e['player'] for e in st['events'] if f'{year}-07-01'<=e['date']<f'{season}-07-01'}
+    for pid,p in sorted(w.players.items()):
+        age=p.age
+        if not p.club or p.club in pending or pid in moved or p.tier!='first': continue
+        if covered[p.club] < totals[p.club]*11: continue
+        if retirement_protected(pid,age) or ((d.get('story') or {}).get('mode') and pid.startswith('story-')): continue
+        injured=bool(d.get('npc_season_injuries',{}).get(str(year),{}).get(pid))
+        chance=retirement_probability(age,now[pid],prior[pid] if previous and "_all" not in previous else None,totals[p.club],injured)
+        if chance and stable_rng('low-usage-retirement',pid,season).random()<chance:
+            retired[pid]=dict(season=season,age=age,club=p.club,reason='low_usage',appearances=now[pid],fixtures=totals[p.club],probability=chance)
+            w.rosters[p.club].discard(pid)
+            p.club,p.tier,p.salary,p.years,p.value=None,'retired',0,0,0
+    return retired
+
+
 def advance(d, old_day, new_day):
     """Run transfer rounds for every window month entered between old_day (exclusive) and new_day."""
     from datetime import date as _date
@@ -125,6 +254,7 @@ def advance(d, old_day, new_day):
     todo = [(y, m) for y, m in months if m in WINDOW_MONTHS and f'{y}-{m:02d}' not in st['rounds']]
     if not todo:
         return []
+    st["story_growth"] = bool((d.get("story") or {}).get("mode"))
     w = world(st['seed'], d)
     new_events = []
     for y, m in todo:
@@ -133,6 +263,12 @@ def advance(d, old_day, new_day):
         if st['season'] != season:
             if st['season'] is not None:
                 w.settle_year()
+            _grow_world(w, season, st.get("registered_entrants", {}), st["story_growth"])
+            for p in w.players.values():
+                if season > 2018 and p.tier != "retired":
+                    p.value = tw.market_value(tw.MarketInput(grade(p.public_score), p.age, p.roles[0], max(0, p.years), last_fee=p.last_fee))
+            retire_low_usage(w, d, season)
+            retire_age_limit(w, d, season)
             w.moved = set()
             w.assess()
             w.shortlist()
@@ -163,8 +299,8 @@ def roster_rows(d, club_id):
     rows = []
     for pid in ids:
         p = w.players[pid]
-        rows.append((pid, p.name, p.nation, p.age, p.tier, extra[pid].get('positions') or ','.join(p.roles),
-                     bytes(int(w.attrs[pid][f]) for f in FIELDS)))
+        rows.append((pid, p.name, p.nation, p.age - max(0, (state(d).get("season") or 2018) - 2018), p.tier, extra[pid].get('positions') or ','.join(p.roles),
+                     bytes(round(w.attrs[pid][f]) for f in FIELDS)))
     _roster_cache[key] = rows
     return rows
 
@@ -177,7 +313,7 @@ def recent(d, n=30):
 
 
 def has_moves(d):
-    return bool(d and d.get('npc_market', {}).get('events'))
+    return bool(d and (d.get('npc_market', {}).get('events') or d.get('npc_market', {}).get('players') or (d.get('npc_market', {}).get('season') or 2018) > 2018))
 
 
 
@@ -185,7 +321,7 @@ def _db_extra(ids):
     """Static facts from the DB: positions, height, weight, foot, birth date, first club."""
     missing = [i for i in ids if i not in _db_cache]
     if missing:
-        with closing(sqlite3.connect(server.DB)) as db:
+        with read_db(server.DB) as db:
             for chunk in range(0, len(missing), 500):
                 part = missing[chunk:chunk + 500]
                 q = ','.join('?' * len(part))
@@ -202,7 +338,7 @@ def market_list(seed=44, years_passed=0, d=None):
     out = []
     for p in w.players.values():
         club = w.clubs.get(p.club)
-        out.append([p.id, p.name, p.age + years_passed, p.nation, p.club, club.name if club else '', club.league if club else '',
+        out.append([p.id, p.name, p.age if d is not None and state(d).get("season") else p.age + years_passed, p.nation, p.club, club.name if club else '', club.league if club else '',
                     p.roles[0], round(p.value), round(p.salary / 52), round(p.years, 1), p.tier])
     out.sort(key=lambda r: -r[8])
     return dict(columns=['id', 'name', 'age', 'nation', 'club_id', 'club', 'league', 'role', 'value', 'weekly_wage', 'years', 'tier'], rows=out)
@@ -228,7 +364,7 @@ def card(pid, seed=44, years_passed=0, d=None):
     events = state(d)['events'] if d is not None else []
     history = [dict(when=e['date'], source=e['source'], destination=e['destination'], fee=e['fee'],
                     source_name=names.get(e['source']), destination_name=names.get(e['destination'])) for e in events if e['player'] == pid]
-    return dict(id=pid, name=p.name, age=p.age + years_passed, nation=p.nation, club_id=p.club, club=club.name if club else None,
+    return dict(id=pid, name=p.name, age=p.age if d is not None and state(d).get("season") else p.age + years_passed, nation=p.nation, club_id=p.club, club=club.name if club else None,
                 league=club.league if club else None, tier=p.tier, roles=list(p.roles), positions=extra.get('exact') or extra.get('positions'),
                 height=extra.get('height'), weight=extra.get('weight'), foot=extra.get('foot'), birth=extra.get('birth'),
                 original_club=names.get(extra.get('original_club'), extra.get('original_club')),
