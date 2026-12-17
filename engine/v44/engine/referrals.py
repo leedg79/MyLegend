@@ -56,12 +56,12 @@ def candidates(state, introducer, purpose='social'):
     result=[]
     for i in contacts:
         p=npc.current_profile(people[i],state.date); g=p['group']
-        if i in state.relationships or not npc.available(p,state) or g=='FAM' or group and g!=group: continue
+        if (i in state.relationships and not state.relationships[i].get('residence_blocked')) or not npc.available(p,state) or g=='FAM' or group and g!=group: continue
         if words and (p['age'] is None or p['age']<18 or not npc.matches_job(p,{'trainer':'coach','doctor':'injury','lawyer':'legal'}.get(purpose,purpose))): continue
         if g in FAMOUS and (not state.first_team or state.fame<max(10,p['fame']-25)): continue
         if g in {'CIV','FRD'} and abs(age_on(p['birth'],state.date)-state.age)>6: continue
         if state.cooldowns.get('referral:'+i,'')>state.day: continue
-        if p['residence']!=loc and not agent and state.fame<50: continue
+        if p.get('residence')!=loc: continue
         result.append(i)
     return sorted(result,key=lambda i:npc.rank_key(npc.current_profile(people[i],state.date),loc))
 

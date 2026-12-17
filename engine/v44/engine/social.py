@@ -105,9 +105,10 @@ class SocialState:
         if ident not in self.relationships:
             self.relationships[ident] = dict(origin=route, since=self.day, last=self.day, intimacy=60 if ident.startswith('FAM') else 25 if route=='basic' else 5, trust=65 if ident.startswith('FAM') else 20, affinity=20, status='가족' if ident.startswith('FAM') else '지인', active=True)
         self.relationships[ident]['active']=True
+        self.relationships[ident].pop('residence_blocked', None)
     def initialize(self):
         for ident,p in catalogue().items():
-            if p['group']=='FRD' and p['country']==self.country and npc.available(p,self): self.register(ident,'basic')
+            if p['group']=='FRD' and self.profile(ident).get('residence') == (self.location or self.country) and npc.available(p,self): self.register(ident,'basic')
         self.languages.setdefault(LANG[self.country],100)
     def set_club(self, people):
         for ident in self.club_people:
@@ -129,7 +130,7 @@ class SocialState:
         loc = location or self.location or self.country
         out = []
         for ident, raw in catalogue().items():
-            if (route != 'passive' and ident in self.relationships) or not npc.available(raw,self):
+            if (route != 'passive' and ident in self.relationships and not self.relationships[ident].get('residence_blocked')) or not npc.available(raw,self):
                 continue
             p = npc.current_profile(raw,self.date)
             group = p['group']
@@ -147,11 +148,7 @@ class SocialState:
                 continue
             if activity == 'language' and p['country'] != loc:
                 continue
-            if route == 'chance' and p['residence'] != loc:
-                continue
-            if route == 'passive' and p['residence'] != loc and self.fame < 50:
-                continue
-            if route == 'active' and p['residence'] != loc and group != 'AGT':
+            if p.get('residence') != loc:
                 continue
             purpose = {'coach_offer':'coach','investment_offer':'finance'}.get(activity,activity)
             if not (purpose == 'finance' and group == 'BIZ') and not npc.matches_job(p,purpose):
@@ -173,7 +170,8 @@ class SocialState:
         if decision not in {'accept','decline','hold'}: raise ValueError('선택 오류')
         if decision=='hold': return False
         route,_,_,minimum,cost,hours=EVENTS[activity]
-        if decision=='accept' and ((route!='passive' and ident in self.relationships) or not npc.available(self.profile(ident),self)): raise ValueError('현재 탐색 조건 미충족')
+        if decision=='accept' and ((route!='passive' and ident in self.relationships and not self.relationships[ident].get('residence_blocked')) or not npc.available(self.profile(ident),self)): raise ValueError('현재 탐색 조건 미충족')
+        if decision=='accept' and self.profile(ident).get('residence') != (self.location or self.country): raise ValueError('현재 거주국 조건 미충족')
         if decision=='accept' and (self.cash<max(minimum,cost) or self.hours_used+hours>6): raise ValueError('시간 또는 비용 부족')
         self.offers.pop(activity); self.cooldowns[f'{activity}:{ident}']=(self.date+timedelta(days=1 if route=='active' else 14)).isoformat()
         if decision=='decline': return False

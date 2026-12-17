@@ -101,13 +101,19 @@ def _name(s, ident):
 
 # ---------------------------------------------------------------- starting quests
 def _friend(s):
-    cands = [i for i, r in s.relationships.items() if r.get('active') and (i.startswith('FRD') or (s.profile(i).get('group') in ('CIV', 'PLY') and r['intimacy'] >= 40))]
+    cands = []
+    for i, r in s.relationships.items():
+        if not r.get('active') or r.get('intimacy', 0) < 40:
+            continue
+        p = s.profile(i)
+        if (p.get('age') or 0) >= 18 and p.get('group') in ('FRD', 'CIV', 'BIZ') and p.get('residence') == (s.location or s.country) and not any(w in (p.get('job') or '') for w in ('학생', '유소년', '축구 선수', '축구선수')):
+            cands.append(i)
     return sorted(cands, key=lambda i: -s.relationships[i]['intimacy'])
 
 
 def _trigger_D(d, c, s, rng):
     friends = _friend(s)
-    if not friends or s.cash < 800:
+    if s.age < 18 or not friends or s.cash < 800:
         return None
     giver = friends[0] if rng.random() < .6 else rng.choice(friends)
     amount = int(max(200, min(60000, s.cash * rng.uniform(.2, .4))) // 100 * 100)
@@ -198,7 +204,8 @@ def start(d, c, tpl, giver, facts):
     q['log'].append(dict(week=c.week, text=_intro(s, q)))
     st['quests'].append(q)
     st['last'][tpl] = c.week
-    del st['quests'][:-40]
+    protected = {p['quest'] for p in st['payouts']} | {x['id'] for x in _open(st)}
+    st['quests'] = [x for i, x in enumerate(st['quests']) if i >= len(st['quests']) - 40 or x['id'] in protected]
     if tpl == 'E':
         _news_hit(d, c, s, q)
     return q
@@ -237,11 +244,13 @@ def accept(d, c, qid, yes):
     import social_world as sw
     st = state(d)
     q = _get(st, qid)
-    if q['status'] != 'offered':
+    if q['status'] != 'offered' or c.week > q['deadline']:
         raise ValueError('이미 처리한 제안입니다')
     s = c.social_state()
     if yes:
         q['status'] = 'active'
+        if q['tpl'] == 'D':
+            q['deadline'] = max(q['deadline'], c.week + 1)
         q['log'].append(dict(week=c.week, text='이야기를 더 들어 보기로 했다.'))
     else:
         q['status'] = 'declined'
@@ -265,7 +274,7 @@ def act(d, c, qid, aid):
     import social_world as sw
     st = state(d)
     q = _get(st, qid)
-    if q['status'] != 'active':
+    if q['status'] != 'active' or c.week > q['deadline']:
         raise ValueError('진행 중인 사건이 아닙니다')
     a = _action_def(q, aid)
     if aid in q['done'] and not a.get('retry'):
@@ -349,7 +358,7 @@ def options(q):
 def choose(d, c, qid, cid):
     st = state(d)
     q = _get(st, qid)
-    if q['status'] != 'active':
+    if q['status'] != 'active' or c.week > q['deadline']:
         raise ValueError('진행 중인 사건이 아닙니다')
     opt = next((x for x in options(q) if x['id'] == cid), None)
     if not opt:
@@ -359,7 +368,7 @@ def choose(d, c, qid, cid):
     s = c.social_state()
     fn = {'D': _end_D, 'E': _end_E, 'A': _end_A}[q['tpl']]
     text, effects = fn(d, c, s, q, cid)
-    q['status'] = 'done'
+    q['status'] = 'waiting' if q['tpl'] == 'D' and cid != 'decline' else 'done'
     q['result'] = dict(choice=cid, label=opt['label'], text=text, effects=effects, week=c.week)
     q['log'].append(dict(week=c.week, text=f'선택: {opt["label"]} — {text}'))
     c.update_social(s)
@@ -436,7 +445,8 @@ def _payouts(d, c, s):
         gain = p['amount'] - p['stake']
         if q:
             q['log'].append(dict(week=c.week, text=f'투자 결과: €{p["amount"]:,} 회수 ({"+" if gain >= 0 else ""}{gain:,})'))
-            q['result']['payout'] = p['amount']
+            q['status'] = 'done'
+            q['result'].update(payout=p['amount'], gain=gain, settled_week=c.week, text=f'투자금 €{p["stake"]:,} · 회수 €{p["amount"]:,} · 순손익 {gain:+,}유로')
         if gain < 0:
             _rel(s, p['giver'], trust=-3 if p['quality'] == 'scam' else -1)
             _life(s, stress=4 if p['quality'] == 'scam' else 2)
@@ -537,12 +547,18 @@ def public(d, c):
     st = state(d)
     s = c.social_state()
     out = []
-    for q in reversed(st['quests'][-12:]):
+    pending = {p['quest']: p for p in st['payouts']}
+    for q in reversed(st['quests']):
         t = QD.TEMPLATES[q['tpl']]
-        item = dict(id=q['id'], tpl=q['tpl'], title=q['title'], kind=t['kind'], status=q['status'],
+        result = q['result']
+        if result and 'payout' in result and 'settled_week' not in result:
+            settlement = next((x['text'] for x in reversed(q['log']) if x['text'].startswith('투자 결과:')), None)
+            if settlement:
+                result = dict(result, text=settlement)
+        item = dict(id=q['id'], tpl=q['tpl'], title=q['title'], kind=t['kind'], status='waiting' if q['id'] in pending else q['status'], payout_week=pending.get(q['id'], {}).get('week'),
                     giver=q['giver'] if q['giver'] != 'MEDIA' else None, giver_name=_name(s, q['giver']) if q['giver'] != 'MEDIA' else '언론',
                     week=q['week'], deadline=q['deadline'], weeks_left=q['deadline'] - c.week,
-                    log=q['log'][-12:], result=q['result'],
+                    log=q['log'][-12:], result=result,
                     clues=[QD.CLUE_TEXT[q['tpl']][k].format(**{k: q['facts'].get(k, '')}) for k in q['clues'] if k in QD.CLUE_TEXT[q['tpl']]])
         if q['status'] == 'active':
             acts = []

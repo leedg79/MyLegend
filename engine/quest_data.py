@@ -8,7 +8,7 @@ Each choice: required clues (any of), and the result is computed from the hidden
 TEMPLATES = {
     'D': dict(
         title='친구의 사업 제안', kind='탐색형', weeks=4, cooldown=16, offered=True,
-        intro='{giver_ga} 새 사업을 시작한다며 €{amount} 투자를 부탁했다. "1년이면 두 배는 된다"고 한다.',
+        intro='{giver_ga} 새 사업을 시작한다며 €{amount} 투자를 부탁했다. 8주 후 정산할 예정이라고 한다.',
         actions=[
             dict(id='plan', label='사업계획과 투자 조건 자세히 듣기', who='giver', hours=1, clue='plan'),
             dict(id='finance', label='자산관리 전문가에게 사업성 물어보기', who='finance', hours=1, cost=300, clue='finance',
@@ -21,7 +21,7 @@ TEMPLATES = {
                  hint='법률 자문·스포츠 계약 변호사를 알거나 전담 변호사가 있어야 합니다.'),
         ],
         choices=[
-            dict(id='invest', label='전액 투자', needs=[]),
+            dict(id='invest', label='전액 투자', needs=['plan']),
             dict(id='conditional', label='지분·손실 보호 조항을 넣고 절반만 투자', needs=['contract']),
             dict(id='decline', label='정중히 거절', needs=[]),
         ],

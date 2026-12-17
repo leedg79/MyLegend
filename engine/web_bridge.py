@@ -785,7 +785,7 @@ def new_career_state(body):
 
     c = WeeklyCareer(name=name, position=group1, slot=slot, attributes=attributes,
                      social_club_id=club_id, social_country=club_country, booster_enabled=False)
-    s = SocialState(country=NATIONS[nation], birthday=birthday, story_restricted=bool(story_mode))
+    s = SocialState(country=NATIONS[nation], location=club_country, birthday=birthday, story_restricted=bool(story_mode))
     s.initialize()
     c.update_social(s)
     s = c.social_state()
