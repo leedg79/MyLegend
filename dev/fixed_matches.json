@@ -1,0 +1,257 @@
+[
+ {
+  "fixed_id": "LP01c_debut",
+  "event_id": "LP01c",
+  "status": "confirmed",
+  "source": "02-4 제3장 특수 경기, 02-2 LP01",
+  "trigger": {
+   "type": "first_appearance",
+   "club_id": "club-69347063ef05",
+   "competition": "league"
+  },
+  "priority": 100,
+  "team_score": 2,
+  "opponent_score": 1,
+  "hero": {
+   "starts": false,
+   "enter_minute": 60,
+   "goals": 1,
+   "assists": 0,
+   "dribbles": null,
+   "shots_on_target": null
+  },
+  "timeline": [
+   {
+    "minute": null,
+    "side": "opponent",
+    "event": "goal",
+    "player": null
+   },
+   {
+    "minute": null,
+    "side": "team",
+    "event": "goal",
+    "player": "hero",
+    "detail": "칩슛 동점"
+   },
+   {
+    "minute": null,
+    "side": "team",
+    "event": "goal",
+    "player": "story-david-miku",
+    "detail": "역전"
+   }
+  ],
+  "if_not_possible": "skip"
+ },
+ {
+  "fixed_id": "LP01d_2",
+  "event_id": "LP01d",
+  "status": "confirmed",
+  "source": "클로드 명세 고정 경기 표",
+  "trigger": {
+   "type": "appearance_number",
+   "number": 2,
+   "club_id": "club-69347063ef05"
+  },
+  "priority": 100,
+  "team_score": null,
+  "opponent_score": null,
+  "hero": {
+   "starts": false,
+   "enter_minute": null,
+   "goals": 1,
+   "assists": null,
+   "dribbles": null,
+   "shots_on_target": null
+  },
+  "timeline": [],
+  "if_not_possible": "skip"
+ },
+ {
+  "fixed_id": "LP01d_3",
+  "event_id": "LP01d",
+  "status": "confirmed",
+  "source": "클로드 명세 고정 경기 표",
+  "trigger": {
+   "type": "appearance_number",
+   "number": 3,
+   "club_id": "club-69347063ef05"
+  },
+  "priority": 100,
+  "team_score": null,
+  "opponent_score": null,
+  "hero": {
+   "starts": true,
+   "enter_minute": null,
+   "goals": 1,
+   "assists": 1,
+   "dribbles": null,
+   "shots_on_target": null
+  },
+  "timeline": [],
+  "if_not_possible": "skip"
+ },
+ {
+  "fixed_id": "LP03b",
+  "event_id": "LP03b",
+  "status": "confirmed",
+  "source": "S1_v2.0",
+  "trigger": {
+   "type": "first_opponent_any",
+   "competition": "copa",
+   "preferred_month_min": 3,
+   "opponent_clubs": [
+    "club-4bea3ac923fc",
+    "club-09c58af5e0ed"
+   ],
+   "club_id": "club-69347063ef05",
+   "requires_available": true
+  },
+  "priority": 80,
+  "team_score": 0,
+  "opponent_score": 2,
+  "hero": {
+   "starts": null,
+   "enter_minute": null,
+   "goals": null,
+   "assists": null,
+   "dribbles": 5,
+   "dribbles_kind": "successful",
+   "shots_on_target": null
+  },
+  "timeline": [],
+  "if_not_possible": "LP03fallback",
+  "exclusive_group": "LP03_loss_path"
+ },
+ {
+  "fixed_id": "LP12",
+  "event_id": "LP12",
+  "status": "confirmed",
+  "source": "클로드 명세 고정 경기 표",
+  "trigger": {
+   "type": "first_opponent",
+   "competition": "copa",
+   "opponent_club": "club-09c58af5e0ed",
+   "club_id": "club-69347063ef05"
+  },
+  "priority": 80,
+  "team_score": 1,
+  "opponent_score": 3,
+  "hero": {
+   "starts": null,
+   "enter_minute": null,
+   "goals": 1,
+   "assists": null,
+   "dribbles": null,
+   "shots_on_target": null
+  },
+  "timeline": [],
+  "if_not_possible": "skip"
+ },
+ {
+  "fixed_id": "copa_final",
+  "event_id": null,
+  "status": "confirmed",
+  "source": "클로드 명세 고정 경기 표",
+  "trigger": {
+   "type": "final",
+   "competition": "copa",
+   "min_participation_season": 2,
+   "club_id": "club-69347063ef05"
+  },
+  "priority": 90,
+  "team_score": null,
+  "opponent_score": null,
+  "hero": {
+   "starts": null,
+   "enter_minute": null,
+   "goals": 3,
+   "assists": null,
+   "dribbles": null,
+   "shots_on_target": null
+  },
+  "timeline": [],
+  "if_not_possible": "skip"
+ },
+ {
+  "fixed_id": "barca_home",
+  "event_id": null,
+  "status": "confirmed",
+  "source": "클로드 명세 고정 경기 표",
+  "trigger": {
+   "type": "club_season_opponent",
+   "club_season_index": 1,
+   "venue": "home",
+   "opponent_club": "club-69347063ef05",
+   "club_id": "club-09c58af5e0ed"
+  },
+  "priority": 80,
+  "team_score": null,
+  "opponent_score": null,
+  "hero": {
+   "starts": null,
+   "enter_minute": null,
+   "goals": 3,
+   "assists": null,
+   "dribbles": null,
+   "shots_on_target": null
+  },
+  "timeline": [],
+  "if_not_possible": "skip"
+ },
+ {
+  "fixed_id": "barca_away",
+  "event_id": null,
+  "status": "confirmed",
+  "source": "클로드 명세 고정 경기 표",
+  "trigger": {
+   "type": "club_season_opponent",
+   "club_season_index": 1,
+   "venue": "away",
+   "opponent_club": "club-69347063ef05",
+   "club_id": "club-09c58af5e0ed"
+  },
+  "priority": 80,
+  "team_score": null,
+  "opponent_score": null,
+  "hero": {
+   "starts": null,
+   "enter_minute": null,
+   "goals": 3,
+   "assists": null,
+   "dribbles": null,
+   "shots_on_target": null
+  },
+  "timeline": [],
+  "if_not_possible": "skip"
+ },
+ {
+  "fixed_id": "LP03fallback",
+  "event_id": "LP03fallback",
+  "status": "values_not_approved",
+  "source": "S1_v2.0",
+  "trigger": {
+   "type": "next_available_league_match",
+   "club_id": "club-69347063ef05",
+   "when": "both LP03b opponents impossible this season",
+   "skip_if_cup_champion": true,
+   "wait_until_cup_outcome_known_if_still_alive": "proposal, needs user approval"
+  },
+  "priority": 80,
+  "result": "loss",
+  "team_score": null,
+  "opponent_score": null,
+  "hero": {
+   "starts": null,
+   "enter_minute": null,
+   "goals": null,
+   "assists": null,
+   "dribbles": null,
+   "shots_on_target": null
+  },
+  "timeline": [],
+  "exclusive_group": "LP03_loss_path",
+  "if_not_possible": "skip"
+ }
+]
