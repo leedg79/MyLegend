@@ -1,0 +1,53 @@
+name: Apply DEV patch
+on:
+  push:
+    branches: [main]
+    paths: ['patches/dev.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: dev-patch
+  cancel-in-progress: false
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Validate and apply ZIP
+        run: |
+          python3 - <<'PY'
+          import zipfile, pathlib, stat
+          root = pathlib.Path.cwd()
+          with zipfile.ZipFile('patches/dev.zip') as z:
+              entries = []
+              seen = set()
+              for i in z.infolist():
+                  p = pathlib.PurePosixPath(i.filename)
+                  if not p.parts or p.parts[0] != 'dev' or p.is_absolute() or '..' in p.parts or '\\' in i.filename or stat.S_ISLNK(i.external_attr >> 16):
+                      raise ValueError(i.filename)
+                  if i.is_dir():
+                      continue
+                  if len(p.parts) < 2 or p in seen or any(x.startswith('.') for x in p.parts):
+                      raise ValueError(i.filename)
+                  seen.add(p)
+                  target = root.joinpath(*p.parts)
+                  if not target.resolve().is_relative_to(root / 'dev'):
+                      raise ValueError(i.filename)
+                  entries.append((i,target))
+              if not entries or sum(i.file_size for i,t in entries) > 200_000_000 or z.testzip() is not None:
+                  raise ValueError('Invalid ZIP')
+              for i,t in entries:
+                  t.parent.mkdir(parents=True, exist_ok=True)
+                  t.write_bytes(z.read(i))
+          PY
+      - name: Commit DEV changes
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- dev/
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Apply DEV ZIP patch"
+          git push origin HEAD:main
