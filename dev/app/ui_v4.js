@@ -183,8 +183,8 @@
 (() => {
   const arg = x => esc(JSON.stringify(String(x)));
   const box = (t, b, cls = '') => `<section class="panel u8-panel ${cls}"><h2>${t}</h2><div class="u8-scroll">${b}</div></section>`;
-  const STATUS = { offered: '제안 받음', active: '진행 중', done: '완료', failed: '실패', declined: '거절' };
-  let sel = null;
+  const STATUS = { offered: '제안 받음', active: '진행 중', waiting: '결과 대기', done: '완료', failed: '실패', declined: '거절' };
+  let sel = null, archive = false;
   const list = () => data.quests?.quests || [];
   function item(q) {
     const left = q.status === 'active' || q.status === 'offered' ? (q.weeks_left > 0 ? `${q.weeks_left}주 남음` : '이번 주 기한') : STATUS[q.status];
@@ -203,15 +203,16 @@
     }
     const res = q.result ? `<h3>결과</h3><p>${esc(q.result.text || '')}</p>` : '';
     return `<div class="v36-qhead"><b>${esc(q.title)}</b> <span class="tag">${esc(STATUS[q.status])}</span> <small class="muted">${q.week + 1}주차 시작 · 기한 ${q.deadline + 1}주차</small></div>
-      ${act}<h3>확보한 단서</h3><ul class="v36-clues">${clues}</ul>${res}<h3>기록</h3><ul class="v36-log">${log}</ul>`;
+      ${act}${q.status === 'active' || q.clues.length ? `<h3>확보한 단서</h3><ul class="v36-clues">${clues}</ul>` : ''}${q.status === 'waiting' && q.payout_week != null ? `<p>정산 예정: ${q.payout_week + 1}주차</p>` : ''}${res}<h3>기록</h3><ul class="v36-log">${log}</ul>`;
   }
   function screen() {
-    const qs = list();
+    const qs = list().filter(q => archive ? !['offered','active','waiting'].includes(q.status) : ['offered','active','waiting'].includes(q.status));
     if (sel && !qs.some(q => q.id === sel)) sel = null;
     if (!sel) sel = (qs.find(q => q.status === 'active' || q.status === 'offered') || qs[0])?.id || null;
     const q = qs.find(x => x.id === sel);
-    return `<div class="v36-quests">${box('사건 목록', qs.length ? qs.map(item).join('') : '<p class="muted">아직 일어난 사건이 없습니다.</p>')}${box('사건 내용', detail(q))}</div>`;
+    return `<div class="v36-quests">${box('사건 목록', `<div class="u8-actions">${btn(archive ? '진행 중 보기' : '종료 기록 보기', 'v36QuestArchive()')}</div>` + (qs.length ? qs.map(item).join('') : '<p class="muted">해당 사건이 없습니다.</p>'))}${box('사건 내용', detail(q))}</div>`;
   }
+  window.v36QuestArchive = () => { archive = !archive; sel = null; render(); };
   window.v36Quest = id => { sel = id; render(); };
   window.v36QuestDo = (id, kind, x) => action('quest', kind === 'accept' ? { id, kind, accept: x } : { id, kind, action: x });
   window.v36QuestChoose = (id, choice, label) => { if (confirm(`'${label}'(으)로 결정할까요? 되돌릴 수 없습니다.`)) action('quest', { id, kind: 'choose', choice }); };

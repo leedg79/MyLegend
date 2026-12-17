@@ -192,7 +192,7 @@ function lifeHighlights() {
   const nm = id => personLink(id, data.relationships.find(r => r.id === id)?.name || id);
   for (const a of w.appointments) items.push(`<li><span class="tag">약속</span>${nm(a.person)} · ${esc(w.people[a.person]?.topics.find(t => t.id === a.topic)?.label || '만남')} · ${a.week === data.week ? '<b>이번 주</b>' : (a.week - data.week) + '주 후'}</li>`);
   for (const e of w.inbox) items.push(`<li><span class="tag">연락</span>${nm(e.person)} · ${({ text: '안부 문자', call: '통화 요청', meet: '만남 제안', proposal: e.topic })[e.kind] || e.kind}</li>`);
-  for (const m of w.missions) items.push(missionItem(m));
+  for (const m of w.missions.filter(m => ['offered', 'active'].includes(m.status))) items.push(missionItem(m));
   if (data.skill_progress.pending) items.push(`<li><span class="tag">인연</span>새 인연 이벤트 제안</li>`);
   if (l.arrears > 0) items.push(`<li><span class="tag warn">미납</span>생활비 €${fmt(l.arrears)}</li>`);
   if (l.stress >= 70) items.push(`<li><span class="tag warn">스트레스</span>${l.stress} — 휴식이 필요합니다</li>`);
@@ -614,7 +614,7 @@ function relations() {
       <span class="li-actions">${btn(e.kind === 'call' ? '받기' : '수락', `incoming('${e.id}','${e.kind}')`)}${btn('거절', `action('social_inbox',{id:'${e.id}',decision:'decline'})`)}</span></li>`).join('');
   const appts = w.appointments.map(a => `<li><span class="tag">약속</span>${nm(a.person)} · ${esc(w.people[a.person]?.topics.find(t => t.id === a.topic)?.label)} · ${a.week === data.week ? '이번 주' : (a.week - data.week) + '주 후'}
       ${a.week === data.week ? `<span class="li-actions">${btn('만나기', `meeting('${a.id}')`)}</span>` : ''}</li>`).join('');
-  const missions = w.missions.map(missionItem).join('');
+  const missions = w.missions.filter(m => ['offered', 'active'].includes(m.status)).map(missionItem).join('');
   return `<div class="dash studio-relations">
     <section class="panel col wide">${studioHeading('01','인간관계','SOCIAL NETWORK')}<div class="relation-key">거리 = 친밀도 <span>크기 = 존중도</span> <span>선명도 = 신뢰도</span></div>
       <div class="cat-legend">${Object.entries(CAT_COLOR).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join('')}</div>

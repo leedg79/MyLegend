@@ -71,4 +71,4 @@
 .v36-act .v36-hint{color:#d6b98b}.v36-act button{min-height:28px;padding:4px 10px;font-size:11px;flex:none}
 .v36-choices{display:flex;flex-wrap:wrap;gap:4px}.v36-choices button{min-height:30px;padding:4px 8px;font-size:11px}
 .v36-clues,.v36-log{margin:0;padding-left:16px;font-size:11px;line-height:1.45}.v36-log small{color:#93a3b4;margin-right:3px}
-.v36-q{justify-content:flex-start}.v36-q>span{text-align:left}
+.v36-q{justify-content:flex-start}.v36-q>span{text-align:left}.v36-q>span.v36-q-ico{flex:0 0 28px;text-align:center}
