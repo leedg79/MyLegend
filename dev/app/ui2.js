@@ -89,26 +89,26 @@ function playerSheet(id) {
   const hist = (p.history || []).slice().reverse();
   return {
     title: `${clubLogo(p.club_id, 'logo-xs', p.club)}${esc(p.name)}`,
-    body: `<div class="sheet-cols">
-      <div class="sheet-col">
-        <div class="hero">${portrait(p.id, 'hero-face', p.name)}<div class="hero-info">
+    body: `<div class="sheet-cols profile-grid">
+      <div class="sheet-col profile-identity">
+        <div class="profile-photo">${portrait(p.id, 'profile-face', p.name)}</div><div class="profile-facts">
           <div class="hero-name">${esc(p.name)}</div>
           <div class="kv"><span>소속</span>${p.club ? clubLink(p.club, p.club_id) : '—'} · ${esc(TIER[p.tier] || p.tier || '')}</div>
           <div class="kv"><span>포지션</span>${esc(p.positions || (p.roles || []).join(','))}</div>
           <div class="kv"><span>나이</span>${p.age}세 · ${esc(p.nation || '—')}</div>
           <div class="kv"><span>신체</span>${p.height ? esc(p.height) + 'cm · ' + esc(p.weight) + 'kg' : '—'}</div>
           <div class="kv"><span>주발</span>${esc(foot)}</div></div></div>
-        <div class="radar-box">${radar(rep.values || {}, rep.areas || {})}</div>
+      <div class="sheet-col"><h3>능력 평가</h3><div class="radar-box">${radar(rep.values || {}, rep.areas || {})}</div><h3>커리어 기록</h3>${careerTable(p.career)}
       </div>
       <div class="sheet-col">
-        <h3>스카우팅 리포트 <small class="muted">공개 관찰 ${rep.observations ?? 0}회</small></h3>
-        <div class="chips"><span>현재 <b>${esc(rep.current || 'N/A')}</b></span><span>장래 <b>${rep.future ? esc(rep.future.join(' ~ ')) : 'N/A'}</b></span></div>
-        ${rep.opinions?.length ? `<p class="muted small">평가: ${rep.opinions.map(esc).join(', ')}</p>` : ''}
-        <h3>커리어 기록</h3>${careerTable(p.career)}
         <h3>계약 · 가치</h3>
         <div class="chips"><span>시장가치 <b>${euro(p.value)}</b></span><span>기본 주급 <b>${euro(p.weekly_wage)}</b></span><span>계약 <b>${p.years ?? '—'}년 남음</b></span></div>
         <div class="kv"><span>이전 구단</span>${p.original_club ? clubLink(p.original_club) : '—'}</div>
         <div class="kv"><span>최근 이적료</span>${p.last_fee ? euro(p.last_fee) : '—'}</div>
+        <h3>스카우팅 리포트 <small class="muted">공개 관찰 ${rep.observations ?? 0}회</small></h3>
+        <div class="chips"><span>현재 <b>${esc(rep.current || 'N/A')}</b></span><span>장래 <b>${rep.future ? esc(rep.future.join(' ~ ')) : 'N/A'}</b></span></div>
+        ${rep.opinions?.length ? `<p class="muted small">평가: ${rep.opinions.map(esc).join(', ')}</p>` : ''}
+        ${profilePublicity(p.publicity)}
         <h3>이적 기록</h3>
         ${hist.length ? `<table class="compact"><thead><tr><th>시기</th><th>이전</th><th>이후</th><th>이적료</th></tr></thead><tbody>${hist.map(h => `<tr><td>${esc(h.when || h.month)}</td><td>${clubLink(h.source_name, h.source)}</td><td>${clubLink(h.destination_name, h.destination)}</td><td>${euro(h.fee)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">2018년 시작 이후 이적 없음</p>'}
         <p class="muted small">시장가치·주급·계약은 게임 내 잠정 산정값입니다. 실제 능력치와 잠재력은 공개되지 않습니다.</p>
@@ -129,28 +129,19 @@ function pressBox() {
   return `${p.grade_now ? `<div class="chips"><span>현재 <b>${esc(p.grade_now)}</b></span><span>잠재 <b>${esc(p.grade_future)}</b></span><span>비교 <b>${p.peers}명</b></span></div>` : ''}
     <p class="small">${esc(p.summary || '')}</p>${(p.lines || []).length ? `<ul class="feed small">${p.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}`;
 }
+function profilePublicity(p = {}) {
+  const field = (label, value) => value != null && Number.isFinite(Number(value)) ? meter(label, Number(value)) : `<div class="kv"><span>${label}</span>—</div>`;
+  return `<h3>대외 반응</h3>${field('인지도',p.recognition)}${field('상품성',p.marketability)}${field('호감도',p.likability ?? p.favorability)}`;
+}
 function heroSheet() {
   const p = data.player, pf = data.profile || {}, sc = data.scouting?.club || {}, a = data.assets || {};
   const contract = a.contract && Object.keys(a.contract).length ? a.contract : null;
-  const events = (data.career_market?.events || []).slice().reverse().slice(0, 8);
-  return {
-    title: `${clubLogo(data.career_market.club_id, 'logo-xs', data.club)}${esc(p.name)} <span class="tag">나</span>`,
-    body: `<div class="sheet-cols">
-      <div class="sheet-col">${heroProfile()}<div class="radar-box">${radar(data.hero_areas || {}, sc.areas || {})}</div>
-        <p class="muted small center">레이더는 실제 능력치, 등급은 구단 스카우팅 평가</p></div>
-      <div class="sheet-col">
-        <h3>구단 스카우팅 리포트</h3>
-        <div class="chips"><span>현재 <b>${esc(sc.current || 'N/A')}</b></span><span>장래 <b>${sc.future ? esc(sc.future.join(' ~ ')) : 'N/A'}</b></span><span>관찰 <b>${sc.observations ?? 0}회</b></span></div>
-        <h3>언론 스카우팅 리포트</h3>${pressBox()}
-        <h3>계약 · 가치</h3>
-        <div class="chips"><span>시장가치 <b>${euro(data.scouting?.market?.value)}</b></span>
-          <span>기본 주급 <b>${contract ? euro(contract.salary / 52) : '정식 계약 없음'}</b></span>
-          <span>계약 <b>${contract?.end_year ? contract.end_year + '년까지' : '—'}</b></span></div>
-        <h3>커리어 기록</h3>${careerCard()}
-        <h3>최근 이력</h3>${events.length ? `<ul class="feed">${events.map(e => `<li><span class="tag">${e.week}주</span>${esc(e.text)}</li>`).join('')}</ul>` : '<p class="muted small">기록 없음</p>'}
-        <div class="actions">${btn('능력치 보기', "closeAllSheets();jump('선수','능력치')")}</div>
-      </div></div>`,
-  };
+  const pos = [pf.pos1,pf.pos2].filter(Boolean).join(' / ') || p.role;
+  return {title: `${clubLogo(data.career_market.club_id, 'logo-xs', data.club)}${esc(p.name)} <span class="tag">나</span>`,
+    body: `<div class="sheet-cols profile-grid">
+      <div class="sheet-col profile-identity"><div class="profile-photo">${portrait(heroId(),'profile-face',p.name)}</div><div class="profile-facts"><div class="hero-name">${esc(p.name)}</div><div>${clubLink(data.club,data.career_market.club_id)} · ${esc(data.career_market.tier)}</div><div>${esc(pos)} · ${p.age}세 · ${esc(pf.nation || '—')}</div><div>${pf.height || '—'}cm · ${pf.weight || '—'}kg</div><div>오른발 ${pf.foot_right ?? '—'} · 왼발 ${pf.foot_left ?? '—'}</div></div></div>
+      <div class="sheet-col"><div class="profile-ovr"><b>${p.ovr}</b> OVERALL RATING</div><div class="radar-box">${radar(data.hero_areas || {},sc.areas || {})}</div><h3>커리어 기록</h3>${careerCard()}<div class="actions">${btn('능력치 보기', "closeAllSheets();jump('선수','능력치')")}</div></div>
+      <div class="sheet-col"><h3>계약 · 가치</h3><div class="chips"><span>시장가치 <b>${euro(data.scouting?.market?.value)}</b></span><span>주급 <b>${contract ? euro(contract.salary/52) : '정식 계약 없음'}</b></span><span>계약 <b>${contract?.end_year || '—'}</b></span></div><h3>구단 스카우팅 리포트</h3><div class="chips"><span>현재 <b>${esc(sc.current || 'N/A')}</b></span><span>장래 <b>${sc.future ? esc(sc.future.join(' ~ ')) : 'N/A'}</b></span><span>관찰 ${sc.observations ?? 0}회</span></div><h3>언론 평가</h3>${pressBox()}${profilePublicity(data.career_market.publicity)}<h3>최근 이력</h3><ul class="feed">${(data.career_market.events || []).slice().reverse().slice(0,8).map(e => `<li>${esc(e.text)}</li>`).join('') || '<li class="muted">기록 없음</li>'}</ul></div></div>`};
 }
 
 // ================================================================ 인물 시트 (대시보드)
@@ -178,34 +169,35 @@ function personSheet(id) {
   const mood = pi.mood || {};
   return {
     title: `${esc(r.name)} <small class="muted">${esc(pi.category || '')}</small>`,
-    body: `<div class="sheet-cols three person-cols">
-      <div class="sheet-col person-identity">
-        <div class="hero">${portrait(r.id, 'hero-face', r.name)}<div class="hero-info">
+    body: `<div class="sheet-cols profile-grid">
+      <div class="sheet-col profile-identity">
+        <div class="profile-photo">${portrait(r.id, 'profile-face', r.name)}</div><div class="profile-facts">
           <div class="hero-name">${esc(r.name)}</div>
           <div class="kv"><span>${pi.category === '가족' ? '관계' : '직책'}</span>${personTitle(id)}</div>
           ${pi.stage ? `<div class="kv"><span>단계</span>${esc(pi.stage)}</div>` : ''}
-          ${pi.age ? `<div class="kv"><span>나이</span>${pi.age}세${pi.mbti ? ' · ' + esc(pi.mbti) : ''}</div>` : ''}</div></div>
-        ${meter('친밀도', r.intimacy)}${meter('신뢰도', r.trust)}${meter('존중도', r.respect)}${meter('갈등도', r.conflict, 'bad')}
+          ${pi.age ? `<div class="kv"><span>나이</span>${pi.age}세${pi.mbti ? ' · ' + esc(pi.mbti) : ''}</div>` : ''}</div>
       </div>
-      <div class="sheet-col">
+      <div class="sheet-col"><h3>관계 지표</h3>
+        ${meter('친밀도', r.intimacy)}${meter('신뢰도', r.trust)}${meter('존중도', r.respect)}${meter('갈등도', r.conflict, 'bad')}
         <h3>지금 상태</h3>
         <div class="mood mood-${esc(mood.label || '평온')}"><b>${esc(mood.label || '평온')}</b><p>${esc(moodSentence(pi, r))}</p></div>
-        <h3>나와의 일정</h3>
-        ${appts.length || inbox.length ? `<ul class="feed">${appts.map(a => `<li><span class="tag">약속</span>${esc(w.people[a.person]?.topics.find(t => t.id === a.topic)?.label || '만남')} · ${a.week === data.week ? '<b>이번 주</b>' : (a.week - data.week) + '주 후'}${a.week === data.week ? `<span class="li-actions">${btn('만나기', `meeting('${a.id}')`)}</span>` : ''}</li>`).join('')}
-          ${inbox.map(e => `<li><span class="tag">${({ text: '문자', call: '전화', meet: '만남', proposal: e.topic })[e.kind] || e.kind}</span>받은 연락<span class="li-actions">${btn(e.kind === 'call' ? '받기' : '수락', `incoming('${e.id}','${e.kind}')`)}${btn('거절', `action('social_inbox',{id:'${e.id}',decision:'decline'})`)}</span></li>`).join('')}</ul>` : '<p class="muted small">예정된 약속이나 대기 중인 연락 없음</p>'}
         ${pi.elastic ? `<p class="muted small">반응 성향: ${esc(pi.elastic)}</p>` : ''}
         ${relReasons(id)}
-        <h3>최근 일</h3>
-        <ul class="feed">${p.events.slice(-6).reverse().map(e => `<li><span class="tag">${esc(e.day.slice(5))}</span>${esc(e.text)}</li>`).join('') || '<li class="muted">기록 없음</li>'}</ul>
+        <h3>최근 교류 · 30일</h3>
+        <ul class="feed">${(p.events || []).filter(e => recentProfileDay(e.day)).slice().reverse().map(e => `<li><span class="tag">${esc(e.day.slice(5))}</span>${esc(e.text)}</li>`).join('') || '<li class="muted">기록 없음</li>'}</ul>
       </div>
       <div class="sheet-col">
-        <h3>연락</h3><div class="actions col-actions">
+        <h3>상호작용</h3><div class="actions col-actions">
           ${btn('할 얘기가 있어요. 통화 가능하세요?', `callDialog('${r.id}')`)}${btn('시간되면 한번 봐요', `bookDialog('${r.id}')`)}
           ${p.specials.map(k => btn(esc(k.label), `specialDialog('${r.id}','${k.id}')`)).join('')}
           ${data.talk?.person === id ? btn('하던 대화 이어가기', `continueTalk('${r.id}')`, 'primary') : ''}</div>
         ${window.peopleMenu ? peopleMenu(id) : ''}
         ${work ? `<h3>업무</h3><div class="actions col-actions">${work.items.map(x => `<button ${x.wait ? 'disabled' : ''} onclick="staffAction('${esc(id)}','${x.kind}')">${esc(x.label)}${x.wait ? ` · ${x.wait}주 후` : ''}</button>`).join('')}</div>
           ${data.staff_world.promise ? `<p class="muted small">출전 약속: ${data.staff_world.promise.until + 1}주차까지</p>` : ''}` : ''}
+        <h3>나와의 일정</h3>
+        ${appts.length || inbox.length ? `<ul class="feed">${appts.map(a => `<li><span class="tag">약속</span>${esc(w.people[a.person]?.topics.find(t => t.id === a.topic)?.label || '만남')} · ${a.week === data.week ? '<b>이번 주</b>' : (a.week - data.week) + '주 후'}${a.week === data.week ? `<span class="li-actions">${btn('만나기', `meeting('${a.id}')`)}</span>` : ''}</li>`).join('')}
+          ${inbox.map(e => `<li><span class="tag">${({ text: '문자', call: '전화', meet: '만남', proposal: e.topic })[e.kind] || e.kind}</span>받은 연락<span class="li-actions">${btn(e.kind === 'call' ? '받기' : '수락', `incoming('${e.id}','${e.kind}')`)}${btn('거절', `action('social_inbox',{id:'${e.id}',decision:'decline'})`)}</span></li>`).join('')}</ul>` : '<p class="muted small">예정된 약속이나 대기 중인 연락 없음</p>'}
+        <h3>퀘스트 · 미션</h3><ul class="feed">${(w.missions || []).filter(m => m.person === id && ['active','offered'].includes(m.status)).map(missionItem).join('') || '<li class="muted">진행 중인 미션 없음</li>'}</ul>
       </div></div>`,
   };
 }
@@ -222,12 +214,16 @@ function snapshot(d) {
     heroLog: d.hero_sys?.log_n || 0, canUp: canUpgrade(d), relN: d.rel_perf?.n || 0,
   };
 }
-const REL_KO = { intimacy: '친밀도', trust: '신뢰도', respect: '존중도' };
+const REL_KO = { intimacy: '친밀도', trust: '신뢰도', respect: '존중도', conflict: '갈등도' };
 const relDelta = dl => Object.entries(dl).map(([k, v]) => `${REL_KO[k]} <b class="${v > 0 ? 'gold' : 'warn'}">${v > 0 ? '+' : ''}${(+v).toFixed(1)}</b>`).join(' ');
+function recentProfileDay(day) {
+  const age = (Date.parse(data.date) - Date.parse(day)) / 86400000;
+  return Number.isFinite(age) && age >= 0 && age <= 30;
+}
 function relReasons(id) {
-  const list = data.rel_recent?.[id];
+  const list = (data.rel_recent?.[id] || []).filter(e => Number.isFinite(e.week) && data.week >= e.week && (data.week-e.week)*7 <= 30);
   if (!list?.length) return '';
-  return `<h3>관계 변화 이유</h3><ul class="feed small">${list.map(e => `<li><span class="muted">${e.week + 1}주차</span> ${relDelta(e.delta)} <small class="muted">${esc(e.why)}</small></li>`).join('')}</ul>`;
+  return `<h3>관계 변화 · 최근 30일</h3><ul class="feed small">${list.map(e => `<li><span class="muted">${e.week + 1}주차</span> ${relDelta(e.delta)} <small class="muted">${esc(e.why)}</small></li>`).join('')}</ul>`;
 }
 function canUpgrade(d) {
   const h = d.hero_sys || {};

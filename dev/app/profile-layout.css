@@ -1,0 +1,27 @@
+/* Shared player/NPC profile; only the individual columns scroll. */
+.sheet:has(.profile-grid){height:90dvh;max-height:90dvh;width:min(900px,94vw)}
+.sheet:has(.profile-grid) .sheet-body{overflow:hidden;display:flex;flex-direction:column;padding:6px 10px}
+.sheet .profile-grid{display:grid;grid-template-columns:minmax(0,27%) minmax(0,36%) minmax(0,1fr);gap:9px;flex:1;min-height:0;overflow:hidden;font-size:11px;line-height:1.3}
+.sheet .profile-grid>.sheet-col{min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;padding:0 3px 3px;scrollbar-width:thin}
+.sheet .profile-grid .profile-identity{display:flex;flex-direction:column;align-items:center;gap:5px}
+.sheet .profile-photo{height:clamp(100px,43dvh,240px);aspect-ratio:4/5;max-width:100%;flex:none;overflow:hidden;background:#f5f0e6;border:1px solid #536981;border-radius:4px}
+.sheet .profile-photo .profile-face{display:block;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important;object-position:center!important;border:0!important;background:transparent!important}
+.sheet .profile-facts{width:100%;overflow-wrap:anywhere;line-height:1.4}
+.sheet .profile-facts .hero-name{font-size:16px;line-height:1.15;margin-bottom:4px}
+.sheet .profile-grid h3{font-size:12px;margin:6px 0 3px}
+.sheet .profile-grid .radar-box{margin:0;height:clamp(90px,35dvh,160px)}
+.sheet .profile-grid .radar-box svg{width:100%;height:100%;max-height:100%}
+.sheet .profile-grid .profile-ovr{font-size:10px;color:#b7c7d8;display:flex;align-items:center;gap:6px}
+.sheet .profile-grid .profile-ovr b{font-size:26px;color:#e5eff9;line-height:1}
+.sheet .profile-grid .compact{font-size:10px;table-layout:auto;width:100%}
+.sheet .profile-grid .compact td,.sheet .profile-grid .compact th{padding:3px 2px;white-space:nowrap}
+.sheet .profile-grid .chips{gap:3px;flex-wrap:wrap}.sheet .profile-grid .chips span{font-size:10px;padding:3px 4px}
+.sheet .profile-grid .feed li{font-size:10px;padding:3px 0;white-space:normal}
+.sheet .profile-grid .mood{padding:4px}.sheet .profile-grid .mood p{margin:2px 0;font-size:10px}
+.sheet .profile-grid .actions button{min-height:25px;font-size:11px;padding:3px 5px;white-space:normal}
+.sheet .profile-grid .meter{margin:4px 0;min-width:0}.sheet .profile-grid .meter span{font-size:10px}
+.sheet:has(.profile-grid) .sheet-body>.v36-rel,.sheet:has(.profile-grid) .sheet-body>.actions{flex:none;max-height:20%;overflow:auto}
+.studio-relations .relation-person,.studio-relations .relation-sort{display:grid;grid-template-columns:26px minmax(0,1fr) repeat(4,minmax(24px,32px));gap:3px;align-items:center}
+.studio-relations .relation-sort>span{grid-column:span 2;font-size:10px;color:#a8bacd}
+.studio-relations .relation-sort button{min-width:0;min-height:24px;padding:2px 0;font-size:9px;white-space:nowrap}
+.studio-relations .relation-person .relation-values b{font-size:12px}

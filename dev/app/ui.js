@@ -590,6 +590,15 @@ function layoutBubbles() {
   }
 }
 window.addEventListener('resize', () => requestAnimationFrame(layoutBubbles));
+let relationSortKey = 'intimacy', relationSortDir = -1;
+function sortRelations(key) {
+  if (!['intimacy','trust','respect','conflict'].includes(key)) return;
+  relationSortDir = relationSortKey === key ? -relationSortDir : -1;
+  relationSortKey = key; render();
+}
+function relationSortHeader() {
+  return `<div class="relation-sort"><span>인물</span>${[['intimacy','친밀'],['trust','신뢰'],['respect','존중'],['conflict','갈등']].map(([k,l]) => `<button onclick="sortRelations('${k}')" aria-label="${l} 정렬">${l}${relationSortKey === k ? (relationSortDir === -1 ? '▼' : '▲') : '↕'}</button>`).join('')}</div>`;
+}
 function relations() {
   const contacts = data.relationships, w = data.social_world;
   const nm = id => personLink(id, data.relationships.find(r => r.id === id)?.name || id);
@@ -611,6 +620,6 @@ function relations() {
       <div class="cat-legend">${Object.entries(CAT_COLOR).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join('')}</div>
       <div class="bubblemap"><div class="bubble self">${portrait(heroId(), 'bubble-face', data.player.name)}<span>${esc(data.player.name)}</span></div>${bubbles}</div></section>
     <section class="panel col relation-inbox">${studioHeading('02','연락 · 약속','INBOX')}<div class="scroll"><ul class="feed">${inbox + appts + missions || '<li class="muted">새 연락 없음</li>'}</ul>
-      <h3>관계 목록</h3>${hidden ? `<p class="muted small">친밀도 80 미만인 선수·구단 인물 ${hidden}명은 구단·선수 화면에서 볼 수 있습니다.</p>` : ''}${contacts.filter(onMap).slice().sort((a, b) => CAT_ORDER.indexOf(data.people_info?.[a.id]?.category) - CAT_ORDER.indexOf(data.people_info?.[b.id]?.category)).map(r => `<button class="relation-person" onclick="openPerson('${esc(r.id)}')">${portrait(r.id,'relation-avatar',r.name)}<span class="relation-person-name"><b>${esc(r.name)}</b><small>${esc(data.people_info?.[r.id]?.category || '')} · ${esc(data.people_info?.[r.id]?.title || r.job)}</small></span><span class="relation-values"><small>친밀</small><b>${Math.round(r.intimacy)}</b></span><span class="relation-values"><small>신뢰</small><b>${Math.round(r.trust)}</b></span><span class="relation-values"><small>존중</small><b>${Math.round(r.respect || 0)}</b></span></button>`).join('')}</div></section></div>`;
+      <h3>관계 목록</h3>${hidden ? `<p class="muted small">친밀도 80 미만인 선수·구단 인물 ${hidden}명은 구단·선수 화면에서 볼 수 있습니다.</p>` : ''}${relationSortHeader()}${contacts.filter(onMap).slice().sort((a,b) => relationSortDir*((Number(a[relationSortKey])||0)-(Number(b[relationSortKey])||0)) || String(a.name).localeCompare(String(b.name))).map(r => `<button class="relation-person" onclick="openPerson('${esc(r.id)}')">${portrait(r.id,'relation-avatar',r.name)}<span class="relation-person-name"><b>${esc(r.name)}</b><small>${esc(data.people_info?.[r.id]?.category || '')} · ${esc(data.people_info?.[r.id]?.title || r.job)}</small></span><span class="relation-values"><small>친밀</small><b>${Math.round(r.intimacy)}</b></span><span class="relation-values"><small>신뢰</small><b>${Math.round(r.trust)}</b></span><span class="relation-values"><small>존중</small><b>${Math.round(r.respect || 0)}</b></span><span class="relation-values"><small>갈등</small><b>${Math.round(r.conflict || 0)}</b></span></button>`).join('')}</div></section></div>`;
 }
 
