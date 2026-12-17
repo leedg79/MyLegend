@@ -151,7 +151,7 @@
     const p = oldSheet(id);
     const rel = playerCache.get(id)?.relation;
     if (!rel || rel.error) return p;
-    p.body = p.body.replace('<p class="muted">연락처 확보 후 상호작용 가능</p>', '') + `<div class="v36-rel">${relBox(id, rel)}</div>`;
+    p.body = p.body.replace('<p class="muted">연락처 확보 후 상호작용 가능</p>', '') .replace(/<\/div><\/div>\s*$/, `</div><div class="sheet-col v36-rel">${relBox(id, rel)}</div></div>`);
     return p;
   };
   window.v36Intro = async (target, via) => {

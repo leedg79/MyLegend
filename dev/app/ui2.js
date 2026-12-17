@@ -183,7 +183,7 @@ function personSheet(id) {
         <div class="mood mood-${esc(mood.label || '평온')}"><b>${esc(mood.label || '평온')}</b><p>${esc(moodSentence(pi, r))}</p></div>
         ${pi.elastic ? `<p class="muted small">반응 성향: ${esc(pi.elastic)}</p>` : ''}
         ${relReasons(id)}
-        <h3>최근 교류 · 30일</h3>
+      </div><div class="sheet-col"><h3>최근 교류 · 30일</h3>
         <ul class="feed">${(p.events || []).filter(e => recentProfileDay(e.day)).slice().reverse().map(e => `<li><span class="tag">${esc(e.day.slice(5))}</span>${esc(e.text)}</li>`).join('') || '<li class="muted">기록 없음</li>'}</ul>
       </div>
       <div class="sheet-col">
