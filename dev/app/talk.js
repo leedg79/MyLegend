@@ -8,19 +8,17 @@
   function nameOf(id) {
     return data.relationships.find(r => r.id === id)?.name || data.talk?.name || '';
   }
-  function talkCast(id, active = 'npc', entries = log) {
-    const last = who => entries.filter(x => x.who === who).slice(-1)[0];
-    const side = (who, pid, name) => `<figure class="${active === who ? 'speaking' : ''}">${portrait(pid, 'talk-portrait no-face-edit', name)}<figcaption>${esc(name)}</figcaption><div class="talk-face-bubble ${who}">${last(who) ? esc(last(who).text) : ''}</div></figure>`;
-    return `<div class="talk-cast">${side('me', heroId(), data.player.name)}${side('npc', id, nameOf(id))}</div>`;
+  function talkCast(id, active = 'npc', entries = log, footer = '') {
+    const side = (who, pid, name) => `<figure class="${active === who ? 'speaking' : ''}">${portrait(pid, 'talk-portrait no-face-edit', name)}<figcaption>${esc(name)}</figcaption></figure>`;
+    const messages = entries.map(e => `<div class="talk-message ${e.who === 'me' ? 'me' : 'npc'}"><span>${esc(e.text)}</span></div>`).join('');
+    return `<div class="talk-cast talk-three">${side('me', heroId(), data.player.name)}<section class="talk-middle"><div class="talk-transcript" role="log">${messages}</div><div class="talk-footer">${footer}</div></section>${side('npc', id, nameOf(id))}</div>`;
   }
   function show(id, html) {
     const active = log.at(-1)?.who;
-    const latest = log.slice();
-    if (latest.length > 1 && latest.at(-1).who === 'npc' && latest.at(-2).who === 'npc') {
-      latest.splice(-2, 2, {who:'npc', text: latest.at(-2).text + '\n' + latest.at(-1).text});
-    }
-    $('modal').innerHTML = `<h2>${esc(talkTitle)} · ${esc(nameOf(id))}</h2>${talkCast(id, active, latest)}<div class="talk-footer">${html}</div>`;
+    $('modal').innerHTML = `<h2>${esc(talkTitle)} · ${esc(nameOf(id))}</h2>${talkCast(id, active, log, html)}`;
     if (!$('modal').open) $('modal').showModal();
+    const transcript = $('modal').querySelector('.talk-transcript');
+    transcript.scrollTop = transcript.scrollHeight;
   }
 
   // 1) opening + first answer (engine decides the relationship change)

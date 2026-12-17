@@ -116,3 +116,15 @@ dialog#modal { box-sizing:border-box; max-width:min(92vw,760px); max-height:88vh
 .talk-footer .talk-choices { display:flex; gap:4px; flex-wrap:wrap; }
 .talk-footer .talk-choices button { flex:1 1 25%; min-height:28px; padding:4px; font-size:11px; }
 @media(max-height:450px) { .sheet-head { padding:3px 8px; } .sheet-x { width:26px; height:26px; min-width:26px; min-height:26px; } .sheet .hero-face:not(.person-identity .hero-face) { width:clamp(65px,13vw,120px); height:clamp(70px,29dvh,140px); } }
+
+/* Fixed portrait columns; only the conversation column scrolls. */
+#modal:has(.talk-three){width:min(94vw,1100px);max-width:94vw;height:90dvh;max-height:90dvh;overflow:hidden}
+.talk-three{grid-template-columns:minmax(0,26fr) minmax(0,48fr) minmax(0,26fr);align-items:stretch;gap:8px}
+.talk-three figure{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:0;min-width:0;gap:4px}
+.talk-three .talk-portrait{width:100%!important;height:min(64dvh,100%)!important;max-width:none!important;max-height:64dvh!important;flex:none;object-fit:cover!important;object-position:center 35%;background:#192431}
+.talk-three .talk-middle{display:flex;flex-direction:column;min-height:0;min-width:0;gap:5px;overflow:hidden}
+.talk-three .talk-transcript{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:7px;padding:5px 8px;overscroll-behavior:contain}
+.talk-message{display:flex;flex:none;font-size:12px;line-height:1.4}.talk-message.npc{justify-content:flex-end}.talk-message.me{justify-content:flex-start}
+.talk-message span{position:relative;max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere;background:#35485b;padding:7px 9px;border-radius:7px}.talk-message.me span{background:#26394c}
+.talk-message.npc span:after,.talk-message.me span:after{content:'';position:absolute;top:10px;border:5px solid transparent}.talk-message.npc span:after{right:-10px;border-left-color:#35485b}.talk-message.me span:after{left:-10px;border-right-color:#26394c}
+.talk-three .talk-footer{flex:none;max-height:55%;overflow:auto}.talk-three .talk-footer:empty{display:none}.talk-three .talk-choices{display:grid;grid-template-columns:1fr;gap:4px}.talk-three .talk-choices button{white-space:normal;text-align:left;min-height:26px}
