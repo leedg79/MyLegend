@@ -46,7 +46,7 @@ const _back = back;
 back = function () { if ($('modal').open) { $('modal').close(); return; } if (closeSheet()) return; _back(); };
 const _openClub = openClub;
 openClub = function (id) { closeAllSheets(); return _openClub(id); };
-openPerson = function (id) { if ($('modal').open) $('modal').close(); openSheet(() => personSheet(id), 'wide'); };
+openPerson = function (id) { if ($('modal').open) $('modal').close(); openSheet(() => personSheet(id), 'wide person-sheet'); };
 openPlayer = async function (id) {
   if (id === heroId()) return openSheet(() => heroSheet(), 'wide');
   const entry = openSheet(() => playerSheet(id), 'wide');
@@ -178,8 +178,8 @@ function personSheet(id) {
   const mood = pi.mood || {};
   return {
     title: `${esc(r.name)} <small class="muted">${esc(pi.category || '')}</small>`,
-    body: `<div class="sheet-cols three">
-      <div class="sheet-col">
+    body: `<div class="sheet-cols three person-cols">
+      <div class="sheet-col person-identity">
         <div class="hero">${portrait(r.id, 'hero-face', r.name)}<div class="hero-info">
           <div class="hero-name">${esc(r.name)}</div>
           <div class="kv"><span>${pi.category === '가족' ? '관계' : '직책'}</span>${personTitle(id)}</div>
@@ -216,7 +216,7 @@ function snapshot(d) {
     date: d.date, matches: d.records.matches.length, tier: d.career_market.tier, ovr: d.player.ovr,
     events: d.career_market.events.length, offers: Object.keys(d.career_market.offers || {}),
     renewal: !!d.career_market.renewal, sponsor: !!d.career_market.sponsor,
-    inbox: new Set(d.social_world.inbox.map(e => e.id)), missions: new Set(d.social_world.missions.map(m => m.title)),
+    inbox: new Set(d.social_world.inbox.map(e => e.id)), missions: new Map(d.social_world.missions.map(m => [m.id, m.status])),
     rewards: d.reward_growth.history.length, media: d.media_world.n ?? d.media_world.batches.length, bond: !!d.skill_progress.pending,
     transfers: d.npc_transfers?.count || 0,
     heroLog: d.hero_sys?.log_n || 0, canUp: canUpgrade(d), relN: d.rel_perf?.n || 0,
@@ -285,7 +285,7 @@ function notifications(before) {
   const nm = id => data.relationships.find(r => r.id === id)?.name || id;
   data.social_world.inbox.filter(e => !before.inbox.has(e.id)).forEach(e => out.push(['연락', `${nm(e.person)}: ${({ text: '안부 문자가 왔습니다', call: '통화를 원합니다', meet: '만나자고 합니다' })[e.kind] || '연락이 왔습니다'}`]));
   data.social_world.appointments.filter(a => a.week === data.week).forEach(a => out.push(['약속', `이번 주 ${nm(a.person)}와(과) 약속이 있습니다.`]));
-  data.social_world.missions.filter(m => !before.missions.has(m.title)).forEach(m => out.push(['미션', m.title]));
+  data.social_world.missions.filter(m => before.missions.get(m.id) !== m.status).forEach(m => out.push(['미션', `${m.title} · ${MISSION_STATUS[m.status] || m.status}${m.status === 'complete' ? ` · SP +${m.reward}` : ''}`]));
   if (data.skill_progress.pending && !before.bond) out.push(['인연', '새로운 인연 이벤트가 생겼습니다.']);
   data.reward_growth.history.slice(before.rewards).forEach(e => out.push(['보상', `${e.type} · ${e.success === false ? '실패' : '달성'}${e.tp != null ? ` · ${e.tp} TP` : e.rp != null ? ` · ${e.rp} RP` : ''}`]));
 

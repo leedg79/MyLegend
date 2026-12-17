@@ -65,6 +65,30 @@ def reward(d,e):
     if e.get('skill') and e['skill'] not in ss['unlocked']:ss['unlocked'].append(e['skill'])
     ss['history'].append(dict(e,accepted=True))
 
+def update_missions(d, s, week, sessions, appearances, active=()):
+    """Credit the completed week once; terminal missions remain in the save."""
+    w = state(d)
+    for m in w['missions']:
+        if m['status'] == 'offered' and week > m['deadline']:
+            m.update(status='expired', finished_week=week)
+        if m['status'] != 'active':
+            continue
+        if m.get('last_credit_week', -1) >= week:
+            continue
+        m['last_credit_week'] = week
+        if week <= m['deadline'] and week > m.get('accepted_week', -1):
+            amount = {'sessions': sessions, 'appearances': appearances}.get(m['metric'], 0)
+            m['progress'] = min(m['target'], m['progress'] + max(0, amount))
+        if m['progress'] >= m['target']:
+            m.update(status='complete', finished_week=week)
+            if not m.get('reward_paid'):
+                reward(d, m)
+                m['reward_paid'] = True
+            if m['person'] in active:
+                record(w, s, m['person'], 'mission_complete', m['title']+' 완료')
+        elif week >= m['deadline']:
+            m.update(status='failed', finished_week=week)
+
 def weekly(d,s,week,sessions=0,appearances=0,seed=41):
     w=state(d)
     if week<=w['last_week']:return
@@ -92,14 +116,7 @@ def weekly(d,s,week,sessions=0,appearances=0,seed=41):
                 m['events'].append(dict(id=uid(w),day=s.day,kind='appointment_missed',text=TOPICS.get(a.get('topic'),('만남',))[0]+' 약속 불이행'))
     for e in w['inbox']:
         if e['status']=='pending' and e['expires']<week:e['status']='expired'
-    for m in w['missions']:
-        if m['status']=='offered' and week>m['deadline']:m['status']='expired'
-        if m['status']!='active':continue
-        if week>m['deadline']:m['status']='failed';continue
-        m['progress']+=sessions if m['metric']=='sessions' else appearances
-        if m['progress']>=m['target']:
-            m['status']='complete';reward(d,m)
-            if m['person'] in active:record(w,s,m['person'],'mission_complete',m['title']+' 완료')
+    update_missions(d, s, week, sessions, appearances, active)
     # Existing calibrated bond offer frequency; acceptance schedules a meeting, not immediate SP.
     sp.weekly(d,week,s.relationships,seed)
     if active and rng.random()<.65:
@@ -169,7 +186,11 @@ def act(d,s,week,action,b):
     if action=='social_mission':
         m=next((m for m in w['missions'] if m['id']==i and m['status']=='offered'),None)
         if not m or week>m['deadline']:raise ValueError('미션 만료')
-        m['status']='active' if b.get('accept') is True else 'declined';return
+        if b.get('accept') is True:
+            m.update(status='active', accepted_week=week, deadline=week+8, last_credit_week=week)
+        else:
+            m.update(status='declined', finished_week=week)
+        return
     r,m=person(w,s,i);p=s.profile(i)
     if action=='social_text':
         if m['text_week']==week:raise ValueError('이번 주 이미 안부를 전했습니다')
@@ -207,4 +228,4 @@ def public(d,s,week):
     for i,r in s.relationships.items():
         if not r.get('active'):continue
         r,m=person(w,s,i);p=s.profile(i);out[i]=dict(topics=[dict(id=k,label=TOPICS[k][0],hours=TOPICS[k][1],cost=TOPICS[k][2]) for k in topics(p,r,s)],specials=[dict(id=k,label=LABELS[k]) for k in specials(s,p,r)],events=m['events'][-12:],active=m['active'],respect=r['respect'],conflict=r['conflict'],dialogue=de.prompt(p,r,m,f'{s.seed}:{week}:{i}'))
-    return dict(people=out,inbox=[e for e in w['inbox'] if e['status']=='pending'],appointments=[a for a in w['appointments'] if a['status']=='booked'],missions=[m for m in w['missions'] if m['status'] in ('offered','active','complete')],last=w['last'],gemini_configured=False)
+    return dict(people=out,inbox=[e for e in w['inbox'] if e['status']=='pending'],appointments=[a for a in w['appointments'] if a['status']=='booked'],missions=[m for m in w['missions'] if m['status'] in ('offered','active','complete','failed','expired','declined')],last=w['last'],gemini_configured=False)
