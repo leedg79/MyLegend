@@ -41,6 +41,13 @@ def _load(key):
     return ordinary, story
 
 
+def corrected_name(p):
+    if p.get('name') == '한서린' and p.get('country') == 'JP' and p.get('sex') == 'F':
+        if p.get('group') == 'WFC' or '축구' in (p.get('job') or ''):
+            return dict(p, name='미즈키 하루나')
+    return p
+
+
 def db_catalogue():
     """None means a legacy DB without an NPC table (not an invalid JSON row)."""
     ordinary, story = _load(signature())
@@ -48,7 +55,7 @@ def db_catalogue():
         return None
     people = {i: p for i,p in ordinary.items() if p.get('group') != 'FAM' and not p.get('story_only')}
     people.update({i: p for i,p in story.items() if p.get('free_mode_enabled') is True and i not in people})
-    return deepcopy(people)
+    return deepcopy({i: corrected_name(p) for i,p in people.items()})
 
 
 def raw_profile(ident):
@@ -100,7 +107,7 @@ def career_group(job):
 
 
 def current_profile(raw, day):
-    p = deepcopy(raw)
+    p = deepcopy(corrected_name(raw))
     birth = p.get('birth') or p.get('birth_date')
     p['age'] = age_on(birth, day) if birth else None
     career = p.get('career') or []

@@ -8,20 +8,19 @@
   function nameOf(id) {
     return data.relationships.find(r => r.id === id)?.name || data.talk?.name || '';
   }
-  function talkCast(id, active = 'npc') {
-    return `<div class="talk-cast"><figure class="${active === 'me' ? 'speaking' : ''}">${portrait(heroId(), 'talk-portrait no-face-edit', data.player.name)}<figcaption>${esc(data.player.name)}</figcaption></figure><figure class="${active === 'npc' ? 'speaking' : ''}">${portrait(id, 'talk-portrait no-face-edit', nameOf(id))}<figcaption>${esc(nameOf(id))}</figcaption></figure></div>`;
-  }
-  function bubbles(id) {
-    const name = nameOf(id);
-    return `<div class="talk">${log.map(x => x.who === 'npc'
-      ? `<div class="bub npc"><p>${esc(x.text)}</p></div>`
-      : `<div class="bub me"><p>${esc(x.text)}</p></div>`).join('')}</div>`;
+  function talkCast(id, active = 'npc', entries = log) {
+    const last = who => entries.filter(x => x.who === who).slice(-1)[0];
+    const side = (who, pid, name) => `<figure class="${active === who ? 'speaking' : ''}">${portrait(pid, 'talk-portrait no-face-edit', name)}<figcaption>${esc(name)}</figcaption><div class="talk-face-bubble ${who}">${last(who) ? esc(last(who).text) : ''}</div></figure>`;
+    return `<div class="talk-cast">${side('me', heroId(), data.player.name)}${side('npc', id, nameOf(id))}</div>`;
   }
   function show(id, html) {
-    $('modal').innerHTML = `<h2>${esc(talkTitle)} · ${esc(nameOf(id))}</h2>${talkCast(id, log.at(-1)?.who)}${bubbles(id)}${html}`;
+    const active = log.at(-1)?.who;
+    const latest = log.slice();
+    if (latest.length > 1 && latest.at(-1).who === 'npc' && latest.at(-2).who === 'npc') {
+      latest.splice(-2, 2, {who:'npc', text: latest.at(-2).text + '\n' + latest.at(-1).text});
+    }
+    $('modal').innerHTML = `<h2>${esc(talkTitle)} · ${esc(nameOf(id))}</h2>${talkCast(id, active, latest)}<div class="talk-footer">${html}</div>`;
     if (!$('modal').open) $('modal').showModal();
-    const t = $('modal').querySelector('.talk');
-    if (t) t.scrollTop = t.scrollHeight;
   }
 
   // 1) opening + first answer (engine decides the relationship change)
@@ -77,7 +76,7 @@
     await action(path, { id, ...extra });
     if (keep) return continueTalk(id);
     const last = data.social_world.last;
-    if (last?.person === id) dialog(`<h2>${esc(nameOf(id))}</h2><p class="quote">“${esc(last.text)}”</p>`);
+    if (last?.person === id) dialog(`<h2>${esc(nameOf(id))}</h2>${talkCast(id, "npc", [{who:"npc",text:last.text}])}`);
   };
   window.callDialog = function (id) {
     window.branchCall = (scene, choice) => window.contact(id, 'social_call', { scene, choice });
@@ -109,7 +108,7 @@
   };
   function popupResult(title, last) {
     dialog(`<h2>${esc(title)}${last.outcome !== title ? ' · ' + esc(last.outcome) : ''}</h2>
-      <div class="talk-cast">${portrait(heroId(), 'talk-portrait no-face-edit', data.player.name)}${portrait(last.person, 'talk-portrait no-face-edit', last.name)}</div><div class="talk"><div class="bub npc"><p>${esc(last.text)}</p></div></div>`);
+      ${talkCast(last.person, "npc", [{who:"npc",text:last.text}])}`);
   }
   window.peopleMenu = function (id) {
     const m = data.people_world?.menus?.[id];

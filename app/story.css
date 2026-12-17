@@ -81,3 +81,38 @@ dialog#modal { box-sizing:border-box; max-width:min(92vw,760px); max-height:88vh
 .st-wrap .st-review > .mini-seg { flex:none; overflow-x:auto; }
 .st-wrap .st-review-body { flex:1 1 0; min-height:0; overflow:auto; touch-action:pan-y pan-x; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
 .st-wrap .st-issues { max-height:none; overflow:visible; }
+
+/* Compact viewport-bound information cards and face-anchored speech. */
+.sheet,.sheet.wide { max-height:90dvh; max-width:94vw; }
+.sheet-body { min-height:0; min-width:0; padding:6px 10px; overscroll-behavior:contain; }
+.sheet-cols { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.sheet-cols.three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.sheet:has(.person-cols) { height:90dvh; }
+.person-cols { height:100%; min-height:0; }
+.person-cols>.sheet-col { min-height:0; overflow:auto; overscroll-behavior:contain; }
+.person-identity { display:flex; flex-direction:column; gap:2px; }
+.person-identity .hero { display:flex; flex-direction:column; align-items:stretch; gap:3px; flex:none; }
+.person-identity .hero-face { width:100%; height:clamp(65px,29dvh,180px); object-fit:contain; }
+.person-identity .hero-info { min-width:0; width:100%; padding:0; }
+.person-identity .hero-name { font-size:14px; }
+.person-identity .kv { display:flex; gap:5px; align-items:baseline; overflow-wrap:normal; word-break:keep-all; font-size:11px; }
+.person-identity .kv>span { flex:0 0 35px; }
+.person-identity .meter { margin:1px 0; font-size:10px; }
+.person-cols h3 { margin:4px 0; font-size:12px; }
+.person-cols .mood { padding:5px; }
+.person-cols .feed li { padding:3px 0; }
+.person-cols .col-actions { gap:4px; }
+.person-cols .col-actions button { min-height:28px; padding:4px 6px; font-size:11px; white-space:normal; }
+#modal:has(.talk-cast) { width:min(94vw,760px); height:90dvh; max-height:90dvh; padding:8px; }
+#modal[open]:has(.talk-cast) { display:flex; flex-direction:column; gap:4px; overflow:hidden; }
+#modal:has(.talk-cast)>h2 { flex:none; margin:0; font-size:15px; }
+.talk-cast { flex:1 1 0; min-height:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.talk-cast figure { min-height:0; min-width:0; display:grid; grid-template-rows:minmax(0,1fr) auto minmax(36px,auto); justify-items:center; gap:2px; }
+.talk-cast .talk-portrait { width:100%; height:100%; min-height:0; max-height:100%; object-fit:contain; }
+.talk-face-bubble { width:100%; box-sizing:border-box; min-height:36px; max-height:20dvh; overflow:auto; white-space:pre-line; padding:5px 8px; border-radius:8px; background:#26313f; font-size:12px; line-height:1.35; }
+.talk-face-bubble.me { background:#34475a; }
+.talk-face-bubble:empty { visibility:hidden; }
+.talk-footer { flex:none; max-height:36dvh; overflow:auto; }
+.talk-footer .talk-choices { display:flex; gap:4px; flex-wrap:wrap; }
+.talk-footer .talk-choices button { flex:1 1 25%; min-height:28px; padding:4px; font-size:11px; }
+@media(max-height:450px) { .sheet-head { padding:3px 8px; } .sheet-x { width:26px; height:26px; min-width:26px; min-height:26px; } .sheet .hero-face:not(.person-identity .hero-face) { width:clamp(65px,13vw,120px); height:clamp(70px,29dvh,140px); } }

@@ -19,7 +19,7 @@ import dialogue_engine as de
 # style: how the NPC talks / reg: how the hero answers ('polite' or 'casual')
 
 def voice(p, hero_age, intimacy):
-    g, diff = p.get('group'), p.get('age', hero_age) - hero_age
+    g, diff = p.get('group'), (p.get('age') or hero_age) - hero_age
     if g == 'FAM':
         # V36: younger siblings have their own voice (they never talk like an elder)
         return ('grand', 'polite') if diff >= 40 else ('family', 'polite') if diff >= 18 else ('sibling', 'casual') if diff > 0 else ('sibling_young', 'casual')
@@ -28,7 +28,7 @@ def voice(p, hero_age, intimacy):
     if g == 'CLUB':
         return 'club', 'polite'
     if g in ('FRD', 'WFC') or (g in ('CIV', 'SPM', 'SPF', 'ACT', 'MOD', 'SNG') and abs(diff) <= 3):
-        return 'friend', 'casual'
+        return ('celeb', 'polite') if intimacy < 30 or diff >= 5 else ('friend', 'casual')
     if g in ('AGT', 'LAW', 'DOC', 'TUT', 'MED', 'BIZ'):
         return 'pro', 'polite'
     return ('celeb', 'polite') if intimacy < 60 else ('celeb_close', 'polite')
@@ -40,7 +40,7 @@ def _has_batchim(w):
 
 
 def _me(p, hero_age):
-    diff, male = p.get('age', hero_age) - hero_age, p.get('sex') == 'M'
+    diff, male = (p.get('age') or hero_age) - hero_age, p.get('sex') == 'M'
     if diff >= 40:
         return '할아버지' if male else '할머니'
     if diff >= 18:
@@ -84,7 +84,20 @@ def _pick(table, style, rng, avoid=None, p=None, hero_age=None):
         fresh = [x for x in lines if fill(x, p, hero_age) not in avoid]
         if fresh:
             lines = fresh
-    return rng.choice(lines)
+    # Stable individual preferences; no change to relationship outcome or RNG state outside dialogue.
+    mbti = (p or {}).get('mbti') or ''
+    values = (p or {}).get('values') or {}
+    def weight(line):
+        w = 1.0
+        if len(mbti) == 4:
+            w *= 1.6 if (mbti[0] == 'I') == (len(line) < 25) else 1.0
+            if mbti[2] == 'F' and any(x in line for x in ('마음','걱정','고마','기분')): w *= 2
+            if mbti[2] == 'T' and any(x in line for x in ('판단','결과','계획','정리')): w *= 2
+            if mbti[3] == 'J' and any(x in line for x in ('일정','계획','약속')): w *= 1.5
+        if values.get('공감', 50) >= 70 and any(x in line for x in ('마음','걱정','고마')): w *= 1.5
+        if (p or {}).get('age', 0) and p['age'] >= 40 and any(x in line for x in ('야,','오케이','진짜')): w *= .55
+        return w
+    return rng.choices(lines, weights=[weight(x) for x in lines], k=1)[0]
 
 
 # ---------------------------------------------------------------- context lines (one at most)
@@ -412,7 +425,19 @@ def opening(p, r, mem, s, week, career, scene):
         line = _pick(CONTEXT[ctx], style, rng, avoid, p, s.age)
         if line:
             lines.append(line)
-    lines.append(_pick(OPEN[scene], style, rng, avoid, p, s.age))
+    table = OPEN[scene]
+    # Profession-specific questions, only where they match the actual conversation topic.
+    job = p.get('job') or ''
+    extra = []
+    if scene == 'care':
+        if p.get('group') == 'DOC': extra = ['요즘 몸 상태는 어떠세요? 불편한 곳은 없나요?', '훈련 뒤 회복은 잘 되고 있나요?', '수면이나 피로 상태는 어떠세요?']
+        elif p.get('group') == 'LAW': extra = ['요즘 생활하면서 법률적으로 불편한 점은 없으세요?', '일정은 잘 소화하고 계신가요?']
+        elif p.get('group') == 'WFC': extra = ['요즘 훈련은 어때요? 몸 상태는 괜찮아요?', '시즌 일정은 잘 소화하고 있어요?'] if reg == 'polite' else ['요즘 훈련 어때? 몸은 괜찮고?', '경기 많던데 회복은 잘하고 있어?']
+    elif scene == 'career' and p.get('group') == 'AGT':
+        extra = ['다음 계약에서 가장 중요하게 생각하는 조건은 뭔가요?', '장기적으로 어떤 리그에서 뛰고 싶으세요?', '출전 기회와 구단 수준 중 무엇을 우선하시나요?']
+    if extra:
+        table = dict(table, **{style: list(table.get(style, [])) + extra * 2})
+    lines.append(_pick(table, style, rng, avoid, p, s.age))
     choices = [dict(id=str(i), label=rng.choice(ANSWERS[scene][i][reg])) for i in range(3)]
     return dict(style=style, reg=reg, scene=scene, lines=[fill(x, p, s.age) for x in lines], choices=choices)
 
