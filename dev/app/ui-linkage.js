@@ -17,7 +17,7 @@ function legendMatchSummary(m) {
     const active=filter?.querySelector('.active');
     if(active?.textContent==='이전 경기'){
       const panel=host.querySelector('.u7-three .u7-scroll');
-      if(panel)panel.insertAdjacentHTML('beforeend',legendMatchSummary(data.records.matches.at(-1)));
+      if(panel&&!host.querySelector('.u7-prev'))panel.insertAdjacentHTML('beforeend',legendMatchSummary(data.records.matches.at(-1)));
     }
     return host.innerHTML;
   };
