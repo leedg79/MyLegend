@@ -287,7 +287,7 @@
         const r = await legendStoryFiles.importPack();
         if (!r) return;
         alert(`스토리 그림 ${r.added}개, 스토리 데이터 ${r.data}개를 불러왔습니다.` + (r.data ? '\n스토리 데이터는 앱을 다시 열면 적용됩니다.' : ''));
-        if (r.data && confirm('지금 다시 열까요? (진행 내용은 이미 저장되어 있습니다)')) location.reload(); else if (typeof render === 'function' && data) render();
+        if (r.data && confirm('지금 다시 열까요?') && await legendSave.leave()) location.reload(); else if (typeof render === 'function' && data) render();
       } catch (e) { alert(e.message); }
     },
     async exportPack() {

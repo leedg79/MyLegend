@@ -12,51 +12,213 @@
   const escText = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // ================= 엔진 워커 =================
-  let worker, seq = 0, ready = false;
+  let worker, seq = 0, ready = false, dirty = false, saving = false;
+  let paused = document.hidden, watchdog, pingTimer, recovering = false;
   const waiting = new Map();
   const hooks = { progress() {}, ready() {}, fatal() {}, needDb() {} };
-
-  function failWorker(message) {
+  const modeKey = 'legend-dev-autosave', logKey = 'legend-dev-diagnostics';
+  const modes = {weekly:'주간 진행 후', realtime:'행동마다', manual:'끄기 · 수동 저장'};
+  let mode = 'weekly', events = [];
+  try {
+    const saved = localStorage.getItem(modeKey);
+    if (Object.hasOwn(modes,saved)) mode = saved;
+    const previous = JSON.parse(localStorage.getItem(logKey) || '[]');
+    if (Array.isArray(previous)) events = previous.slice(-24);
+  } catch {}
+  function note(phase, detail='') {
+    events.push([new Date().toISOString(),'1219',phase,String(detail).slice(0,160)]);
+    events = events.slice(-24);
+    try { localStorage.setItem(logKey,JSON.stringify(events)); } catch {}
+  }
+  // Remember only operation names and times. A terminated tab may never
+  // dispatch a JS error or send a reply to the last command.
+  const flightKey = 'legend-dev-current-action';
+  try {
+    const interrupted = sessionStorage.getItem(flightKey);
+    if (interrupted) note('이전 실행에서 응답 미확인',interrupted);
+    sessionStorage.removeItem(flightKey);
+  } catch {}
+  function track() {
+    try {
+      const current = [...waiting.values()].find(w=>w.write || w.task === 'load');
+      if (current) sessionStorage.setItem(flightKey,current.task + ' · ' + current.started);
+      else sessionStorage.removeItem(flightKey);
+    } catch {}
+  }
+  window.addEventListener('error', e => {
+    if (e.message) note('화면',e.message + ' · ' + e.lineno);
+  });
+  window.addEventListener('unhandledrejection', e => note('비동기 처리',e.reason?.message || '오류'));
+  function updateSaveUI() {
+    const b = document.getElementById('quickSave');
+    if (b) {
+      b.textContent = saving ? '…' : dirty ? '저장*' : '저장';
+      b.style.color = dirty ? '#ffd379' : '';
+      b.disabled = saving || !ready;
+      b.title = dirty ? '저장하지 않은 진행이 있습니다' : '지금 저장';
+    }
+    const s = document.getElementById('saveState');
+    if (s) s.textContent = saving ? '저장 중…' : dirty ? '저장하지 않은 진행이 있습니다.' : '저장 완료';
+  }
+  function arm() {
+    clearTimeout(watchdog);
+    if (paused || !waiting.size) return;
+    watchdog = setTimeout(() => {
+      if (paused || document.hidden || !waiting.size) return;
+      const task = waiting.values().next().value.task;
+      note('timeout',task);
+      if (confirm('엔진 응답이 5분 동안 없습니다. 마지막 저장부터 다시 열까요? 저장하지 않은 진행은 사라집니다. 취소하면 더 기다립니다.')) {
+        failWorker('엔진 응답 시간 초과',true);
+      } else arm();
+    },300000);
+  }
+  function pause() {
+    paused = true;
+    clearTimeout(pingTimer);
+    clearTimeout(watchdog);
+  }
+  function resume() {
+    if (document.hidden) return;
+    paused = false;
+    arm();
+    if (!worker || !ready) return;
+    clearTimeout(pingTimer);
+    // A busy synchronous Python call cannot answer a ping until it returns.
+    pingTimer = setTimeout(() => {
+      if (paused || document.hidden || waiting.size) return;
+      note('ping-timeout');
+      if (confirm('앱 복귀 후 엔진이 응답하지 않습니다. 마지막 저장부터 다시 열까요? 저장하지 않은 진행은 사라집니다.')) failWorker('엔진 연결 끊김',true);
+    },30000);
+    try { worker.postMessage({op:'ping'}); } catch (e) { failWorker(e.message); }
+  }
+  document.addEventListener('visibilitychange', () => document.hidden ? pause() : resume());
+  window.addEventListener('pagehide',pause);
+  window.addEventListener('pageshow',resume);
+  window.addEventListener('beforeunload', e => {
+    if (dirty || saving || [...waiting.values()].some(w=>w.write)) {
+      e.preventDefault();
+      e.returnValue = true;
+    }
+  });
+  function failWorker(message, restart=false) {
+    const canRecover = ready && !recovering && !document.body.classList.contains('in-start');
+    note('worker',message);
     ready = false;
-    worker?.terminate(); worker = null;
-    for (const w of waiting.values()) w({status:500,text:JSON.stringify({error:message})});
+    clearTimeout(watchdog);
+    clearTimeout(pingTimer);
+    worker?.terminate();
+    worker = null;
+    const hadRequests = waiting.size > 0;
+    for (const w of waiting.values()) w.reject(new Error(message));
     waiting.clear();
-    try { localStorage.setItem('legend-dev-last-error', JSON.stringify({time:new Date().toISOString(), message})); } catch {}
-    hooks.fatal(message);
+    track();
+    if (canRecover && (restart || confirm(message + '\n마지막 저장부터 다시 열까요? 저장하지 않은 진행은 사라집니다.'))) {
+      recovering = true;
+      dirty = false;
+      document.getElementById('modal')?.close();
+      document.body.classList.add('working');
+      updateSaveUI();
+      startWorker();
+    } else if (!hadRequests || !canRecover) hooks.fatal(message);
   }
   function startWorker() {
-    worker = new Worker('app/worker.mjs?v=stability1218a', { type: 'module' });
+    const current = worker = new Worker('app/worker.mjs?v=stable1219', {type:'module'});
     worker.onmessage = ev => {
+      if (worker !== current) return;
       const m = ev.data;
-      if (m.type === 'reply') { const w = waiting.get(m.id); waiting.delete(m.id); w && w(m); }
+      clearTimeout(pingTimer);
+      if (m.type === 'reply') {
+        const w = waiting.get(m.id);
+        if (!w) return;
+        waiting.delete(m.id);
+        track();
+        dirty = m.dirty;
+        arm();
+        updateSaveUI();
+        if (m.status !== 200) {
+          let reason;
+          try { reason = JSON.parse(m.text).error; } catch {}
+          note(w.task, reason || m.status);
+          w.reject(new Error(reason || '엔진 오류'));
+          return;
+        }
+        try { w.resolve(w.raw ? m.text : JSON.parse(m.text)); }
+        catch { note(w.task,'응답 파싱 실패'); w.reject(new Error('엔진 응답 오류')); }
+      }
       else if (m.type === 'progress') hooks.progress(m.msg);
-      else if (m.type === 'matchprogress') window.dispatchEvent(new CustomEvent('legend-matchprogress', { detail: m }));
-      else if (m.type === 'ready') { ready = true; hooks.ready(); }
+      else if (m.type === 'matchprogress') {
+        arm();
+        window.dispatchEvent(new CustomEvent('legend-matchprogress', {detail:m}));
+      }
+      else if (m.type === 'ready') {
+        ready = true;
+        updateSaveUI();
+        if (recovering) {
+          hooks.recover().finally(() => {
+            recovering = false;
+            document.body.classList.remove('working');
+          });
+        } else hooks.ready();
+      }
       else if (m.type === 'fatal') failWorker(m.msg);
       else if (m.type === 'need-db') hooks.needDb();
     };
-    worker.onerror = e => failWorker(e.message || '엔진 실행 오류');
-    worker.onmessageerror = () => failWorker('엔진 메시지 오류');
+    worker.onerror = e => { if (worker === current) failWorker(e.message || '엔진 실행 오류'); };
+    worker.onmessageerror = () => { if (worker === current) failWorker('엔진 메시지 오류'); };
   }
-  function call(op, payload = {}) {
-    return new Promise((res, rej) => {
-      if (!worker) return rej(new Error('엔진이 중단되었습니다. 새로고침 후 이어하기를 이용하세요.'));
-      const id = ++seq;
-      const timer = setTimeout(() => failWorker('엔진 응답 시간 초과 (5분)'), 300000);
-      waiting.set(id, m => {
-        clearTimeout(timer);
-        let j;
-        try { j = JSON.parse(m.text); } catch { return rej(new Error('엔진 응답 오류')); }
-        m.status === 200 ? res(j) : rej(new Error(j.error || m.status));
-      });
-      try { worker.postMessage({ id, op, ...payload }); } catch (e) { failWorker(String(e)); }
+  function call(op, payload = {}, raw=false) {
+    return new Promise((resolve, reject) => {
+      if (!worker || (recovering && op !== 'load' && op !== 'get')) return reject(new Error('엔진을 사용할 수 없습니다. 복구 후 다시 시도하세요.'));
+      const id = ++seq, task = op === 'post' ? payload.path : op;
+      waiting.set(id,{resolve,reject,task,raw,started:new Date().toISOString(),write:['post','import','create','saveNow','retire'].includes(op)});
+      track();
+      if (waiting.size === 1) arm();
+      try { worker.postMessage({id, op, mode, ...payload}); }
+      catch (e) { waiting.delete(id); track(); arm(); reject(e); }
     });
   }
+  async function saveNow() {
+    if (saving || document.body.classList.contains('working')) return false;
+    saving = true;
+    updateSaveUI();
+    try {
+      await call('saveNow');
+      return true;
+    } catch (e) {
+      alert(e.message + '\n현재 진행은 유지됩니다. 다시 저장하거나 파일로 내보내세요.');
+      return false;
+    } finally { saving = false; updateSaveUI(); }
+  }
+  window.legendSave = {
+    saveNow,
+    dirty: () => dirty,
+    async leave() {
+      if (saving || [...waiting.values()].some(w=>w.write)) return false;
+      return !dirty || confirm('저장하지 않은 진행을 버리고 나갈까요? 취소하면 게임으로 돌아갑니다.');
+    },
+    async change(next) {
+      if (!Object.hasOwn(modes,next)) return;
+      mode = next;
+      try { localStorage.setItem(modeKey,next); } catch { alert('저장 방식은 이번 실행에만 적용됩니다.'); }
+      if (mode === 'realtime' && dirty) await saveNow();
+    },
+    controls() {
+      return '<label>자동 저장 <select id="autoSaveMode" onchange="legendSave.change(this.value)">' +
+        Object.entries(modes).map(([k,v])=>`<option value="${k}" ${mode===k?'selected':''}>${v}</option>`).join('') +
+        '</select></label><p id="saveState" aria-live="polite">' + (dirty?'저장하지 않은 진행이 있습니다.':'저장 완료') +
+        '</p><p class="muted small">상단의 저장* 표시는 미저장 상태입니다. 앱 종료 전에 저장하세요.</p>';
+    },
+    diagnostics() { alert(events.map(([t,v,phase,msg])=>[new Date(t).toLocaleString(),v,phase,msg].join(' · ')).join('\n') || '기록된 오류가 없습니다.'); },
+    note
+  };
   window.legendApi = (path, body) => body === undefined ? call('get', { path }) : call('post', { path, body: JSON.stringify(body) });
   window.legendEngine = {
     boot(h) { Object.assign(hooks, h); startWorker(); },
     isReady: () => ready,
     slots: () => call('slots'),
+    close: () => call('close'),
+    exportText: () => call('get',{path:'save'},true),
+    saveNow: () => call('saveNow'),
     load: slot => call('load', { slot }),
     create: (slot, body) => call('create', { slot, body: JSON.stringify(body) }),
     remove: slot => call('remove', { slot }),
@@ -195,6 +357,21 @@
     const state = typeof data !== 'undefined' ? data : null;
     return !!state?.story?.mode && (faceKey(id) === faceKey(state?.profile?.hero_id) || /^ST_PLAYER(?:_\d+)?$/.test(faceKey(id)));
   }
+  // Avoid parallel decoding of the same portrait when multiple views use it.
+  const inflight = new Map();
+  const decodeQueue = [];
+  let decoding = 0;
+  function thumbnail(rec, max) {
+    return new Promise(resolve => {
+      const start = async () => {
+        decoding++;
+        try { resolve((await optimizePackImage(rec,max)).blob); }
+        catch { resolve(rec.blob); }
+        finally { decoding--; decodeQueue.shift()?.(); }
+      };
+      if (decoding < 2) start(); else decodeQueue.push(start);
+    });
+  }
   async function faceURL(id, age, canonical) {
     id = faceKey(id);
     const state = typeof data !== 'undefined' ? data : null;
@@ -216,19 +393,30 @@
     }
     const cacheKey = store + ':' + key;
     if (urls.has(cacheKey)) return touch(urls.get(cacheKey));
-    const rec = await tx(store, 'readonly', s => s.get(key));
-    if (!rec) return FALLBACK;
-    if (urls.has(cacheKey)) return touch(urls.get(cacheKey));
-    const u = URL.createObjectURL(rec.blob);
-    urls.set(cacheKey, touch(u));
-    return u;
+    if (inflight.has(cacheKey)) return inflight.get(cacheKey);
+    const job = (async () => {
+      const rec = await tx(store,'readonly',s=>s.get(key));
+      if (!rec) return FALLBACK;
+      const blob = await thumbnail(rec, store==='facepool' ? 384 : 512);
+      if (inflight.get(cacheKey) !== job) return FALLBACK;
+      const u = URL.createObjectURL(blob);
+      urls.set(cacheKey,touch(u));
+      return u;
+    })();
+    inflight.set(cacheKey,job);
+    try { return await job; }
+    finally { if (inflight.get(cacheKey) === job) inflight.delete(cacheKey); }
   }
   function forget(id) { forgetAll(); }
-  function forgetAll() { for (const u of urls.values()) URL.revokeObjectURL(u); urls.clear(); }
+  function forgetAll() { inflight.clear(); for (const u of urls.values()) URL.revokeObjectURL(u); urls.clear(); }
   async function hydrate(img) {
     if (img.dataset.loaded) return;
     img.dataset.loaded = '1';
-    img.src = await faceURL(img.dataset.face);
+    const key = img.dataset.face;
+    try {
+      const src = await faceURL(key);
+      if (img.isConnected && img.dataset.face === key) img.src = src;
+    } catch { img.src = FALLBACK; }
   }
   function rehydrate(id) {
     document.querySelectorAll('img[data-face]').forEach(img => {
@@ -325,6 +513,24 @@
   }
 
   // 페이스팩 zip: LEGEND-facepack/portraits/{id}.* (원본), custom/{id}.* (사용자), backups/{id}/{ts}.* (백업), 그 외 파일
+  async function optimizePackImage(rec, max, preserveType = false) {
+    const bmp = await createImageBitmap(rec.blob);
+    let canvas;
+    try {
+      const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      if (scale === 1) return rec;
+      canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bmp.width * scale));
+      canvas.height = Math.max(1, Math.round(bmp.height * scale));
+      canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      const type = preserveType ? rec.blob.type : 'image/webp';
+      if (!['image/webp','image/jpeg','image/png'].includes(type)) return rec;
+      const blob = await new Promise(r => canvas.toBlob(r, type, 0.86));
+      if (!blob || (preserveType && blob.type !== type)) return rec;
+      if (!['image/webp','image/jpeg','image/png'].includes(blob.type)) return rec;
+      return { ...rec, blob, ext: {'image/webp':'webp','image/jpeg':'jpg','image/png':'png'}[blob.type] };
+    } finally { bmp.close?.(); if (canvas) canvas.width = canvas.height = 1; }
+  }
   async function importFacepack() {
     const files = await pickFiles('', true);
     if (!files.length) return null;
@@ -356,6 +562,11 @@
       const head = man ? (await man.blob.text()).replace(/^\uFEFF/, '').split(/\r?\n/)[0].split(',') : [];
       const npc = ['job', 'path', 'appearance'].every(k => head.includes(k));  // 인간관계 NPC 팩 manifest
       for (const [name, v] of extra) packExtra.set(npc && name === 'manifest.csv' ? NPC_MANIFEST : npc && name === 'README.txt' ? NPC_README : name, v.blob);
+    }
+    for (const map of [orig, cust, pooled]) {
+      for (const [id, rec] of map) {
+        try { map.set(id, await optimizePackImage(rec, /^[A-Z]{3}\d{2}$/.test(id) ? 512 : 384)); } catch (_) { /* preserve original on unsupported decode */ }
+      }
     }
     const dup = [...cust.keys()].filter(k => customs.has(k)).length;
     const overwrite = dup ? confirm(`이미 바꾼 얼굴 ${dup}개와 겹칩니다.\n확인: 파일의 사진으로 바꾸기\n취소: 지금 쓰는 사진 유지`) : true;
@@ -617,6 +828,10 @@
         } else take('assets/' + (/^(?:VV|AR|CC|IN|MY|LP|BC|LM|T|D|F|X)\d/i.test(f.name) ? 'cg/' : 'portraits/') + f.name, f);
       }
       if (!found.size) throw new Error('스토리 파일이 없습니다. zip 안에 data/(대본·이벤트) 또는 assets/cg/·assets/portraits/(그림) 폴더가 있어야 합니다.');
+      for (const [key, blob] of found) {
+        if (!key.startsWith('story/')) continue;
+        try { found.set(key, (await optimizePackImage({blob}, /\/portraits\//i.test(key) ? 512 : 1280, true)).blob); } catch (_) {}
+      }
       const dataFiles = [...found.keys()].filter(k => k.startsWith('storydata/')).length;
       await tx('packfiles', 'readwrite', s => {
         if (dataFiles) {   // 데이터는 한 묶음으로 바꾼다(이전 팩의 남은 파일이 섞이지 않게)

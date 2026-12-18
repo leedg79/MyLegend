@@ -30,7 +30,9 @@ export async function idb(stores, mode, fn) {
   const list = Array.isArray(stores) ? stores : [stores];
   return new Promise((res, rej) => {
     const t = d.transaction(list, mode);
-    const req = fn(t.objectStore(list[0]), t);
+    let req;
+    try { req = fn(t.objectStore(list[0]), t); }
+    catch (error) { t.abort(); rej(error); return; }
     t.oncomplete = () => res(req?.result);
     t.onerror = t.onabort = () => rej(t.error || new Error('저장소 오류'));
   });

@@ -16,7 +16,47 @@ const btn=(label,action,cls='')=>`<button class="${cls}" onclick="${action}">${l
 const pending=()=>'<p class="notice">기존 V44 데이터와 연동 검증 전인 화면입니다. 임의의 결과를 표시하지 않습니다.</p>';
 const currency=n=>fmt(Math.round(n*data.assets.krw_per_eur))+'원';
 async function api(path,body){return window.legendApi(path,body);}
-async function action(path,body){if(busy)return;busy=true;$('advance').disabled=true;document.body.classList.add('working');try{let oldClub=data?.career_market?.club_id;data=await api(path,body);if(oldClub!==data.career_market?.club_id){roster=null;if(section==='축구'&&sub==='구단')roster=await api('roster');}render();}catch(e){alert(e.message);}finally{busy=false;$('advance').disabled=false;document.body.classList.remove('working');}}
+let deferredTalkRender = false;
+async function action(path,body) {
+  if (busy) return false;
+  busy = true;
+  $('advance').disabled = true;
+  document.body.classList.add('working');
+  let applied = false;
+  try {
+    const oldClub = data?.career_market?.club_id;
+    const next = await api(path,body);
+    if (next.__patch) {
+      const patch = next.__patch;
+      if (patch.ui_v4) patch.ui_v4 = {...data.ui_v4,...patch.ui_v4};
+      Object.assign(data,patch);
+    } else data = next;
+    applied = true;
+    if (oldClub !== data.career_market?.club_id) {
+      roster = null;
+      if (section==='축구' && sub==='구단') roster = await api('roster');
+    }
+    const modal = $('modal');
+    if (next.__patch && modal.open && modal.querySelector('.talk-cast')) {
+      if (!deferredTalkRender) {
+        deferredTalkRender = true;
+        modal.addEventListener('close', () => {
+          deferredTalkRender = false;
+          if (data) render();
+        }, {once:true});
+      }
+    } else render();
+    return true;
+  } catch(e) {
+    legendSave.note(applied?'render':path,e.message);
+    alert((applied ? '행동은 처리됐지만 화면 갱신에 실패했습니다. ' : '') + e.message);
+    return false;
+  } finally {
+    busy = false;
+    $('advance').disabled = false;
+    document.body.classList.remove('working');
+  }
+}
 async function jump(s,t=tabs[s][0]){trail.push([section,sub,window.scrollY]);section=s;sub=t;render();window.scrollTo(0,0);if(s==='축구'&&t==='구단'&&!roster){try{roster=await api('roster');render()}catch(e){alert(e.message)}}}
 function back(){if($('modal').open){$('modal').close();return;}let p=trail.pop();if(p){[section,sub]=p;render();window.scrollTo(0,p[2]);}else jump('홈');}
 function advance(){let sessions=Number($('sessions')?.value??5);return action('advance',{sessions,session_types:[...document.querySelectorAll('.session-type')].slice(0,sessions).map(x=>x.value).length===sessions?[...document.querySelectorAll('.session-type')].slice(0,sessions).map(x=>x.value):data.reward_growth.sessions.slice(0,sessions),play_match:$('skipmatch')?!$('skipmatch').checked:true});}

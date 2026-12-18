@@ -8,8 +8,16 @@
 
 // ---------------------------------------------------------------- 공통 상태
 let clubIndex = null;          // 구단 이름 → id
-const clubCache = new Map();   // id → 구단 화면 데이터
-const playerCache = new Map(); // id → 선수 공개 정보
+class ViewCache extends Map {
+  constructor(limit) { super(); this.limit = limit; }
+  set(k,v) {
+    this.delete(k);
+    if (this.size >= this.limit) this.delete(this.keys().next().value);
+    return super.set(k,v);
+  }
+}
+const clubCache = new ViewCache(16);   // id → 구단 화면 데이터
+const playerCache = new ViewCache(100); // id → 선수 공개 정보
 let view = { club: null, player: null, person: null };
 let trainingPlan = null;
 
@@ -377,7 +385,8 @@ function personTitle(id) {
 }
 function staffAction(id, kind) {
   const before = JSON.stringify(data.staff_world?.last ?? null);
-  action('staff', { id, kind }).then(() => {
+  action('staff', { id, kind }).then(ok => {
+    if (!ok) return;
     const last = data.staff_world?.last;
     if (!last || JSON.stringify(last) === before) return;
     const title = last.label.split(' (')[0];
@@ -492,7 +501,9 @@ function advance() {
 function settingsScreen() {
   return `<div class="dash">
     <section class="panel col"><h2>커리어</h2>
-      <p class="muted">진행 상황은 이 기기에 자동 저장됩니다(슬롯 ${legendStart.currentSlot() ?? '—'}).</p>
+      <p class="muted">저장 슬롯 ${legendStart.currentSlot() ?? '—'}</p>
+      ${legendSave.controls()}
+      <div class="actions">${btn('지금 저장','legendSave.saveNow()','primary')}${btn('오류 기록','legendSave.diagnostics()')}</div>
       <div class="actions col-actions">${btn('타이틀 화면으로', 'legendStart.toTitle()')}${btn('저장 파일 내보내기', 'exportSave()')}${btn('저장 파일을 이 슬롯에 불러오기', 'importSave()')}${btn('은퇴하기', 'retireCareer()')}</div></section>
     <section class="panel col"><h2>얼굴 DB</h2>
       <p>저장된 얼굴 <b>${fmt(legendFaces.count())}</b>명 · 사용자 사진 <b>${fmt(legendFaces.customCount())}</b>장 · 인간관계 NPC <b>${fmt(legendFaces.npcCount())}</b>명</p>
@@ -504,9 +515,10 @@ function settingsScreen() {
       <div class="actions col-actions">${btn('로고팩 불러오기', 'importLogos()')}${btn('로고팩 내보내기', 'exportLogos()')}${btn('선수 DB 다시 불러오기', 'reloadWorldDb()')}</div></section></div>`;
 }
 async function exportSave() {
-  const d = await api('save');
+  let d;
+  try { d = await legendEngine.exportText(); } catch (e) { alert(e.message); return; }
   const day = String(data?.date || '').replace(/[^0-9-]/g, '');
-  legendFaces.offerFile(new File([JSON.stringify(d)], `LEGEND-save-${(data.player.name || 'player').replace(/[^\w가-힣-]/g, '')}-${day}.json`, { type: 'application/json' }), '커리어 백업 파일입니다. 설정에서 다시 불러올 수 있습니다.');
+  legendFaces.offerFile(new File([d], `LEGEND-save-${(data.player.name || 'player').replace(/[^\w가-힣-]/g, '')}-${day}.json`, { type: 'application/json' }), '커리어 백업 파일입니다. 설정에서 다시 불러올 수 있습니다.');
 }
 async function importSave() {
   const [f] = await legendFaces.pickFiles('');
@@ -528,7 +540,7 @@ async function exportFaces() { if (!legendFaces.count()) return alert('저장된
 async function clearFaces() { if (confirm('사용자 사진을 모두 지울까요? 원본 사진은 남습니다. 먼저 내보내기로 백업해 두세요.')) { await legendFaces.clearCustom(); render(); } }
 async function importLogos() { try { const r = await legendLogos.importPack(); if (r) { alert(`로고 ${r.added}개를 저장했습니다. (전체 ${r.total}개)`); render(); } } catch (e) { alert('불러오기 실패: ' + e.message); } }
 async function exportLogos() { if (!legendLogos.count()) return alert('저장된 로고가 없습니다.'); try { await legendLogos.exportPack(); } catch (e) { alert('내보내기 실패: ' + e.message); } }
-async function reloadWorldDb() { if (!confirm('선수 DB 파일을 다시 불러올까요? 불러온 뒤 앱을 다시 시작합니다.')) return; try { if (await legendWorldDb.import()) location.reload(); } catch (e) { alert('선수 DB를 불러오지 못했습니다: ' + e.message); } }
+async function reloadWorldDb() { if (!await legendSave.leave()) return; if (!confirm('선수 DB 파일을 다시 불러올까요? 불러온 뒤 앱을 다시 시작합니다.')) return; try { if (await legendWorldDb.import()) location.reload(); } catch (e) { alert('선수 DB를 불러오지 못했습니다: ' + e.message); } }
 
 // ---------------------------------------------------------------- 표 압축 / 관계 화면
 function fixtureTable(fs) {

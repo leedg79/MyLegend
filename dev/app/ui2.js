@@ -348,11 +348,14 @@ const _action = action;
 action = async function (path, body) {
   if (path === 'advance') return _action(path, body);
   const before = data ? snapshot(data) : null;
-  await _action(path, body);
+  if (!await _action(path, body)) return false;
   if (before && data) {
-    const list = notifications(before).filter(([t]) => !['능력치', '성장'].includes(t) || path === 'tp');
-    if (list.length) showNotifications(list);
+    try {
+      const list = notifications(before).filter(([t]) => !['능력치', '성장'].includes(t) || path === 'tp');
+      if (list.length) showNotifications(list).catch(e=>legendSave.note('알림',e.message));
+    } catch (e) { legendSave.note('알림',e.message); }
   }
+  return true;
 };
 
 // ================================================================ 전술판

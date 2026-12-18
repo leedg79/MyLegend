@@ -86,9 +86,13 @@ window.legendStart = (function () {
         <div class="slot-grid">${list.map(s => slotCard(s, mode)).join('')}</div></div>`);
     });
   }
+  let loading = false;
   async function load(n) {
+    if (loading) return;
+    loading = true;
     try { const d = await legendEngine.load(n); currentSlot = n; await enterGame(d); }
-    catch (err) { alert(err.message); }
+    catch (err) { rememberSlot(null); title(); alert(err.message); }
+    finally { loading = false; }
   }
   async function removeSlot(n) {
     if (!confirm(`${n}번 슬롯의 커리어를 삭제할까요? 되돌릴 수 없습니다.`)) return;
@@ -323,12 +327,20 @@ window.legendStart = (function () {
   async function enterGame(d) {
     await loadClubIndex();
     rememberSlot(currentSlot);
+    closeAllSheets(); playerCache.clear();
     data = d; trail = []; section = '홈'; sub = '홈'; trainingPlan = null; clubCache.clear();
     document.body.classList.remove('in-start');
     el().innerHTML = '';
     render();
   }
-  function toTitle(mode) {
+  async function toTitle(mode) {
+    if (mode !== 'archive') {
+      if (!await legendSave.leave()) return;
+      await legendEngine.close();
+    }
+    closeAllSheets();
+    currentSlot = null;
+    data = null;
     rememberSlot(null);
     if ($('modal').open) $('modal').close();
     mode === 'archive' ? archive() : title();
@@ -348,7 +360,13 @@ window.legendStart = (function () {
           rememberSlot(null); load(n);
         }
       },
-      fatal: m => { engineReady = false; engineState = '엔진 오류: ' + m; status(); alert(engineState + '\n새로고침 후 마지막 정상 저장을 불러오세요.'); },
+      recover: async () => {
+        closeAllSheets();
+        if (!currentSlot) return title();
+        show('<div class="start-status">마지막 저장을 불러오는 중…</div>', 'loading-mode');
+        await load(currentSlot);
+      },
+      fatal: m => { document.body.classList.remove('working'); engineReady = false; engineState = '엔진 오류: ' + m; status(); alert(engineState + '\n새로고침 후 마지막 정상 저장을 불러오세요.'); },
     });
     legendIntro.preload().catch(() => {});
   }

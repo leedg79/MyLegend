@@ -24,10 +24,11 @@ function legendMatchSummary(m) {
   const oldAction=action;
   action=async function(path,body){
     const before=data?.date, rev=data?.npc_transfers?.rev;
-    await oldAction(path,body);
+    if (!await oldAction(path,body)) return false;
     if(data&&(data.date!==before||data.npc_transfers?.rev!==rev)){
       clubCache.clear();playerCache.clear();
       render();
     }
+    return true;
   };
 })();

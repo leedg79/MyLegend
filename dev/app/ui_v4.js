@@ -155,14 +155,14 @@
     return p;
   };
   window.v36Intro = async (target, via) => {
-    await action('player_people', { kind: 'intro', target, via });
+    if (!await action('player_people', { kind: 'intro', target, via })) return;
     try { playerCache.set(target, await api('player/' + target)); } catch (e) { /* keep old card */ }
     render();
     const last = data.player_people?.last;
     if (last && last.target === target && last.text) dialog(`<h2>소개 요청 · ${last.ok ? '성공' : '실패'}</h2><p>${esc(last.text)}</p>`);
   };
   window.v36Incoming = async (target, accept) => {
-    await action('player_people', { kind: 'incoming', target, accept });
+    if (!await action('player_people', { kind: 'incoming', target, accept })) return;
     playerCache.delete(target);
     const last = data.player_people?.last;
     if (accept && last && last.target === target && last.text) dialog(`<h2>새로운 만남</h2><p>${esc(last.text)}</p>`);

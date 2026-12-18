@@ -28,6 +28,14 @@
 <link rel="stylesheet" href="app/match-live.css?v=club1218d">
 <link rel="stylesheet" href="app/profile-layout.css?v=layout1218b">
 <link rel="stylesheet" href="app/compact1218.css?v=club1218d">
+<style>
+#quickSave { font-size:11px; min-width:36px; white-space:nowrap }
+@media (orientation:landscape) and (max-width:960px) {
+  header#gamebar nav { min-width:0; justify-content:flex-start; overflow-x:auto; scrollbar-width:none }
+  header#gamebar nav .nav-item { flex:1 0 auto; min-width:39px; padding-inline:4px }
+  header#gamebar .brand { display:none }
+}
+</style>
 </head>
 <body class="in-start">
 <div id="start" class="startscreen"></div>
@@ -36,6 +44,7 @@
   <div class="brand"><span>LEGEND<span class="brand-dot">.</span></span><small>PLAYER CAREER</small></div>
   <nav id="nav"></nav>
   <div id="status"></div>
+  <button class="reloadbtn" id="quickSave" onclick="legendSave.saveNow()">저장</button>
   <button class="reloadbtn" onclick="legendReload()" aria-label="새로고침" title="새로고침">↻</button>
   <button class="primary" id="advance" onclick="advance()">주간 진행</button>
 </header>
@@ -44,13 +53,13 @@
 <div id="rotate"><div><b>가로 화면으로 돌려 주세요</b><p>LEGEND는 가로 화면 전용입니다.</p></div></div>
 <script src="vendor/fflate/fflate.min.js?v=aabd917ca6"></script>
 <script src="app/face-resolver.js?v=aabd917ca6"></script>
-<script src="app/web.js?v=stability1218a"></script>
-<script src="integration.js?v=aabd917ca6"></script>
-<script src="app/ui.js?v=club1218d"></script>
-<script src="app/ui2.js?v=layout1218b"></script>
-<script src="app/talk.js?v=decision1218a"></script>
+<script src="app/web.js?v=stable1219"></script>
+<script src="integration.js?v=stable1219"></script>
+<script src="app/ui.js?v=stable1219"></script>
+<script src="app/ui2.js?v=stable1219"></script>
+<script src="app/talk.js?v=stable1219"></script>
 <script src="app/intro.js?v=aabd917ca6"></script>
-<script src="app/start.js?v=stability1218a"></script>
+<script src="app/start.js?v=stable1219"></script>
 <script src="app/studio.js?v=aabd917ca6"></script>
 <script src="app/ui04.js?v=a6be32e227"></script>
 <script src="app/ui05.js?v=aabd917ca6"></script>
@@ -58,10 +67,10 @@
 <script src="app/ui07.js?v=compact1218"></script>
 <script src="app/ui08.js?v=aabd917ca6"></script>
 <script src="app/ui10.js?v=aabd917ca6"></script>
-<script src="app/ui_v4.js?v=layout1218b"></script>
-<script src="app/story.js?v=aabd917ca6"></script>
+<script src="app/ui_v4.js?v=stable1219"></script>
+<script src="app/story.js?v=stable1219"></script>
 <script src="app/match-live.js?v=club1218d"></script>
-<script src="app/ui-linkage.js?v=heat1218f"></script>
+<script src="app/ui-linkage.js?v=stable1219"></script>
 <script src="app/compact1218.js?v=club1218d"></script>
 </body>
 </html>
