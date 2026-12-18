@@ -564,12 +564,13 @@ function layoutBubbles() {
   const rx = r => inner + (Rx - inner) * r, ry = r => inner + (R - inner) * r;
   map.querySelectorAll('.bring').forEach(el => { const d = dist(+el.dataset.ring); el.style.width = 2 * rx(d) + 'px'; el.style.height = 2 * ry(d) + 'px'; });
   const items = [...map.querySelectorAll('.bubble[data-id]')].map(el => ({ el, id: el.dataset.id, r: dist(+el.dataset.int), a: bubbleAngle(el.dataset.id), s: el.offsetWidth }));
+  const point = ({r,a,s}) => {const ca=Math.cos(a),sa=Math.sin(a), near=.9*(selfSize+s)/2, far=1/Math.hypot(ca/Math.max(1,Rx-s/2),sa/Math.max(1,R-s/2)), d=near+(Math.max(near,far)-near)*r;return [ca*d,sa*d];};
   // 같은 거리(친밀도)는 지키고, 겹치는 버블은 원을 따라 각도만 벌린다
   for (let it = 0; it < 60; it++) {
     let moved = false;
     for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
       const p = items[i], q = items[j];
-      const dx = rx(p.r) * Math.cos(p.a) - rx(q.r) * Math.cos(q.a), dy = ry(p.r) * Math.sin(p.a) - ry(q.r) * Math.sin(q.a);
+      const [px,py]=point(p),[qx,qy]=point(q); const dx=px-qx,dy=py-qy;
       const need = (p.s + q.s) / 2 + 2, d = Math.hypot(dx, dy);
       if (d >= need) continue;
       let diff = Math.atan2(Math.sin(q.a - p.a), Math.cos(q.a - p.a)) || 0.01;
@@ -578,8 +579,8 @@ function layoutBubbles() {
     }
     if (!moved) break;
   }
-  for (const { el, id, r, a } of items) {
-    const x = w / 2 + Math.cos(a) * rx(r), y = h / 2 + Math.sin(a) * ry(r);
+  for (const item of items) {
+    const {el,id}=item,[dx,dy]=point(item); const x=w/2+dx,y=h/2+dy;
     const old = bubblePos.get(id);
     if (old && (Math.abs(old[0] - x) > .5 || Math.abs(old[1] - y) > .5)) {
       el.style.transition = 'none'; el.style.left = old[0] + 'px'; el.style.top = old[1] + 'px';
