@@ -25,6 +25,9 @@ window.legendStart = (function () {
   }
 
   // ---------------------------------------------------------- 로고
+  const resumeKey = 'legend-dev-resume-slot';
+  function rememberSlot(n) { try { n == null ? sessionStorage.removeItem(resumeKey) : sessionStorage.setItem(resumeKey, String(n)); } catch {} }
+  function resumeSlot() { try { return Number(sessionStorage.getItem(resumeKey)) || null; } catch { return null; } }
   function splash() {
     show(`<div class="splash" onclick="legendStart.title()"><img src="icons/icon-512.png" alt=""><div class="wordmark">LEGEND</div><div class="tagline">FOOTBALL CAREER RPG</div></div>`, 'splash-mode');
     setTimeout(() => { if (el().classList.contains('splash-mode')) title(); }, 2200);
@@ -84,7 +87,7 @@ window.legendStart = (function () {
     });
   }
   async function load(n) {
-    try { const d = await legendEngine.load(n); currentSlot = n; enterGame(d); }
+    try { const d = await legendEngine.load(n); currentSlot = n; await enterGame(d); }
     catch (err) { alert(err.message); }
   }
   async function removeSlot(n) {
@@ -319,12 +322,14 @@ window.legendStart = (function () {
   // ---------------------------------------------------------- 게임 진입/복귀
   async function enterGame(d) {
     await loadClubIndex();
+    rememberSlot(currentSlot);
     data = d; trail = []; section = '홈'; sub = '홈'; trainingPlan = null; clubCache.clear();
     document.body.classList.remove('in-start');
     el().innerHTML = '';
     render();
   }
   function toTitle(mode) {
+    rememberSlot(null);
     if ($('modal').open) $('modal').close();
     mode === 'archive' ? archive() : title();
   }
@@ -337,8 +342,13 @@ window.legendStart = (function () {
     legendEngine.boot({
       progress: m => { engineState = m; status(); },
       needDb: () => { needDb = true; if (!el().classList.contains('splash-mode')) dbPrompt(); },
-      ready: () => { engineReady = true; status(); },
-      fatal: m => { engineState = '엔진을 시작하지 못했습니다: ' + m; status(); alert(engineState); },
+      ready: () => { engineReady = true; status();
+        const n = resumeSlot();
+        if (n && n >= 1 && n <= SLOT_COUNT && (el().classList.contains('splash-mode') || el().classList.contains('title-mode'))) {
+          rememberSlot(null); load(n);
+        }
+      },
+      fatal: m => { engineReady = false; engineState = '엔진 오류: ' + m; status(); alert(engineState + '\n새로고침 후 마지막 정상 저장을 불러오세요.'); },
     });
     legendIntro.preload().catch(() => {});
   }

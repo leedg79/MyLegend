@@ -24,6 +24,14 @@ async function writeSlot(n, text) {
     return t.objectStore('slots').put(meta, n);
   });
 }
+async function commitSlot(n, text) {
+  try { await writeSlot(n, text); }
+  catch (e) {
+    try { wb.boot(active == null ? null : (await readSave(active)) || null); }
+    catch (restoreError) { active = null; postMessage({type:'fatal',msg:'저장 복구 실패: '+String(restoreError)}); }
+    throw new Error('저장 실패: 마지막 정상 저장으로 복구합니다. '+String(e));
+  }
+}
 async function migrateOldSave() {
   // 이전 웹 시험판은 save/current 한 개만 썼다 → 1번 슬롯으로 옮긴다.
   const old = await idb('save', 'readonly', s => s.get('current'));
@@ -88,9 +96,7 @@ async function installStoryData(py) {
 }
 
 function unpack(res) {
-  const out = res.toJs();
-  res.destroy?.();
-  return out;
+  try { return res.toJs(); } finally { res.destroy?.(); }
 }
 const fail = msg => [400, JSON.stringify({ error: msg })];
 
@@ -102,7 +108,7 @@ const handlers = {
   async post({ path, body }) {
     if (active == null) return fail('불러온 커리어가 없습니다');
     const [status, text, save] = unpack(wb.post(path, body ?? '{}'));
-    if (save) await writeSlot(active, save);
+    if (save) await commitSlot(active, save);
     return [status, text];
   },
   async slots() {
@@ -120,8 +126,8 @@ const handlers = {
   async create({ slot, body }) {
     const [status, text, save] = unpack(wb.post('new', body));
     if (save) {
+      await commitSlot(slot, save);
       active = slot;
-      await writeSlot(slot, save);
     }
     return [status, text];
   },
@@ -137,7 +143,7 @@ const handlers = {
     const target = slot ?? active;
     if (target == null) return fail('저장할 슬롯이 없습니다');
     const [status, text, save] = unpack(wb.import_save(body));
-    if (save) { active = target; await writeSlot(target, save); }
+    if (save) { await commitSlot(target, save); active = target; }
     return [status, text];
   },
   async retire() {

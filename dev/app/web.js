@@ -16,28 +16,40 @@
   const waiting = new Map();
   const hooks = { progress() {}, ready() {}, fatal() {}, needDb() {} };
 
+  function failWorker(message) {
+    ready = false;
+    worker?.terminate(); worker = null;
+    for (const w of waiting.values()) w({status:500,text:JSON.stringify({error:message})});
+    waiting.clear();
+    try { localStorage.setItem('legend-dev-last-error', JSON.stringify({time:new Date().toISOString(), message})); } catch {}
+    hooks.fatal(message);
+  }
   function startWorker() {
-    worker = new Worker('app/worker.mjs?v=9e8351ae68', { type: 'module' });
+    worker = new Worker('app/worker.mjs?v=stability1218a', { type: 'module' });
     worker.onmessage = ev => {
       const m = ev.data;
       if (m.type === 'reply') { const w = waiting.get(m.id); waiting.delete(m.id); w && w(m); }
       else if (m.type === 'progress') hooks.progress(m.msg);
       else if (m.type === 'matchprogress') window.dispatchEvent(new CustomEvent('legend-matchprogress', { detail: m }));
       else if (m.type === 'ready') { ready = true; hooks.ready(); }
-      else if (m.type === 'fatal') hooks.fatal(m.msg);
+      else if (m.type === 'fatal') failWorker(m.msg);
       else if (m.type === 'need-db') hooks.needDb();
     };
-    worker.onerror = e => hooks.fatal(e.message || '엔진 실행 오류');
+    worker.onerror = e => failWorker(e.message || '엔진 실행 오류');
+    worker.onmessageerror = () => failWorker('엔진 메시지 오류');
   }
   function call(op, payload = {}) {
     return new Promise((res, rej) => {
+      if (!worker) return rej(new Error('엔진이 중단되었습니다. 새로고침 후 이어하기를 이용하세요.'));
       const id = ++seq;
+      const timer = setTimeout(() => failWorker('엔진 응답 시간 초과 (5분)'), 300000);
       waiting.set(id, m => {
+        clearTimeout(timer);
         let j;
         try { j = JSON.parse(m.text); } catch { return rej(new Error('엔진 응답 오류')); }
         m.status === 200 ? res(j) : rej(new Error(j.error || m.status));
       });
-      worker.postMessage({ id, op, ...payload });
+      try { worker.postMessage({ id, op, ...payload }); } catch (e) { failWorker(String(e)); }
     });
   }
   window.legendApi = (path, body) => body === undefined ? call('get', { path }) : call('post', { path, body: JSON.stringify(body) });
@@ -93,6 +105,26 @@
   // 조회 순서: 사용자 사진(faceCustom) → 원본(faces) → 기본 실루엣
   let originals = new Set(), customs = new Set(), names = new Map();
   const urls = new Map();
+  const urlAge = new Map();
+  function touch(u) { urlAge.set(u, Date.now()); return u; }
+  function pruneImages() {
+    if (document.getElementById('storyPlayer')) return;
+    const used = new Set(Array.from(document.images, img => img.src));
+    for (const el of document.querySelectorAll('[style*="blob:"]')) {
+      for (const m of el.getAttribute('style').matchAll(/blob:[^\s'"\)]+/g)) used.add(m[0]);
+    }
+    const now = Date.now();
+    for (const [cache, limit] of [[urls, 160], [logoUrls, 100], [storyUrls, 12]]) {
+      for (const [key,u] of cache) {
+        if (!used.has(u) && now - (urlAge.get(u) || 0) > 30000 && (cache.size > limit || now - (urlAge.get(u) || 0) > 120000)) {
+          URL.revokeObjectURL(u); cache.delete(key); urlAge.delete(u);
+        }
+      }
+    }
+    const live = new Set([...urls.values(), ...logoUrls.values(), ...storyUrls.values()]);
+    for (const u of urlAge.keys()) if (!live.has(u)) urlAge.delete(u);
+  }
+  setInterval(pruneImages, 15000);
 
   async function loadIndex() {
     originals = new Set(await tx('faces', 'readonly', s => s.getAllKeys()));
@@ -183,12 +215,12 @@
       store = 'facepool';
     }
     const cacheKey = store + ':' + key;
-    if (urls.has(cacheKey)) return urls.get(cacheKey);
+    if (urls.has(cacheKey)) return touch(urls.get(cacheKey));
     const rec = await tx(store, 'readonly', s => s.get(key));
     if (!rec) return FALLBACK;
-    if (urls.has(cacheKey)) return urls.get(cacheKey);
+    if (urls.has(cacheKey)) return touch(urls.get(cacheKey));
     const u = URL.createObjectURL(rec.blob);
-    urls.set(cacheKey, u);
+    urls.set(cacheKey, touch(u));
     return u;
   }
   function forget(id) { forgetAll(); }
@@ -404,13 +436,14 @@
     logoCust = new Set(await tx('logoCustom', 'readonly', s => s.getAllKeys()));
   }
   async function logoURL(id, name) {
-    if (logoUrls.has(id)) return logoUrls.get(id);
+    if (logoUrls.has(id)) return touch(logoUrls.get(id));
     const store = logoCust.has(id) ? 'logoCustom' : logoOrig.has(id) ? 'logos' : null;
     if (!store) return shield(id, name);
     const rec = await tx(store, 'readonly', s => s.get(id));
     if (!rec) return shield(id, name);
+    if (logoUrls.has(id)) return touch(logoUrls.get(id));
     const u = URL.createObjectURL(rec.blob);
-    logoUrls.set(id, u);
+    logoUrls.set(id, touch(u));
     return u;
   }
   async function hydrateLogo(img) {
@@ -612,11 +645,12 @@
     },
     async url(path) {
       if (!path) return null;
-      if (storyUrls.has(path)) return storyUrls.get(path);
+      if (storyUrls.has(path)) return touch(storyUrls.get(path));
       const b = await tx('packfiles', 'readonly', s => s.get('story/' + path)).catch(() => null);
       if (!b) return null;
+      if (storyUrls.has(path)) return touch(storyUrls.get(path));
       const u = URL.createObjectURL(b);
-      storyUrls.set(path, u);
+      storyUrls.set(path, touch(u));
       return u;
     },
     keys: async () => (await storyKeys()).map(k => k.slice(6)),
