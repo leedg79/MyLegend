@@ -86,9 +86,9 @@ function branchDialog(id,callback,title='통화'){if($('modal').open)$('modal').
 function callDialog(id){window.branchCall=(scene,choice)=>contact(id,'social_call',{scene,choice});branchDialog(id,'branchCall');}
 function bookDialog(id){if($('modal').open)$('modal').close();let p=data.social_world.people[id];dialog(`<h2>만남 제안</h2><select id="socialTopic">${p.topics.map(t=>`<option value="${t.id}">${esc(t.label)} · ${t.hours}시간 · €${t.cost}</option>`).join('')}</select><select id="socialWeek">${[1,2,3,4].map(n=>`<option value="${data.week+n}">${n}주 후</option>`).join('')}</select>${btn('약속 잡기',`contact('${id}','social_book',{topic:$('socialTopic').value,week:Number($('socialWeek').value)})`)}`);}
 function specialDialog(id,kind){if($('modal').open)$('modal').close();dialog(`<h2>특별한 제안</h2><p>이 제안을 하시겠습니까?</p>${btn('제안하기',`contact('${id}','social_special',{kind:'${kind}'})`)}`);}
-async function incoming(id,kind){if(kind==='call'){let e=data.social_world.inbox.find(e=>e.id===id);window.branchIncoming=(scene,choice)=>respondIncoming(id,scene,choice);branchDialog(e.person,'branchIncoming','받은 전화');}else respondIncoming(id);}
+async function incoming(id,kind){if(kind==='call'){let e=data.social_world.inbox.find(e=>e.id===id);window.branchIncoming=(scene,choice,pack_token)=>respondIncoming(id,scene,choice,pack_token);branchDialog(e.person,'branchIncoming','받은 전화');}else respondIncoming(id);}
 async function respondIncoming(id,scene,choice){if($('modal').open)$('modal').close();await action('social_inbox',{id,decision:'accept',scene,choice});let e=data.social_world.last;if(e)dialog(`<p>${esc(e.text)}</p>`);}
-function meeting(id){let a=data.social_world.appointments.find(a=>a.id===id);window.branchMeeting=(scene,choice)=>finishMeeting(id,scene,choice);branchDialog(a.person,'branchMeeting','만남 진행');}
+function meeting(id){let a=data.social_world.appointments.find(a=>a.id===id);window.branchMeeting=(scene,choice,pack_token)=>finishMeeting(id,scene,choice,pack_token);branchDialog(a.person,'branchMeeting','만남 진행');}
 async function finishMeeting(id,scene,choice){$('modal').close();await action('social_complete',{id,scene,choice});let e=data.social_world.last;if(e)dialog(`<p>${esc(e.text)}</p>`);}
 
 

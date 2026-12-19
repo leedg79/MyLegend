@@ -87,7 +87,7 @@ def mutate(d,action,b):
         run['axp']={k:round(v,2) for k,v in d['last']['axp_earned'].items()};run['gains']=d['last']['gains']
         d['body']['last_week']=run
         rg.weekly(d,c,len(types),matches)
-        s=c.social_state();sw.weekly(d,s,c.week,len(types),sum(1 for m in matches if m.get('minutes',0)>0),c.growth_seed);c.update_social(s)
+        s=c.social_state();sw.weekly(d,s,c.week,len(types),sum(1 for m in matches if m.get('minutes',0)>0),c.growth_seed,career=c);c.update_social(s)
         mw.advance(d,c,matches)
         year=comp.year_for(c.social_state().date);c.season=f'{year}/{(year+1)%100:02d}'
         if year!=old_season:d['season_start']=c.attributes.copy();d['tp_gains']={}
@@ -102,7 +102,7 @@ def mutate(d,action,b):
         o['status']='retire' if b['retire'] else 'rehab'
     elif action.startswith('life_'):lw.act(d,c,action,b)
     elif action.startswith('social_'):
-        s=c.social_state();sw.act(d,s,c.week,action,b);c.update_social(s)
+        s=c.social_state();sw.act(d,s,c.week,action,dict(b,_career=c));c.update_social(s)
     elif action=='bond_resolve':
         if type(b.get('accept')) is not bool:raise ValueError('선택 오류')
         s=c.social_state();sw.act(d,s,c.week,'social_bond',b);c.update_social(s)

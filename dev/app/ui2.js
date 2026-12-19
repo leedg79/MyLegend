@@ -178,7 +178,7 @@ function personSheet(id) {
           ${pi.age ? `<div class="kv"><span>나이</span>${pi.age}세${pi.mbti ? ' · ' + esc(pi.mbti) : ''}</div>` : ''}</div>
       </div>
       <div class="sheet-col"><h3>관계 지표</h3>
-        ${meter('친밀도', r.intimacy)}${meter('신뢰도', r.trust)}${meter('존중도', r.respect)}${meter('갈등도', r.conflict, 'bad')}
+        ${w.people?.[id]?.relationship_type ? `<p class="muted small">${esc(w.people[id].relationship_type)}</p>` : ''}${meter('친밀도', r.intimacy)}${meter('신뢰도', r.trust)}${meter('존중도', r.respect)}${meter('갈등도', r.conflict, 'bad')}
         <h3>지금 상태</h3>
         <div class="mood mood-${esc(mood.label || '평온')}"><b>${esc(mood.label || '평온')}</b><p>${esc(moodSentence(pi, r))}</p></div>
         ${pi.elastic ? `<p class="muted small">반응 성향: ${esc(pi.elastic)}</p>` : ''}
@@ -281,7 +281,7 @@ function notifications(before) {
   const nm = id => data.relationships.find(r => r.id === id)?.name || id;
   data.social_world.inbox.filter(e => !before.inbox.has(e.id)).forEach(e => out.push(['연락', `${nm(e.person)}: ${({ text: '안부 문자가 왔습니다', call: '통화를 원합니다', meet: '만나자고 합니다' })[e.kind] || '연락이 왔습니다'}`]));
   data.social_world.appointments.filter(a => a.week === data.week).forEach(a => out.push(['약속', `이번 주 ${nm(a.person)}와(과) 약속이 있습니다.`]));
-  data.social_world.missions.filter(m => before.missions.get(m.id) !== m.status).forEach(m => out.push(['미션', `${m.title} · ${MISSION_STATUS[m.status] || m.status}${m.status === 'complete' ? ` · SP +${m.reward}` : ''}`]));
+  data.social_world.missions.filter(m => before.missions.get(m.id) !== m.status).forEach(m => out.push(['미션', `${m.title} · ${MISSION_STATUS[m.status] || m.status}${m.status === 'complete' ? ` · ${m.kind==='professional_goal'?'TP +'+m.reward_tp:'SP +'+m.reward}` : ''}`]));
   if (data.skill_progress.pending && !before.bond) out.push(['인연', '새로운 인연 이벤트가 생겼습니다.']);
   data.reward_growth.history.slice(before.rewards).forEach(e => out.push(['보상', `${e.type} · ${e.success === false ? '실패' : '달성'}${e.tp != null ? ` · ${e.tp} TP` : e.rp != null ? ` · ${e.rp} RP` : ''}`]));
 

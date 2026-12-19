@@ -302,7 +302,7 @@ window.legendStart = (function () {
         <section class="panel"><h2>구단 로고</h2><p>저장된 로고 <b>${legendLogos.count()}</b>개</p>
           <div class="actions row-actions"><button onclick="importLogos().then(()=>legendStart.settings())">로고팩 불러오기</button><button onclick="exportLogos()">로고팩 내보내기</button></div>
           <h2>저장 · 선수 DB</h2>
-          <div class="actions col-actions"><button onclick="legendStart.importSaveFile()">저장 파일 가져오기 (빈 슬롯)</button><button onclick="reloadWorldDb()">선수 DB 다시 불러오기</button></div>
+          <div class="actions col-actions"><button onclick="legendStart.importSaveFile()">저장 파일 가져오기 (빈 슬롯)</button><button onclick="reloadWorldDb()">선수 DB 다시 불러오기</button><button onclick="importDialoguePack()">대화팩 불러오기 (JSONL)</button></div>
           <p class="muted small">진행 상황·얼굴·선수 DB는 모두 이 기기 안에만 저장됩니다. 홈 화면에 추가해서 쓰고, 가끔 내보내기로 백업해 두세요.</p></section>
       </div></div>`);
   }
@@ -374,3 +374,9 @@ window.legendStart = (function () {
   return { boot, title, slots, load, removeSlot, newGame, overwrite, form, fillClubs, storyMode, create, submit, step, setAttr, bump, allAttr, resetAttr, archive, record, deleteRecord, settings, faces, importSaveFile, importDb, toTitle, currentSlot: () => currentSlot };
 })();
 document.addEventListener('DOMContentLoaded', () => legendStart.boot());
+
+// Only normalized schema-1 JSONL packs are accepted; raw authoring ZIPs stay offline.
+window.importDialoguePack = () => {
+  const input=document.createElement('input');input.type='file';input.accept='.jsonl';
+  input.onchange=async()=>{if(!input.files[0])return;try{const r=await legendDialoguePack.importFile(input.files[0]);alert('대화팩 설치 완료 · '+r.count+'개');}catch(e){alert('대화팩 설치 실패 · '+e.message);}};input.click();
+};

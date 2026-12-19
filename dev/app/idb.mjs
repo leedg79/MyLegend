@@ -1,7 +1,7 @@
 // IndexedDB 공용 함수 (워커용 모듈). 화면 쪽 web.js에도 같은 스키마가 있다 — 바꿀 때 둘 다 고칠 것.
 export const DB_NAME = 'legend-db-dev';
 export const DB_VER = 5;
-export const STORES = ['save', 'slots', 'archive', 'faces', 'faceCustom', 'faceBackup', 'packfiles', 'worlddb', 'logos', 'logoCustom', 'logofiles', 'facepool', 'faceAssign'];
+export const STORES = ['save', 'slots', 'archive', 'faces', 'faceCustom', 'faceBackup', 'packfiles', 'worlddb', 'logos', 'logoCustom', 'logofiles', 'facepool', 'faceAssign', 'dialoguePacks'];
 
 let dbp = null;
 function open_(DB_NAME, STORES) {

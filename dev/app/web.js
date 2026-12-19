@@ -4,7 +4,7 @@
 (function () {
   // IndexedDB 스키마: app/idb.mjs 와 같게 유지할 것
   const DB_NAME = 'legend-db-dev', DB_VER = 5;
-  const STORES = ['save', 'slots', 'archive', 'faces', 'faceCustom', 'faceBackup', 'packfiles', 'worlddb', 'logos', 'logoCustom', 'logofiles', 'facepool', 'faceAssign'];
+  const STORES = ['save', 'slots', 'archive', 'faces', 'faceCustom', 'faceBackup', 'packfiles', 'worlddb', 'logos', 'logoCustom', 'logofiles', 'facepool', 'faceAssign', 'dialoguePacks'];
   const FACE_ID = /^[A-Za-z0-9_-]{1,80}$/;
   const IMG_EXT = { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' };
   const FACE_MAX = 768;
@@ -122,7 +122,7 @@
     } else if (!hadRequests || !canRecover) hooks.fatal(message);
   }
   function startWorker() {
-    const current = worker = new Worker('app/worker.mjs?v=stable1219', {type:'module'});
+    const current = worker = new Worker('app/worker.mjs?v=social1219a', {type:'module'});
     worker.onmessage = ev => {
       if (worker !== current) return;
       const m = ev.data;
@@ -211,6 +211,13 @@
     diagnostics() { alert(events.map(([t,v,phase,msg])=>[new Date(t).toLocaleString(),v,phase,msg].join(' · ')).join('\n') || '기록된 오류가 없습니다.'); },
     note
   };
+  let importingDialogue=false;
+  window.legendDialoguePack = {async importFile(file) {
+    if(importingDialogue)throw new Error('이미 대화팩을 설치 중입니다.');
+    importingDialogue=true;
+    try {const module=await import('./dialogue-store.mjs?v=social1219a');return await module.installDialogueFile(file,tx);}
+    finally {importingDialogue=false;}
+  }};
   window.legendApi = (path, body) => body === undefined ? call('get', { path }) : call('post', { path, body: JSON.stringify(body) });
   window.legendEngine = {
     boot(h) { Object.assign(hooks, h); startWorker(); },
@@ -619,7 +626,7 @@
   async function exportFacepack() {
     const files = {};
     const put = async (path, blob, level) => { files['LEGEND-facepack/' + path] = [new Uint8Array(await blob.arrayBuffer()), { level }]; };
-    for (const [name, b] of await getAllKV('packfiles')) if (name !== NPC_MANIFEST && name !== NPC_README && !legendFacePolicy.storyPath(name)) await put(name, b, 6);
+    for (const [name, b] of await getAllKV('packfiles')) if (name !== NPC_MANIFEST && name !== NPC_README && !String(name).startsWith('dialogue-v1/') && !legendFacePolicy.storyPath(name)) await put(name, b, 6);
     for (const [id, r] of await getAllKV('faces')) await put(`portraits/${id}.${r.ext}`, r.blob, 0);
     for (const [id, r] of await getAllKV('faceCustom')) await put(`custom/${id}.${r.ext}`, r.blob, 0);
     for (const [, r] of await getAllKV('faceBackup')) await put(`backups/${r.id}/${r.ts}.${r.ext}`, r.blob, 0);

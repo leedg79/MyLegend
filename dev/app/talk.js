@@ -19,6 +19,7 @@
     const modal = $('modal');
     const cast = modal.querySelector('.talk-cast');
     if (modal.open && cast && cast.dataset.person === id) {
+      modal.querySelector('h2').textContent=talkTitle+' · '+nameOf(id);
       const transcript = cast.querySelector('.talk-transcript');
       transcript.replaceChildren();
       for (const e of log) {
@@ -51,7 +52,7 @@
     log = [];
     show(id, '<p class="muted small">대화 준비 중…</p>');
     let p;
-    try { p = await api('dialogue/' + id); }
+    try { p = await api('dialogue/' + id + '?channel=' + (title.includes('만남') ? 'meeting' : 'call')); }
     catch (e) {
       if (generation === run) { closeTalk(); alert(e.message); }
       return;
@@ -69,7 +70,7 @@
       window._talkBefore = data.social_world.last?.id;
       log.push({ who:'me', text:choice.label });
       show(id, '<p class="muted small">…</p>');
-      await send(p.scene, cid);
+      await send(p.scene, cid, p.pack_token);
     };
     show(id, `<div class="talk-choices">${choices.map(c => btn(esc(c.label), `talkFirst('${c.id}')`)).join('')}</div>`
       + btn('나중에', "$('modal').close()", 'ghost'));
@@ -120,41 +121,54 @@
     if (last?.person === id && last.id !== previous) dialog(`<h2>${esc(nameOf(id))}</h2>${talkCast(id, "npc", [{who:"npc",text:last.text}])}`);
   };
   window.callDialog = function (id) {
-    window.branchCall = (scene, choice) => window.contact(id, 'social_call', { scene, choice });
+    window.branchCall = (scene, choice, pack_token) => window.contact(id, 'social_call', { scene, choice, pack_token });
     window.branchDialog(id, 'branchCall');
   };
-  window.respondIncoming = async function (eid, scene, choice) {
+  window.respondIncoming = async function (eid, scene, choice, pack_token) {
     if (busy) return;
     const previous = data.social_world.last?.id;
     const person = data.social_world.inbox.find(e => e.id === eid)?.person;
     if (!scene && $('modal').open) $('modal').close();
-    if (!person || !await action('social_inbox', { id:eid, decision:'accept', scene, choice })) return closeTalk();
+    if (!person || !await action('social_inbox', { id:eid, decision:'accept', scene, choice, pack_token })) return closeTalk();
     if (scene) return $('modal').open && continueTalk(person);
     const e = data.social_world.last;
     if (e && e.id !== previous && e.person === person) dialog(`<p>${esc(e.text)}</p>`);
   };
-  window.finishMeeting = async function (aid, scene, choice) {
+  window.finishMeeting = async function (aid, scene, choice, pack_token) {
     if (busy) return;
     const person = data.social_world.appointments.find(a => a.id === aid)?.person;
-    if (!person || !await action('social_complete', { id:aid, scene, choice })) return closeTalk();
+    if (!person || !await action('social_complete', { id:aid, scene, choice, pack_token })) return closeTalk();
     if ($('modal').open) continueTalk(person);
   };
 
   // role menus for people outside the club
-  window.peopleAction = function (id, kind) {
-    const before = JSON.stringify(data.people_world?.last ?? null);
-    action('people', { id, kind }).then(ok => {
-      if (!ok) return;
-      const last = data.people_world?.last;
-      if (!last || JSON.stringify(last) === before || last.person !== id) return;
-      const title = last.label.split(' (')[0];
-      popupResult(title, last);
-    });
+  // Read-only work preview followed by a single confirmed engine action.
+  window.workDialog = async function(id,kind,source) {
+    if (busy) return;
+    const run=++generation;talkTitle='업무 상담';log=[];
+    show(id,'<p class="muted small">상담 준비 중…</p>');
+    let p;
+    try {p=await api(`work/${source}/${id}/${kind}`);} catch(e){if(run===generation){closeTalk();alert(e.message);}return;}
+    if(run!==generation||!$('modal').open)return;
+    talkTitle=p.label;log=[{who:'npc',text:p.text}];
+    let sent=false;
+    window.confirmWork=async decision=>{
+      if(sent||busy||run!==generation||!$('modal').open)return;
+      if(decision==='cancel')return closeTalk();
+      const selected=p.choices.find(x=>x.id===decision);if(!selected)return;
+      sent=true;log.push({who:'me',text:selected.label});show(id,'<p class="muted small">처리 중…</p>');
+      if(!await action('work',{id,kind,source,token:p.token,decision}))return closeTalk();
+      if(run!==generation||!$('modal').open)return;
+      const last=data[source+'_world']?.last;
+      if(last?.person!==id)return closeTalk();
+      log.push({who:'npc',text:last.text});
+      const footer=(last.goal_id ? btn('제안된 목표 확인',`$('modal').close();missionInfo('${last.goal_id}')`,'primary') : '')+btn('닫기',"$('modal').close()");
+      show(id,footer);
+    };
+    show(id,`<div class="talk-choices">${p.choices.map(x=>btn(esc(x.label),`confirmWork('${x.id}')`)).join('')}</div>`);
   };
-  function popupResult(title, last) {
-    dialog(`<h2>${esc(title)}${last.outcome !== title ? ' · ' + esc(last.outcome) : ''}</h2>
-      ${talkCast(last.person, "npc", [{who:"npc",text:last.text}])}`);
-  }
+  window.peopleAction=(id,kind)=>window.workDialog(id,kind,'people');
+  window.staffAction=(id,kind)=>window.workDialog(id,kind,'staff');
   window.peopleMenu = function (id) {
     const m = data.people_world?.menus?.[id];
     if (!m || !m.length) return '';

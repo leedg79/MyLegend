@@ -166,7 +166,7 @@ function lastResult() {
   return `<div class="fx"><span class="fx-date">${esc(m.date.slice(5))}</span><span class="fx-comp">${clubLink(m.opponent)}</span><b>${m.score.join(' : ')}</b></div>
     <p class="muted">평점 ${fmt(m.stats.rating_sum)} · ${fmt(m.stats.goals)}골 ${fmt(m.stats.assists)}도움 · ${fmt(m.minutes)}분</p>`;
 }
-const MISSION_STATUS = { offered: '제안 받음', active: '진행 중', complete: '완료', failed: '실패', expired: '만료', declined: '거절' };
+const MISSION_STATUS = { offered: '제안 받음', active: '진행 중', complete: '완료', failed: '실패', expired: '만료', declined: '거절', excused: '면제' };
 const MISSION_METRIC = {
   sessions: n => `훈련 ${n}회 참여 — 주간 진행 때 실제로 받은 구단 훈련과 개인 훈련 횟수만큼 올라갑니다(구단 훈련 주 10회, 부상 중에는 0회).`,
   appearances: n => `경기 ${n}회 출전 — 소속 팀 경기에 출전한 횟수만큼 올라갑니다.`,
@@ -180,14 +180,16 @@ function missionInfo(id) {
   const who = data.relationships.find(r => r.id === m.person);
   const left = m.deadline - data.week;
   const skill = m.skill ? (data.skill_labels?.[m.skill] || m.skill) : null;
+  const professional=m.kind==='professional_goal';
   const cond = (MISSION_METRIC[m.metric] || (n => `${esc(m.description)} (${n})`))(m.target);
   dialog(`<h2>${esc(m.title)} <small class="muted">${MISSION_STATUS[m.status] || ''}</small></h2>
     <p class="muted small">${who ? '제안한 사람: ' + esc(who.name) + ' · ' : ''}${esc(m.description)}</p>
     <table class="compact wrap"><tbody>
       <tr><th>달성 조건</th><td>${cond}</td></tr>
       <tr><th>진행</th><td>${m.progress} / ${m.target}${m.status === 'offered' ? ' (수락한 뒤부터 셉니다)' : ''}</td></tr>
-      <tr><th>기한</th><td>${m.deadline + 1}주차까지 · ${left >= 0 ? left + '주 남음' : '지남'}${m.status === 'offered' ? ' (수락 후 8주간 수행)' : ''}</td></tr>
-      <tr><th>보상</th><td>SP +${m.reward} · ${m.status === 'complete' ? '지급 완료' : ['failed','expired','declined'].includes(m.status) ? '미지급' : '달성 시 지급'}${skill ? ` · 특성 ‘${esc(skill)}’ 해금` : ''}</td></tr>
+      <tr><th>기한</th><td>${m.deadline + 1}주차까지 · ${left >= 0 ? left + '주 남음' : '지남'}${m.status === 'offered' ? ` (수락 후 ${m.duration||8}주간 수행)` : ''}</td></tr>
+      <tr><th>보상</th><td>${professional?`TP +${m.reward_tp} · 신뢰 +${m.reward_trust} · 존중 +${m.reward_respect} (관계 탄성 적용)`:`SP +${m.reward}`} · ${m.status === 'complete' ? '지급 완료' : ['failed','expired','declined','excused'].includes(m.status) ? '미지급' : '달성 시 지급'}${skill ? ` · 특성 ‘${esc(skill)}’ 해금` : ''}</td></tr>
+      ${professional?`<tr><th>미달 시</th><td>${m.fail_trust?`신뢰 ${m.fail_trust} (관계 탄성 적용)`:'추가 감점 없음'} · 부상 등 수행 제한 시 면제</td></tr>${m.result?`<tr><th>결과</th><td>${esc(m.result)}</td></tr>`:''}`:''}
     </tbody></table>
     ${m.status === 'offered' ? `<div class="actions">${btn('수락', `$('modal').close();action('social_mission',{id:'${m.id}',accept:true})`, 'primary')}${btn('거절', `$('modal').close();action('social_mission',{id:'${m.id}',accept:false})`)}</div>` : ''}`);
 }

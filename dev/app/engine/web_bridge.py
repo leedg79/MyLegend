@@ -25,6 +25,9 @@ import player_people as _pp
 _pp.install()
 from story_engine import runtime as story_rt
 import social_world as _sw
+import social_progress as social_progress
+import dialogue_pack as dialogue_pack
+import professional_dialogue as professional_dialogue
 import npc_market
 from engine import FIELDS as FIELDS_ORDER
 import competitions as comp_mod
@@ -39,7 +42,7 @@ _slot_summary = None
 COLD = ('competitions', 'npc_market', 'pstats', 'squad_detail', 'match_fitness', 'agents_world')
 SOCIAL = {'social_inbox', 'social_call', 'social_complete', 'talk_followup',
           'social_text', 'social_book', 'social_mission', 'social_bond',
-          'staff', 'people', 'player_people'}
+          'staff', 'people', 'player_people', 'work'}
 
 
 
@@ -199,15 +202,33 @@ def _view(d, light=False):
 # 첫 선택은 원래 엔진(dialogue_engine.resolve)이 관계 변화를 결정하고,
 # 이어지는 두 번째 답변은 talk_rich.close가 정한 작은 보정(±0.5~1.5)만 더한다.
 
-def _dialogue(d, i):
+def _dialogue(d, i, channel='call', record=None):
     c = WeeklyCareer(**d['career'])
     s = c.social_state()
     r, m = _sw.person(_sw.state(d), s, i)
     p = s.profile(i)
+    if record:
+        try:
+            rich=dialogue_pack.prepare(s,p,r,m,c.week,channel,record)
+            if rich:return dict(scene='pack',rich=rich,pack_token=rich['pack_token'])
+        except (ValueError,KeyError,TypeError):
+            pass  # invalid or ineligible pack record: use existing local dialogue
+    dialogue_pack.clear()
     dlg = _sw.de.prompt(p, r, m, f'{s.seed}:{c.week}:{i}')
     dlg['rich'] = talk_rich.opening(p, r, m, s, c.week, d['career'], dlg['scene'])
     return dlg
 
+
+
+def pack_context(path):
+    i,channel=path.split('/',1)[1].split('?',1)[0],_q(path).get('channel','call')
+    d=_need_state();c=WeeklyCareer(**d['career']);s=c.social_state();r,m=_sw.person(_sw.state(d),s,i)
+    return _dump(dialogue_pack.context(s,s.profile(i),r,m,c.week,channel))
+
+
+def pack_dialogue(path, raw):
+    i=path.split('/',1)[1].split('?',1)[0];channel=_q(path).get('channel','call')
+    return 200,_dump(_dialogue(_need_state(),i,channel,raw))
 
 def _talk_view(d, c, v):
     v['talk'] = (d.get('talk_rich') or {}).get('pending')
@@ -907,6 +928,7 @@ def comp_leagues():
 def boot(save_text=None):
     global _state, _slot_summary
     accept()
+    dialogue_pack.clear()
     npc_market.reset()
     _state = _slot_summary = None
     _sync_story_roster(None)
@@ -941,7 +963,10 @@ def get(path):
     """Returns (status, json_text)."""
     try:
         if path.startswith('dialogue/'):
-            return 200, _dump(_dialogue(_need_state(), path.split('/',1)[1]))
+            return 200, _dump(_dialogue(_need_state(), path.split('/',1)[1].split('?',1)[0], _q(path).get('channel','call')))
+        if path.startswith('work/'):
+            _,source,ident,kind=path.split('/',3)
+            d=_need_state();return 200,_dump(professional_dialogue.preview(d,WeeklyCareer(**d['career']),source,ident,kind))
         if path == 'state':
             return 200, _dump(_view(_need_state()))
         if path.startswith('preview?'):
@@ -1028,6 +1053,10 @@ def post(path, body_text):
         if path == 'new':
             npc_market.reset()
             d = new_career_state(body)
+        elif path == 'work':
+            d=_need_state();c=WeeklyCareer(**d['career'])
+            professional_dialogue.execute(d,c,body,scouting_view(d,c) if body.get('source')=='staff' else None)
+            d['career']=asdict(c)
         elif path == 'people':
             d = _need_state()
             c = WeeklyCareer(**d['career'])
@@ -1094,8 +1123,11 @@ def post(path, body_text):
         _sync_story_roster(d)
         if path in ('advance', 'new'):
             save_compact.compact_previews(d)
+            dialogue_pack.clear()
+        if path in SOCIAL:
+            social_progress.compact(_sw.state(d),d['career']['week'])
         # A promotion can change the competitions shown by the current tier.
-        light = kind == 'core' and not (path == 'staff' and body.get('kind') == 'callup')
+        light = kind == 'core' and not (path in ('staff','work') and body.get('kind') == 'callup')
         return _publish(d, kind, light=light)
     except Exception as e:
         v36._ctx['week'] = None
@@ -1111,6 +1143,8 @@ def _load(d):
     npc_market.reset()
     _state = d
     migrate(d)
+    dialogue_pack.clear()
+    social_progress.compact(_sw.state(d),d['career']['week'])
     _sync_hero(d)
     _ensure_rel(d)
     _sync_story_roster(d)

@@ -3,7 +3,8 @@
 // 세이브: IndexedDB legend-db / save (slot-1 ~ slot-10), 슬롯 요약 / slots, 은퇴 기록 / archive
 // 선수 DB(world_real.sqlite)는 공개 저장소에 없고, 사용자가 기기에서 불러온 파일(legend-db / worlddb)을 쓴다.
 import { loadPyodide } from '../vendor/pyodide/pyodide.mjs';
-import { idb, idbAll } from './idb.mjs?v=stable1219';
+import { idb, idbAll } from './idb.mjs?v=social1219a';
+import {nextDialogue,clearDialogueCache} from './dialogue-store.mjs?v=social1219a';
 
 const SLOT_COUNT = 10;
 const slotKey = n => 'slot-' + n;
@@ -114,8 +115,8 @@ async function boot() {
   ]);
   py.unpackArchive(new Uint8Array(zip), 'zip', { extractDir: '/app' });
   // Install the DEV source modules before the first Python import.
-  await Promise.all(['server','social_world','save_compact','web_bridge'].map(async name => {
-    const response = await fetch('engine/' + name + '.py?v=stable1219');
+  await Promise.all(['server','social_world','save_compact','web_bridge','social_progress','dialogue_pack','professional_dialogue','adult_relationships','talk_variety','query_v35','people_world'].map(async name => {
+    const response = await fetch('engine/' + name + '.py?v=social1219a');
     if (!response.ok) throw new Error('엔진 모듈을 불러오지 못했습니다 · ' + name);
     py.FS.writeFile('/app/' + name + '.py', new Uint8Array(await response.arrayBuffer()));
   }));
@@ -161,6 +162,13 @@ const handlers = {
       const content = names.map(k => decoder.decode(unpack(wb.binary_part(k))).slice(1,-1)).filter(Boolean);
       return [200,'{' + content.join(',') + '}'];
     }
+    if (path.startsWith('dialogue/')) {
+      try {
+        const ctx=JSON.parse(wb.pack_context(path));
+        const record=await nextDialogue(ctx,idb);
+        if(record)return unpack(wb.pack_dialogue(path,record));
+      } catch(e) { console.warn('대화팩 대신 기본 대화 사용:',e.message); }
+    }
     return unpack(wb.get(path));
   },
   async post({path,body,mode}) {
@@ -176,6 +184,7 @@ const handlers = {
   },
   async close() {
     wb.boot(null);
+    clearDialogueCache();
     active = revision = null;
     dirty = full = false;
     return [200,'{}'];
