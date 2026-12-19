@@ -339,9 +339,7 @@ advance = async function () {
   trainingCache = null;
   try { await action('advance', { play_match: true }); } finally { done(); }
   if (data.date === before.date) return;          // 실패(오류 알림은 action이 처리)
-  await popup(weekResultHtml(before), 'week');
-  await showNotifications(notifications(before));
-  await showNews(before);
+  if(!data.inbox_center){await popup(weekResultHtml(before), 'week');await showNotifications(notifications(before));await showNews(before);}
 };
 // 행동(업무·대화 등) 뒤의 알림
 const _action = action;
@@ -352,7 +350,7 @@ action = async function (path, body) {
   if (before && data) {
     try {
       const list = notifications(before).filter(([t]) => !['능력치', '성장'].includes(t) || path === 'tp');
-      if (list.length) showNotifications(list).catch(e=>legendSave.note('알림',e.message));
+      if (list.length && !data.inbox_center) showNotifications(list).catch(e=>legendSave.note('알림',e.message));
     } catch (e) { legendSave.note('알림',e.message); }
   }
   return true;

@@ -42,12 +42,14 @@ def record(w,s,i,kind,text,**extra):
 def dialogue(s,i,mem,kind,message):
     return ('그 제안은 받아들일게.' if '수락' in kind else '지금은 어려울 것 같아.'),'offline'
 
-def choose_dialogue(s,i,m,r,b,week,meeting=False):
+def choose_dialogue(s,i,m,r,b,week,meeting=False,channel=None):
     p=s.profile(i)
-    packed=packs.resolve(s,p,r,m,week,b,meeting)
+    packed=packs.resolve(s,p,r,m,week,b,meeting,channel)
     if packed:
         text,delta,extra=packed
+        before={k:r.get(k,0) for k in delta}
         change(r,**delta)
+        extra['delta']={k:round(r.get(k,0)-v,2) for k,v in before.items() if r.get(k,0)!=v}
         if romance_allowed(s,p) and not s.story_restricted and r.get('status') in ar.ROMANTIC and delta.get('intimacy',0)>0:
             change(r,romance_interest=min(.6,delta['intimacy']*.25)*ar.contact_weight(p))
         return text,extra
@@ -177,9 +179,14 @@ def act(d,s,week,action,b):
             record(w,s,i,'proposal',LABELS[proposal]+' 수락')
         elif e['kind']=='meet':book(w,s,i,e['topic'],b.get('week',week+1),week)
         elif e['kind']=='text':
-            if m['text_week']!=week:change(r,intimacy=.5);m['text_week']=week
-            record(w,s,i,'text','안부 문자에 답장했다.')
-        else:act(d,s,week,'social_call',dict(id=i,choice=b.get('choice','0'),scene=b.get('scene') or de.prompt(s.profile(i),r,m,f'{s.seed}:{week}:{i}')['scene'],pack_token=b.get('pack_token')))
+            if b.get('scene')=='pack':
+                if m['text_week']==week:raise ValueError('이번 주 이미 안부를 전했습니다')
+                text,extra=choose_dialogue(s,i,m,r,b,week,channel='sms')
+                m['text_week']=week;record(w,s,i,'text',text,mode='offline',**extra)
+            else:
+                if m['text_week']!=week:change(r,intimacy=.5);m['text_week']=week
+                record(w,s,i,'text','안부 문자에 답장했다.')
+        else:act(d,s,week,'social_call',dict(id=i,choice=b.get('choice','0'),scene=b.get('scene') or de.prompt(s.profile(i),r,m,f'{s.seed}:{week}:{i}')['scene'],pack_token=b.get('pack_token'),pack_follow=b.get('pack_follow')))
         e['status']='accepted';return
     if action=='social_bond':
         e=sp.state(d)['pending']

@@ -110,7 +110,8 @@
 
   // ------------------------------------------------------------ dialogue player (V38: one screen = several lines per tap)
   let P = null, autoOpening = false, autoBlocked = null, autoSave = null;
-  async function autoStart() {
+  async function autoStart(force=false) {
+    if(!force && section==='뉴스')return;
     if (!data?.story || document.body.classList.contains('in-start')) return;
     const save = heroId();
     if (autoSave !== save) { autoSave = save; autoBlocked = null; }
@@ -128,7 +129,7 @@
   advance = async function () {
     if (data?.story?.pending?.length) {
       autoBlocked = null;
-      await autoStart();
+      await autoStart(true);
       return;
     }
     return advanceBeforeStory.apply(this, arguments);

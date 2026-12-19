@@ -514,7 +514,7 @@ function settingsScreen() {
       <div class="actions col-actions">${btn('페이스팩 불러오기', 'importFaces()', 'primary')}${btn('페이스팩 내보내기', 'exportFaces()')}${btn('NPC 얼굴팩 내보내기', 'legendFaces.exportNpcPack()')}${btn('내 선수 얼굴 바꾸기', `legendFaces.edit(heroId(),data.player.name)`)}${btn('사용자 사진 모두 지우기', 'clearFaces()')}</div></section>
     <section class="panel col"><h2>구단 로고 · 선수 DB</h2><p>저장된 로고 <b>${fmt(legendLogos.count())}</b>개</p>
       <p class="muted">구단 화면에서 큰 로고를 누르면 바꿀 수 있습니다.</p>
-      <div class="actions col-actions">${btn('로고팩 불러오기', 'importLogos()')}${btn('로고팩 내보내기', 'exportLogos()')}${btn('선수 DB 다시 불러오기', 'reloadWorldDb()')}</div></section></div>`;
+      <div class="actions col-actions">${btn('로고팩 불러오기', 'importLogos()')}${btn('로고팩 내보내기', 'exportLogos()')}${btn('선수 DB 다시 불러오기', 'reloadWorldDb()')}${btn('대화팩 불러오기 (JSONL)','importDialoguePack()')}${btn('대화팩 설치 상태','dialoguePackStatus()')}</div></section></div>`;
 }
 async function exportSave() {
   let d;

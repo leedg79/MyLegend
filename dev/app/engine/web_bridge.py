@@ -28,6 +28,7 @@ import social_world as _sw
 import social_progress as social_progress
 import dialogue_pack as dialogue_pack
 import professional_dialogue as professional_dialogue
+import unified_inbox
 import npc_market
 from engine import FIELDS as FIELDS_ORDER
 import competitions as comp_mod
@@ -42,7 +43,7 @@ _slot_summary = None
 COLD = ('competitions', 'npc_market', 'pstats', 'squad_detail', 'match_fitness', 'agents_world')
 SOCIAL = {'social_inbox', 'social_call', 'social_complete', 'talk_followup',
           'social_text', 'social_book', 'social_mission', 'social_bond',
-          'staff', 'people', 'player_people', 'work'}
+          'staff', 'people', 'player_people', 'work', 'inbox_read', 'inbox_decline'}
 
 
 
@@ -195,6 +196,7 @@ def _view(d, light=False):
         st = d.get('npc_market') or {}
         v['npc_transfers'] = dict(rev=st.get('rev', 0), rounds=st.get('rounds', [])[-1:], count=len(st.get('events', [])),
                                   recent=npc_market.recent(d, 25) if st.get('events') else [])
+    v["inbox_center"]=unified_inbox.project(d,v)
     return v
 
 
@@ -962,6 +964,8 @@ def _need_state():
 def get(path):
     """Returns (status, json_text)."""
     try:
+        if path.startswith('inbox/history'):
+            return 200,_dump(unified_inbox.page(_need_state(),max(0,int(_q(path).get('offset',0)))))
         if path.startswith('dialogue/'):
             return 200, _dump(_dialogue(_need_state(), path.split('/',1)[1].split('?',1)[0], _q(path).get('channel','call')))
         if path.startswith('work/'):
@@ -1053,6 +1057,10 @@ def post(path, body_text):
         if path == 'new':
             npc_market.reset()
             d = new_career_state(body)
+        elif path == 'inbox_read':
+            d=_need_state();unified_inbox.mark(d,body.get('id'))
+        elif path == 'inbox_decline':
+            d=_need_state();unified_inbox.decline(d,WeeklyCareer(**d['career']),body.get('id'))
         elif path == 'work':
             d=_need_state();c=WeeklyCareer(**d['career'])
             professional_dialogue.execute(d,c,body,scouting_view(d,c) if body.get('source')=='staff' else None)
@@ -1128,6 +1136,7 @@ def post(path, body_text):
             social_progress.compact(_sw.state(d),d['career']['week'])
         # A promotion can change the competitions shown by the current tier.
         light = kind == 'core' and not (path in ('staff','work') and body.get('kind') == 'callup')
+        unified_inbox.handled(d,path,body)
         return _publish(d, kind, light=light)
     except Exception as e:
         v36._ctx['week'] = None

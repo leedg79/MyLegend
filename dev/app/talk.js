@@ -52,28 +52,45 @@
     log = [];
     show(id, '<p class="muted small">대화 준비 중…</p>');
     let p;
-    try { p = await api('dialogue/' + id + '?channel=' + (title.includes('만남') ? 'meeting' : 'call')); }
+    try { p = await api('dialogue/' + id + '?channel=' + (title.includes('만남') ? 'meeting' : title.includes('문자') ? 'sms' : 'call')); }
     catch (e) {
       if (generation === run) { closeTalk(); alert(e.message); }
       return;
     }
     if (generation !== run || !$('modal').open) return;
+    if(title.includes('문자') && p.scene!=='pack'){closeTalk();return send(null,null,null,null);}
     const rich = p.rich;
-    log = (rich ? rich.lines : [p.line]).map(text => ({ who: 'npc', text }));
     const choices = rich ? rich.choices : p.choices;
-    let sent = false;
-    window.talkFirst = async cid => {
-      if (sent || busy || run !== generation || !$('modal').open) return;
-      const choice = choices.find(c => c.id === cid);
-      if (!choice) return;
-      sent = true;
-      window._talkBefore = data.social_world.last?.id;
-      log.push({ who:'me', text:choice.label });
-      show(id, '<p class="muted small">…</p>');
-      await send(p.scene, cid, p.pack_token);
+    const opening=rich?.greetings?.opening;
+    window._packClosing=rich?.greetings?.closing||null;
+    let sent=false;
+    const sendFinal=async(cid,follow)=>{
+      if(sent||busy||run!==generation||!$('modal').open)return;
+      sent=true;window._talkBefore=data.social_world.last?.id;show(id,'<p class="muted small">…</p>');
+      await send(p.scene,cid,p.pack_token,follow);
     };
-    show(id, `<div class="talk-choices">${choices.map(c => btn(esc(c.label), `talkFirst('${c.id}')`)).join('')}</div>`
-      + btn('나중에', "$('modal').close()", 'ghost'));
+    const topic=()=>{
+      log.push(...(rich?rich.lines:[p.line]).map(text=>({who:'npc',text})));
+      window.talkFirst=async cid=>{
+        if(sent||busy||run!==generation||!$('modal').open)return;
+        const c=choices.find(x=>x.id===cid);if(!c)return;
+        log.push({who:'me',text:c.label});
+        if(p.scene==='pack'&&rich.followup){
+          log.push({who:'npc',text:c.reaction},{who:'npc',text:rich.followup.question});
+          window.packFollow=fid=>{
+            const f=rich.followup.choices.find(x=>x.id===fid);if(!f||sent||busy||run!==generation||!$('modal').open)return;
+            log.push({who:'me',text:f.label});return sendFinal(cid,fid);
+          };
+          show(id,'<div class="talk-choices">'+rich.followup.choices.map(f=>btn(esc(f.label),`packFollow('${f.id}')`)).join('')+'</div>'+btn('나중에',"$('modal').close()",'ghost'));
+        }else await sendFinal(cid,null);
+      };
+      show(id,'<div class="talk-choices">'+choices.map(c=>btn(esc(c.label),`talkFirst('${c.id}')`)).join('')+'</div>'+btn('나중에',"$('modal').close()",'ghost'));
+    };
+    if(opening){
+      log=[{who:'npc',text:opening.line}];
+      window.packGreeting=gid=>{const g=opening.choices.find(x=>x.id===gid);if(!g||run!==generation)return;log.push({who:'me',text:g.label},{who:'npc',text:g.reaction});topic();};
+      show(id,'<div class="talk-choices">'+opening.choices.map(g=>btn(esc(g.label),`packGreeting('${g.id}')`)).join('')+'</div>'+btn('나중에',"$('modal').close()",'ghost'));
+    }else topic();
   };
 
   // 2) reaction + follow-up question; 3) closing line
@@ -81,7 +98,13 @@
     const t = data.talk;
     if (!t || t.person !== id) {
       const last = data.social_world.last;
-      if (last?.person === id && last.id !== window._talkBefore) { log.push({ who: 'npc', text: last.text }); show(id, btn('닫기', "$('modal').close()")); }
+      if (last?.person === id && last.id !== window._talkBefore) { log.push({ who: 'npc', text: last.text });
+        const delta=last.delta||{}, labels={intimacy:'친밀도',trust:'신뢰도',respect:'존중도',conflict:'갈등도'};
+        const result=Object.entries(delta).map(([k,v])=>labels[k]+' '+(v>0?'+':'')+v).join(' · ');
+        const footer=(result?'<p class="muted small">'+esc(result)+'</p>':'')+btn('닫기',"$('modal').close()");
+        const closing=window._packClosing;window._packClosing=null;
+        if(closing){log.push({who:'npc',text:closing.line});window.packClosing=gid=>{const g=closing.choices.find(x=>x.id===gid);if(!g)return;log.push({who:'me',text:g.label},{who:'npc',text:g.reaction});show(id,footer);};show(id,'<div class="talk-choices">'+closing.choices.map(g=>btn(esc(g.label),`packClosing('${g.id}')`)).join('')+'</div>');}
+        else show(id, footer); }
       else if ($('modal').open) $('modal').close();
       return;
     }
@@ -121,23 +144,23 @@
     if (last?.person === id && last.id !== previous) dialog(`<h2>${esc(nameOf(id))}</h2>${talkCast(id, "npc", [{who:"npc",text:last.text}])}`);
   };
   window.callDialog = function (id) {
-    window.branchCall = (scene, choice, pack_token) => window.contact(id, 'social_call', { scene, choice, pack_token });
+    window.branchCall = (scene, choice, pack_token, pack_follow) => window.contact(id, 'social_call', { scene, choice, pack_token, pack_follow });
     window.branchDialog(id, 'branchCall');
   };
-  window.respondIncoming = async function (eid, scene, choice, pack_token) {
+  window.respondIncoming = async function (eid, scene, choice, pack_token, pack_follow) {
     if (busy) return;
     const previous = data.social_world.last?.id;
     const person = data.social_world.inbox.find(e => e.id === eid)?.person;
     if (!scene && $('modal').open) $('modal').close();
-    if (!person || !await action('social_inbox', { id:eid, decision:'accept', scene, choice, pack_token })) return closeTalk();
+    if (!person || !await action('social_inbox', { id:eid, decision:'accept', scene, choice, pack_token, pack_follow })) return closeTalk();
     if (scene) return $('modal').open && continueTalk(person);
     const e = data.social_world.last;
     if (e && e.id !== previous && e.person === person) dialog(`<p>${esc(e.text)}</p>`);
   };
-  window.finishMeeting = async function (aid, scene, choice, pack_token) {
+  window.finishMeeting = async function (aid, scene, choice, pack_token, pack_follow) {
     if (busy) return;
     const person = data.social_world.appointments.find(a => a.id === aid)?.person;
-    if (!person || !await action('social_complete', { id:aid, scene, choice, pack_token })) return closeTalk();
+    if (!person || !await action('social_complete', { id:aid, scene, choice, pack_token, pack_follow })) return closeTalk();
     if ($('modal').open) continueTalk(person);
   };
 

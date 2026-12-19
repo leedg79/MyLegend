@@ -3,13 +3,20 @@
 const PREFIX = 'dialogue-v1/';
 const ACTIVE = PREFIX + 'active';
 const ID = /^[A-Za-z0-9_.-]{1,100}$/;
-const categories = new Set(['daily','interest','job','values','emotions','romance']);
+const categories = new Set(['daily','interest','job','values','emotions','romance','greeting','work']);
 const channels = new Set(['call','meeting','sms']);
 const attitudes = new Set(['neutral','empathy','respect','listen','honesty','responsibility','rude','boundary','decline']);
-const validLine = x => x && typeof x.polite === 'string' && x.polite.length>0 && x.polite.length<=700 && (!x.casual || typeof x.casual==='string' && x.casual.length<=700);
+const validLine = (x,deep=false) => x && typeof x.polite === 'string' && x.polite.length>0 && x.polite.length<=700 && (!x.casual || typeof x.casual==='string' && x.casual.length<=700) && (!x.sms || !deep && validLine(x.sms,true));
 const validateMeta = m => m && typeof m.id==='string' && ID.test(m.id) && categories.has(m.category) && Array.isArray(m.channels) && m.channels.length && m.channels.every(x=>channels.has(x)) && !m.draft && typeof m.topic==='string' && m.topic.length<=150 && ['status','groups','jobs','tags'].every(k=>m[k]===undefined || Array.isArray(m[k]) && m[k].length<=64 && m[k].every(x=>typeof x==='string' && x.length<=100)) && ['age','npc_age','trust','respect','intimacy'].every(k=>m['min_'+k]===undefined || Number.isFinite(m['min_'+k]) && m['min_'+k]>=0 && m['min_'+k]<=100) && (m.category!=='job' || m.groups?.length || m.jobs?.length);
 export function validateRecord(r, version) {
+  if (r?.meta?.category==='work') {
+    if(r.version!==version||!validateMeta(r.meta)||!Array.isArray(r.source_text)||r.source_text.length>100||!r.source_text.every(t=>typeof t==='string'&&t.length<=3000))throw new Error('업무 대본 오류');
+    return;
+  }
   if (!r || r.version!==version || !validateMeta(r.meta) || !validLine(r.opening) || !Array.isArray(r.choices) || r.choices.length<2 || r.choices.length>4 || new Set(r.choices.map(x=>x.id)).size!==r.choices.length || !r.choices.every(x=>typeof x.id==='string' && ID.test(x.id) && validLine(x.text) && validLine(x.reaction) && attitudes.has(x.attitude||'neutral'))) throw new Error('대화 데이터 규격 오류: '+(r?.meta?.id||'?'));
+  if(r.followup && (!validLine(r.followup.question)||!Array.isArray(r.followup.choices)||r.followup.choices.length<2||r.followup.choices.length>4||new Set(r.followup.choices.map(x=>x.id)).size!==r.followup.choices.length||!r.followup.choices.every(x=>ID.test(x.id)&&validLine(x.text)&&validLine(x.reaction)&&attitudes.has(x.attitude))))throw new Error('후속 대화 오류');
+  if(r.stances && (!Array.isArray(r.stances)||r.stances.length!==3||!r.stances.every(x=>ID.test(x.id)&&validLine(x.text))))throw new Error('NPC 관점 오류');
+  if(r.disclosure&&!validLine(r.disclosure))throw new Error('NPC 대사 오류');
 }
 const digest = async text => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),x=>x.toString(16).padStart(2,'0')).join('');
 export async function installDialogueFile(file, tx) {
@@ -40,7 +47,7 @@ export async function installDialogueFile(file, tx) {
   }catch(e){await remove(gen).catch(()=>{});throw e;}
 }
 function eligible(m,c){
-  return m.channels.includes(c.channel) && (!c.story||m.story_safe===true) && (!(m.category==='romance'||m.romantic)||c.romantic) && (!m.status?.length||m.status.includes(c.status)) && (!m.groups?.length||m.groups.includes(c.group)) && (!m.jobs?.length||m.jobs.includes(c.job)) && ['intimacy','trust','respect','age','npc_age'].every(k=>(c[k]||0)>=(m['min_'+k]||0));
+  return !['work','greeting'].includes(m.category) && (!m.requires?.length||m.requires.every(k=>c.flags?.includes(k))) && m.channels.includes(c.channel) && (!c.story||m.story_safe===true) && (!(m.category==='romance'||m.romantic)||c.romantic) && (!m.status?.length||m.status.includes(c.status)) && (!m.groups?.length||m.groups.includes(c.group)) && (!m.jobs?.length||m.jobs.includes(c.job)) && ['intimacy','trust','respect','age','npc_age'].every(k=>(c[k]||0)>=(m['min_'+k]||0));
 }
 export function clearDialogueCache(){}
 export async function nextDialogue(ctx,tx){
@@ -51,10 +58,31 @@ export async function nextDialogue(ctx,tx){
   if(!choices.length)return null;
   // Prioritize interests of the NPC, but permit other valid categories.
   let seed=0;for(const c of `${ctx.person}:${ctx.week}:${ctx.count}:${ctx.channel}`)seed=(Math.imul(seed,31)+c.charCodeAt(0))>>>0;
-  const favorite=choices.filter(m=>m.tags?.some(t=>ctx.hobbies?.includes(t)));
-  const pool=favorite.length&&seed%3!==0?favorite:choices;
+  const favorite=choices.filter(m=>m.tags?.some(t=>ctx.hobbies?.some(h=>h&&(t.includes(h)||h.includes(t)))));
+  const job=choices.filter(m=>m.category==='job'),deep=choices.filter(m=>['values','emotions','romance'].includes(m.category));
+  const pool=job.length&&seed%4===0?job:deep.length&&seed%5===1?deep:favorite.length&&seed%3!==0?favorite:choices;
   const item=pool[seed%pool.length];
   const raw=await tx('dialoguePacks','readonly',s=>s.get(PREFIX+pack.gen+'/'+item.id));
   if(typeof raw!=='string'||raw.length>65536||await digest(raw)!==item.checksum)return null;
-  const r=JSON.parse(raw);validateRecord(r,pack.version);return raw;
+  const r=JSON.parse(raw);validateRecord(r,pack.version);
+  // Only a generic call greeting is guaranteed by the current actual context.
+  const greetIds=ctx.channel==='call'?['GRT_05_001','GRT_13_001']:ctx.channel==='sms'?['GRT_04_001','GRT_12_001']:[];
+  const greetings=[];
+  for(const id of greetIds){const g=pack.index.find(m=>m.id===id&&m.category==='greeting');if(!g)continue;
+    const body=await tx('dialoguePacks','readonly',s=>s.get(PREFIX+pack.gen+'/'+id));
+    if(typeof body==='string'&&await digest(body)===g.checksum){const rec=JSON.parse(body);validateRecord(rec,pack.version);greetings.push(rec);}
+  }
+  return greetings.length?JSON.stringify({...r,greetings}):raw;
+}
+
+export async function workScript(kind,tx){
+  const pack=await tx('dialoguePacks','readonly',s=>s.get(ACTIVE));
+  const m=pack?.index?.find(x=>x.category==='work'&&(x.work_kind===kind||x.work_kind?.split(' / ').includes(kind)));
+  if(!m)return null;
+  const raw=await tx('dialoguePacks','readonly',s=>s.get(PREFIX+pack.gen+'/'+m.id));
+  if(typeof raw!=='string'||await digest(raw)!==m.checksum)return null;
+  const r=JSON.parse(raw);validateRecord(r,pack.version);
+  // Only the opening authored NPC line; the real engine still owns all outcomes.
+  const first=r.source_text.find(x=>/^(NPC|에이전트|감독|코치|의료진|변호사|사업가|기자|선수|교사):\s*“/.test(x)&&!x.startsWith('선수:'));
+  return first?.match(/^[^:]+:\s*“([^”]+)”\s*$/)?.[1]||null;
 }
