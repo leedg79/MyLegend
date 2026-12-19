@@ -31,6 +31,7 @@ MENUS = {
     'FRD': ['hangout', 'counsel', 'invite'],
     'PLY': ['train_together', 'hangout', 'counsel', 'invite'],
 }
+MENUS = {g: [k for k in items if k not in ('hangout', 'counsel')] for g, items in MENUS.items()}
 LABELS = {
     'agent_sign': '에이전트 계약 요청', 'market_probe': '이적 시장 타진', 'renewal_talk': '재계약 협상 요청',
     'sponsor_search': '스폰서 찾아 달라고 하기', 'image': '이미지 관리 상담', 'rehab': '개인 재활 (2시간)',
@@ -62,7 +63,9 @@ def group_of(s, ident):
 
 def _wait(w, ident, kind, week):
     last = w['cool'].get(f'{ident}:{kind}')
-    return 0 if last is None else max(0, last + COOLDOWN[kind] - week)
+    individual = 0 if last is None else max(0, last + COOLDOWN[kind] - week)
+    weekly = int(kind == 'invite' and any(k.endswith(':invite') and v == week for k, v in w['cool'].items()))
+    return max(individual, weekly)
 
 
 def _cool_id(s, ident, kind):
@@ -146,6 +149,8 @@ def act(d, c, body):
     g = group_of(s, ident)
     if g not in MENUS or kind not in MENUS[g]:
         raise ValueError('이 인물에게 할 수 없는 요청입니다')
+    if kind == 'invite' and g == 'PLY' and s.profile(ident).get('club') == c.social_club_id:
+        raise ValueError('같은 팀 선수는 초대할 수 없습니다')
     wait = _wait(w, _cool_id(s, ident, kind), kind, c.week)
     if wait:
         raise ValueError(f'{wait}주 뒤에 다시 요청할 수 있습니다')

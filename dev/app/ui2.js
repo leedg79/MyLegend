@@ -120,7 +120,7 @@ function careerTable(rows) {
   if (!rows?.length) return '<p class="muted small">2018/19 시즌부터 기록됩니다. 아직 출전 기록 없음</p>';
   const tot = rows.reduce((t, r) => (t.apps += r.apps, t.goals += r.goals, t.assists += r.assists, t), { apps: 0, goals: 0, assists: 0 });
   return `<table class="compact"><thead><tr><th>시즌</th><th>구단</th><th>출전</th><th>골</th><th>도움</th><th>평점</th></tr></thead><tbody>${rows.map(r =>
-    `<tr><td>${seasonLabel(r.season)}</td><td class="ell">${clubLink(r.club_name, r.club)}</td><td>${r.apps}</td><td>${r.goals}</td><td>${r.assists}</td><td>${r.rating != null ? r.rating.toFixed(2) : '—'}</td></tr>`).join('')}
+    `<tr><td>${seasonLabel(r.season)}</td><td class="ell">${clubLink(r.club_name, r.club)}</td><td>${r.apps}</td><td>${r.goals}</td><td>${r.assists}</td><td>${r.rating != null ? r.rating.toFixed(1) : '—'}</td></tr>`).join('')}
     ${rows.length > 1 ? `<tr class="hl"><td>통산</td><td></td><td>${tot.apps}</td><td>${tot.goals}</td><td>${tot.assists}</td><td></td></tr>` : ''}</tbody></table>`;
 }
 function pressBox() {
@@ -156,8 +156,8 @@ function moodSentence(pi, r) {
   return '아직은 서로 잘 모르는 사이입니다.';
 }
 function meter(label, v, cls = '') {
-  const n = Math.round(v ?? 0);
-  return `<div class="meter ${cls}"><span>${label}</span><i><b style="width:${Math.max(0, Math.min(100, n))}%"></b></i><em>${n}</em></div>`;
+  const n = Number(v ?? 0);
+  return `<div class="meter ${cls}"><span>${label}</span><i><b style="width:${Math.max(0, Math.min(100, n))}%"></b></i><em>${n.toFixed(1)}</em></div>`;
 }
 function personSheet(id) {
   const r = data.relationships.find(x => x.id === id), p = data.social_world.people[id], pi = data.people_info?.[id] || {};
@@ -188,7 +188,7 @@ function personSheet(id) {
       </div>
       <div class="sheet-col">
         <h3>상호작용</h3><div class="actions col-actions">
-          ${btn('할 얘기가 있어요. 통화 가능하세요?', `callDialog('${r.id}')`)}${btn('시간되면 한번 봐요', `bookDialog('${r.id}')`)}
+          ${btn('통화하기', `callDialog('${r.id}')`)}${btn('만남 제안', `bookDialog('${r.id}')`)}
           ${p.specials.map(k => btn(esc(k.label), `specialDialog('${r.id}','${k.id}')`)).join('')}
           ${data.talk?.person === id ? btn('하던 대화 이어가기', `continueTalk('${r.id}')`, 'primary') : ''}</div>
         ${window.peopleMenu ? peopleMenu(id) : ''}

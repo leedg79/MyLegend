@@ -11,6 +11,7 @@
   function talkCast(id, active = 'npc', entries = log, footer = '') {
     const side = (who, pid, name) => `<figure class="${active === who ? 'speaking' : ''}">${portrait(pid, 'talk-portrait no-face-edit', name)}<figcaption>${esc(name)}</figcaption></figure>`;
     const messages = entries.map(e => `<div class="talk-message ${e.who === 'me' ? 'me' : 'npc'}"><span>${esc(e.text)}</span></div>`).join('');
+    if (talkTitle.includes('문자')) return `<div class="talk-cast sms-cast"><header>${portrait(id,'sms-avatar no-face-edit',nameOf(id))}<b>${esc(nameOf(id))}</b><small>${esc(data.date || '')} · 문자</small></header><div class="talk-transcript" role="log">${messages}</div><div class="talk-footer">${footer}</div></div>`;
     return `<div class="talk-cast talk-three">${side('me', heroId(), data.player.name)}<section class="talk-middle"><div class="talk-transcript" role="log">${messages}</div><div class="talk-footer">${footer}</div></section>${side('npc', id, nameOf(id))}</div>`;
   }
   let generation = 0;
@@ -18,7 +19,7 @@
     const active = log.at(-1)?.who;
     const modal = $('modal');
     const cast = modal.querySelector('.talk-cast');
-    if (modal.open && cast && cast.dataset.person === id) {
+    if (modal.open && cast && cast.dataset.person === id && cast.classList.contains('sms-cast') === talkTitle.includes('문자')) {
       modal.querySelector('h2').textContent=talkTitle+' · '+nameOf(id);
       const transcript = cast.querySelector('.talk-transcript');
       transcript.replaceChildren();
@@ -58,7 +59,11 @@
       return;
     }
     if (generation !== run || !$('modal').open) return;
-    if(title.includes('문자') && p.scene!=='pack'){closeTalk();return send(null,null,null,null);}
+    if(title.includes('문자') && p.scene!=='pack'){
+      log=[{who:'npc',text:p.line || '안부를 전합니다.'}];
+      window.smsReply=async()=>{if(busy||run!==generation)return;log.push({who:'me',text:'안부를 전했어요.'});show(id,'');await send(null,null,null,null);};
+      show(id,btn('안부 답장','smsReply()')+btn('나중에',"$('modal').close()"));return;
+    }
     const rich = p.rich;
     const choices = rich ? rich.choices : p.choices;
     const opening=rich?.greetings?.opening;
@@ -100,7 +105,7 @@
       const last = data.social_world.last;
       if (last?.person === id && last.id !== window._talkBefore) { log.push({ who: 'npc', text: last.text });
         const delta=last.delta||{}, labels={intimacy:'친밀도',trust:'신뢰도',respect:'존중도',conflict:'갈등도'};
-        const result=Object.entries(delta).map(([k,v])=>labels[k]+' '+(v>0?'+':'')+v).join(' · ');
+        const result=Object.entries(delta).map(([k,v])=>labels[k]+' '+(v>0?'+':'')+Number(v).toFixed(1)).join(' · ');
         const footer=(result?'<p class="muted small">'+esc(result)+'</p>':'')+btn('닫기',"$('modal').close()");
         const closing=window._packClosing;window._packClosing=null;
         if(closing){log.push({who:'npc',text:closing.line});window.packClosing=gid=>{const g=closing.choices.find(x=>x.id===gid);if(!g)return;log.push({who:'me',text:g.label},{who:'npc',text:g.reaction});show(id,footer);};show(id,'<div class="talk-choices">'+closing.choices.map(g=>btn(esc(g.label),`packClosing('${g.id}')`)).join('')+'</div>');}
@@ -151,9 +156,10 @@
     if (busy) return;
     const previous = data.social_world.last?.id;
     const person = data.social_world.inbox.find(e => e.id === eid)?.person;
-    if (!scene && $('modal').open) $('modal').close();
+    const sms = talkTitle.includes('문자') && $('modal').open;
+    if (!scene && !sms && $('modal').open) $('modal').close();
     if (!person || !await action('social_inbox', { id:eid, decision:'accept', scene, choice, pack_token, pack_follow })) return closeTalk();
-    if (scene) return $('modal').open && continueTalk(person);
+    if (scene || sms) {window._talkBefore=previous;return $('modal').open && continueTalk(person);}
     const e = data.social_world.last;
     if (e && e.id !== previous && e.person === person) dialog(`<p>${esc(e.text)}</p>`);
   };

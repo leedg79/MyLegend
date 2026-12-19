@@ -41,3 +41,13 @@
 .sheet .profile-grid .v36-rel .actions{grid-template-columns:1fr}
 .sheet .profile-grid .v36-rel{border:0;margin:0;padding:0 4px}
 @media(max-width:600px) and (orientation:portrait){.sheet .profile-grid:has(>.sheet-col:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr));overflow:auto}.sheet .profile-grid>.sheet-col{overflow:visible}}
+
+/* DEV readability */
+.sheet .profile-grid:has(>.sheet-col:nth-child(4)){grid-template-columns:minmax(0,19fr) minmax(0,23fr) minmax(0,21fr) minmax(0,37fr);gap:8px}
+.sheet .profile-grid>.sheet-col{font-size:13px;line-height:1.35}
+.sheet .profile-grid h3,.sheet .profile-grid .feed li,.sheet .profile-grid .mood p,.sheet .profile-grid .meter span{font-size:12px}
+.sheet .profile-grid .profile-facts .hero-name{font-size:18px}
+.sheet .profile-grid .meter em{font-size:16px}
+.sheet .profile-grid .actions{gap:7px;grid-template-columns:1fr}
+.sheet .profile-grid .actions button{min-height:42px;font-size:14px;padding:6px}
+@media(max-width:600px) and (orientation:portrait){.sheet .profile-grid:has(>.sheet-col:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr));overflow:auto}}

@@ -216,7 +216,7 @@ window.legendStart = (function () {
     }).join('')}</section>`;
     el.innerHTML = `<div class="attr-grid">${Object.entries(ATTR_GROUPS).map(col).join('')}
       <section class="panel attr-prev"><h2>미리보기</h2>
-        <div class="prev-ovr">OVR <b>${st.pv.ovr.toFixed(2)}</b> <small class="muted">기본 ${st.pv.default_ovr.toFixed(2)}</small></div>
+        <div class="prev-ovr">OVR <b>${st.pv.ovr.toFixed(1)}</b> <small class="muted">기본 ${st.pv.default_ovr.toFixed(1)}</small></div>
         <div class="radar-box">${typeof radar === 'function' ? radar(st.pv.areas, {}, 170) : ''}</div>
         <div class="actions col-actions"><button type="button" onclick="legendStart.allAttr(5)">전체 +5</button><button type="button" onclick="legendStart.allAttr(-5)">전체 −5</button><button type="button" onclick="legendStart.resetAttr()">되돌리기</button></div>
         <p class="muted small">기본값은 포지션에 맞춘 OVR 58 수준입니다. 하나라도 바꾸면 ‘자유 모드’로 기록됩니다.</p></section></div>`;

@@ -147,7 +147,7 @@ function careerCard() {
   const c = data.records.career, s = data.records.season;
   const row = (label, r) => `<tr><th>${label}</th><td>${fmt(r.totals.appearances)}</td><td>${fmt(r.totals.goals)}</td><td>${fmt(r.totals.assists)}</td><td>${fmt(r.average_rating)}</td><td>${fmt(r.totals.minutes)}</td></tr>`;
   const L = data.leaders?.hero_row;
-  const league = L ? `<tr><th>리그</th><td>${fmt(L.apps)}</td><td>${fmt(L.goals)}</td><td>${fmt(L.assists)}</td><td>${L.rating != null ? L.rating.toFixed(2) : '—'}</td><td>${fmt(L.minutes)}</td></tr>` : '';
+  const league = L ? `<tr><th>리그</th><td>${fmt(L.apps)}</td><td>${fmt(L.goals)}</td><td>${fmt(L.assists)}</td><td>${L.rating != null ? L.rating.toFixed(1) : '—'}</td><td>${fmt(L.minutes)}</td></tr>` : '';
   return `<table class="compact"><thead><tr><th></th><th>출전</th><th>골</th><th>도움</th><th>평점</th><th>분</th></tr></thead><tbody>${row('통산', c)}${row('시즌', s)}${league}</tbody></table>
     <p class="muted tiny">시즌 = 모든 대회 · 리그 = ${esc(compName(data.leaders?.code || data.competitions.league))}</p>`;
 }
@@ -244,8 +244,8 @@ function ovrChart() {
   const pts = [...byWeek.entries()].sort((a, b) => a[0] - b[0]);
   const prev = all.length > 1 ? all[all.length - 2][2] : null, first = pts.length ? pts[0][1] : null;
   const d1 = prev == null ? null : now - prev, dS = first == null ? null : now - first;
-  const sign = v => v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}`, cls = v => v > 0 ? 'up' : v < 0 ? 'down' : '';
-  const head = `<div class="ovr-head"><b>${now.toFixed(2)}</b><span>지난주 <em class="${cls(d1)}">${sign(d1)}</em></span><span>시즌 시작 대비 <em class="${cls(dS)}">${sign(dS)}</em></span><span>${season ? `${season}/${String((season + 1) % 100).padStart(2, '0')} 시즌` : ''}</span></div>`;
+  const sign = v => v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(1)}`, cls = v => v > 0 ? 'up' : v < 0 ? 'down' : '';
+  const head = `<div class="ovr-head"><b>${now.toFixed(1)}</b><span>지난주 <em class="${cls(d1)}">${sign(d1)}</em></span><span>시즌 시작 대비 <em class="${cls(dS)}">${sign(dS)}</em></span><span>${season ? `${season}/${String((season + 1) % 100).padStart(2, '0')} 시즌` : ''}</span></div>`;
   if (!pts.length) return head + '<p class="muted small">주간 진행을 하면 이번 시즌 주차별 OVR이 쌓입니다.</p>';
   // 세로축: 시즌 시작 OVR을 바닥으로 20칸(범위를 벗어나면 넓힘), 5 단위 눈금
   const ys = pts.map(p => p[1]);
@@ -301,7 +301,7 @@ function attributes() {
   const card = `<section class="panel col attr-hero">
     <div class="attribute-id">PLAYER DEVELOPMENT</div><div class="ah-top">${portrait(heroId(), 'ah-face', p.name)}<div class="hero-info">
       <div class="hero-name">${esc(p.name)}</div>
-      <div class="hero-ovr"><b>${p.ovr}</b><small>OVR ${data.ovr_exact != null ? data.ovr_exact.toFixed(2) : ''}</small> <span class="ah-tp">TP <b class="gold">${p.points.TP}</b></span></div>
+      <div class="hero-ovr"><b>${p.ovr}</b><small>OVR ${data.ovr_exact != null ? data.ovr_exact.toFixed(1) : ''}</small> <span class="ah-tp">TP <b class="gold">${p.points.TP}</b></span></div>
       <div class="ah-line">${esc(pos)} · ${p.age}세${pf.nation ? ' · ' + esc(pf.nation) : ''}</div></div></div>
     <div class="radar-box">${radar(data.hero_areas || {}, sc.areas || {}, 230)}</div>
     <div class="ah-chips">${heroStatusChips()}${skillChips()}</div>

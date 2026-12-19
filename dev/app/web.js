@@ -122,7 +122,7 @@
     } else if (!hadRequests || !canRecover) hooks.fatal(message);
   }
   function startWorker() {
-    const current = worker = new Worker('app/worker.mjs?v=social1219b', {type:'module'});
+    const current = worker = new Worker('app/worker.mjs?v=social1219c', {type:'module'});
     worker.onmessage = ev => {
       if (worker !== current) return;
       const m = ev.data;
@@ -215,7 +215,7 @@
   window.legendDialoguePack = {async status(){const p=await tx('dialoguePacks','readonly',s=>s.get('dialogue-v1/active'));return p?{version:p.version,count:p.record_count}:null;},async importFile(file) {
     if(importingDialogue)throw new Error('이미 대화팩을 설치 중입니다.');
     importingDialogue=true;
-    try {const module=await import('./dialogue-store.mjs?v=social1219b');return await module.installDialogueFile(file,tx);}
+    try {const module=await import('./dialogue-store.mjs?v=social1219c');return await module.installDialogueFile(file,tx);}
     finally {importingDialogue=false;}
   }};
   window.legendApi = (path, body) => body === undefined ? call('get', { path }) : call('post', { path, body: JSON.stringify(body) });
@@ -308,10 +308,8 @@
 
   // ---------- 생성 얼굴 풀 (LEGEND-generated-facepack: faces/{player|manager|coach}/{파일}.webp)
   // 파일 이름: player_{지역}NNN, coach_{지역}_{성별}_{나이대}NNN, manager_{지역}_{성별}_{나이대}NNN
-  // 생성 선수: 선수 풀에서 랜덤, 아시아 리그 구단 출신(국적 아시아)이면 asia 얼굴만
-  // 감독·코치: 성별·나이대만 맞추고 지역은 랜덤. 한 번 붙은 얼굴은 faceAssign에 저장해 고정
+  // 개인 국적의 지역 및 직책·성별을 일치시킨다. 기존 정상 배정은 유지한다.
   const NPC_MANIFEST = 'social-npc-manifest.csv', NPC_README = 'social-npc-README.txt';
-  const ASIA_LEAGUE = /^(KOR|JPN|CHN|THA|VIE|IDN|MAS)/;
   let pool = [], assigned = new Map();
   function poolMeta(id) {
     const m = String(id).match(/^(player|manager|coach)_([a-z]+)(?:_(male|female)_(young|middleage|old))?(\d+)$/);
@@ -322,32 +320,40 @@
   function pick(list, key) { return list.length ? list[hashOf(key) % list.length].id : null; }
   function ageBand(age) { return age == null ? null : age < 40 ? 'young' : age < 60 ? 'middleage' : 'old'; }
   // 이 인물에게 어떤 풀 얼굴이 맞는가. 확정할 정보가 아직 없으면 { face, keep:false }
-  function poolChoice(key) {
+  const countryRegions = {"en": "europe", "sc": "europe", "es": "europe", "de": "europe", "it": "europe", "fr": "europe", "nl": "europe", "pt": "europe", "tr": "europe", "england": "europe", "scotland": "europe", "spain": "europe", "germany": "europe", "italy": "europe", "france": "europe", "netherlands": "europe", "portugal": "europe", "turkey": "europe", "albania": "europe", "armenia": "europe", "austria": "europe", "belgium": "europe", "bosnia herzegovina": "europe", "croatia": "europe", "cyprus": "europe", "czech republic": "europe", "denmark": "europe", "estonia": "europe", "fyr macedonia": "europe", "finland": "europe", "georgia": "europe", "greece": "europe", "hungary": "europe", "iceland": "europe", "ireland": "europe", "kosovo": "europe", "montenegro": "europe", "north macedonia": "europe", "northern ireland": "europe", "norway": "europe", "poland": "europe", "republic of ireland": "europe", "romania": "europe", "russia": "europe", "serbia": "europe", "slovakia": "europe", "slovenia": "europe", "sweden": "europe", "switzerland": "europe", "ukraine": "europe", "wales": "europe", "gb": "europe", "uk": "europe", "eng": "europe", "esp": "europe", "fra": "europe", "ger": "europe", "ita": "europe", "ned": "europe", "por": "europe", "sco": "europe", "tur": "europe", "kr": "asia", "jp": "asia", "cn": "asia", "th": "asia", "vn": "asia", "id": "asia", "my": "asia", "korea republic": "asia", "japan": "asia", "china": "asia", "thailand": "asia", "vietnam": "asia", "indonesia": "asia", "malaysia": "asia", "iran": "asia", "israel": "asia", "uzbekistan": "asia", "kor": "asia", "jpn": "asia", "chn": "asia", "in": "southasia", "pk": "southasia", "bd": "southasia", "lk": "southasia", "np": "southasia", "bt": "southasia", "mv": "southasia", "af": "southasia", "india": "southasia", "pakistan": "southasia", "bangladesh": "southasia", "sri lanka": "southasia", "nepal": "southasia", "bhutan": "southasia", "maldives": "southasia", "afghanistan": "southasia", "algeria": "africa", "burkina faso": "africa", "cameroon": "africa", "cape verde": "africa", "comoros": "africa", "dr congo": "africa", "egypt": "africa", "gabon": "africa", "gambia": "africa", "ghana": "africa", "guinea": "africa", "guinea bissau": "africa", "ivory coast": "africa", "kenya": "africa", "liberia": "africa", "mali": "africa", "morocco": "africa", "mozambique": "africa", "nigeria": "africa", "senegal": "africa", "sierra leone": "africa", "south africa": "africa", "togo": "africa", "tunisia": "africa", "zambia": "africa", "zimbabwe": "africa", "argentina": "latinamerica", "brazil": "latinamerica", "chile": "latinamerica", "colombia": "latinamerica", "costa rica": "latinamerica", "dominican republic": "latinamerica", "ecuador": "latinamerica", "honduras": "latinamerica", "jamaica": "latinamerica", "mexico": "latinamerica", "paraguay": "latinamerica", "uruguay": "latinamerica", "venezuela": "latinamerica", "ar": "latinamerica", "br": "latinamerica", "cl": "latinamerica", "co": "latinamerica", "mx": "latinamerica", "uy": "latinamerica", "cote d' ivoire": "africa", "côte d'ivoire": "africa"};
+  function regionOf(nation) { return countryRegions[String(nation || '').trim().toLowerCase()] || null; }
+  async function poolChoice(key) {
     if (!pool.length) return null;
-    const g = key.match(/^club-([0-9a-f]+)-(youth|reserve|first)-\d+$/);
-    if (g) {
-      const league = window.clubLeagueOf?.('club-' + g[1]);
-      const asia = !!league && ASIA_LEAGUE.test(league);
-      const list = pool.filter(f => f.role === 'player' && (asia ? f.region === 'asia' : f.region !== 'asia'));
-      return { face: pick(list.length ? list : pool.filter(f => f.role === 'player'), key), keep: !!league };
-    }
-    if (key.startsWith('CLUB_')) {
-      const info = (typeof data !== 'undefined' && data?.people_info) ? data.people_info[key.replace(/^CLUB_(club-[0-9a-f]+)_/, 'CLUB:$1:')] : null;
+    let info, role, gender, band;
+    if (/^club-[0-9a-f]+-(youth|reserve|first)-\d+$/.test(key)) {
+      info = typeof playerCache !== 'undefined' ? playerCache.get(key) : null;
+      if (!info && typeof clubCache !== 'undefined') {
+        const club = key.match(/^club-[0-9a-f]+/)[0];
+        info = clubCache.get(club)?.roster?.find(p => p.id === key);
+      }
+      if (!info) { try { info = await api('player/' + key); } catch { return null; } }
+      role = 'player'; gender = 'male';
+    } else if (key.startsWith('CLUB_')) {
+      info = data?.people_info?.[key.replace(/^CLUB_(club-[0-9a-f]+)_/, 'CLUB:$1:')];
       if (!info) return null;
-      const role = info.title === '감독' ? 'manager' : 'coach', gender = info.sex === 'F' ? 'female' : 'male', band = ageBand(info.age);
-      const staff = pool.filter(f => f.role !== 'player' && f.gender === gender);
-      const tries = [staff.filter(f => f.role === role && f.age === band), staff.filter(f => f.role === role), staff.filter(f => f.age === band), staff];
-      return { face: pick(tries.find(l => l.length) || [], key), keep: true };
-    }
-    return null;
+      role = info.title === '감독' ? 'manager' : 'coach'; gender = info.sex === 'F' ? 'female' : 'male'; band = ageBand(info.age);
+    } else return null;
+    const region = regionOf(info.nation || info.country);
+    if (!region) return null;
+    const eligible = pool.filter(f => f.role === role && f.region === region && f.gender === gender);
+    const old = assigned.get(key);
+    if (eligible.some(f => f.id === old)) return old;
+    const exact = eligible.filter(f => f.age === band);
+    return pick(exact.length ? exact : eligible, key);
   }
   async function poolFace(key) {
-    let face = assigned.get(key);
-    if (face && pool.some(f => f.id === face)) return face;
-    const c = poolChoice(key);
-    if (!c?.face) return null;
-    if (c.keep) { assigned.set(key, c.face); tx('faceAssign', 'readwrite', s => s.put(c.face, key)).catch(() => {}); }
-    return c.face;
+    const face = await poolChoice(key);
+    if (!face) return null;
+    if (assigned.get(key) !== face) {
+      assigned.set(key, face);
+      await tx('faceAssign', 'readwrite', s => s.put(face, key));
+    }
+    return face;
   }
   function parseNames(csv) {
     const m = new Map();

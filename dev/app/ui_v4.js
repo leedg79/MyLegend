@@ -69,7 +69,7 @@
       </section>
       <section class="panel fm-attrs">${cols}<p class="fm-legend muted tiny"><span><i class="seg-start"></i>시즌 시작</span><span><i class="seg-grow"></i>이번 시즌 성장</span><span>숫자를 누르면 TP 투자</span></p></section>
       <section class="panel fm-side">
-        <div class="fm-ovr"><b>${p.ovr}</b><div><small>OVERALL</small><span>${data.ovr_exact != null ? data.ovr_exact.toFixed(2) : ''}</span></div><div class="fm-tp"><small>TP</small><b class="gold">${p.points.TP}</b></div></div>
+        <div class="fm-ovr"><b>${p.ovr}</b><div><small>OVERALL</small><span>${data.ovr_exact != null ? data.ovr_exact.toFixed(1) : ''}</span></div><div class="fm-tp"><small>TP</small><b class="gold">${p.points.TP}</b></div></div>
         <div class="fm-side-grid"><div class="radar-box">${radar(data.hero_areas || {}, sc.areas || {}, 150)}</div>${pitch(posList.length ? posList : [p.role])}</div>
         <div class="fm-status"><span>컨디션 <b class="${h.condition < 70 ? 'warn' : ''}">${fmt(h.condition)}</b></span><span>피로 <b>${fmt(h.fatigue)}</b></span><span>전술 숙련 <b>${fam ?? '—'}%</b></span>${h.injury_days ? `<span>부상 <b class="warn">${h.injury_days}일</b></span>` : ''}</div>
         ${typeof skillChips === 'function' ? skillChips() : ''}

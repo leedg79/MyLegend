@@ -128,3 +128,15 @@ dialog#modal { box-sizing:border-box; max-width:min(92vw,760px); max-height:88vh
 .talk-message span{position:relative;max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere;background:#35485b;padding:7px 9px;border-radius:7px}.talk-message.me span{background:#26394c}
 .talk-message.npc span:after,.talk-message.me span:after{content:'';position:absolute;top:10px;border:5px solid transparent}.talk-message.npc span:after{right:-10px;border-left-color:#35485b}.talk-message.me span:after{left:-10px;border-right-color:#26394c}
 .talk-three .talk-footer{flex:none;max-height:55%;overflow:auto}.talk-three .talk-footer:empty{display:none}.talk-three .talk-choices{display:grid;grid-template-columns:1fr;gap:4px}.talk-three .talk-choices button{white-space:normal;text-align:left;min-height:26px}
+
+#modal:has(.sms-cast){width:min(94vw,460px);height:94dvh;max-height:94dvh}
+.sms-cast{display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.sms-cast header{display:flex;align-items:center;gap:10px;flex:none;padding:4px 8px}
+.sms-cast header small{margin-left:auto;font-size:12px}
+.sms-cast .sms-avatar{width:40px;height:40px;border-radius:50%;object-fit:cover}
+.sms-cast .talk-transcript{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:8px}
+.sms-cast .talk-message.npc{justify-content:flex-start}.sms-cast .talk-message.me{justify-content:flex-end}
+.sms-cast .talk-message span{font-size:14px;max-width:82%;border-radius:12px;background:#35485b}
+.sms-cast .talk-message.me span{background:#245c91}.sms-cast .talk-message span:after{display:none}
+.talk-cast .talk-footer{max-height:55%;overflow:auto}.talk-cast .talk-footer button{min-height:42px;font-size:14px;padding:6px 9px}
+.sms-cast .talk-choices{display:grid;grid-template-columns:1fr;gap:6px}

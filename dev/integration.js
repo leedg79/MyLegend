@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const portrait=(id,cls="face-thumb",name="")=>window.facePortrait(id,cls,name);
-const fmt=n=>n==null?'—':typeof n==='number'?n.toLocaleString('ko-KR',{maximumFractionDigits:2}):esc(n);
+const fmt=n=>n==null?'—':typeof n==='number'?n.toLocaleString('ko-KR',{maximumFractionDigits:1}):esc(n);
 const tabs={홈:['홈'],선수:['능력치','기록','스카우팅','칭호','에이전트'],축구:['구단','경기','훈련','대회','계약','이적','에이전트'],일상:['인간관계','생활','개인 스태프','활동','언론·SNS'],자산:['자산 현황','예금','주식','부동산','사업'],시스템:['미션','상점','특별상점','보관함','특성·스킬','설정']};
 let data=null,section='홈',sub='홈',trail=[],roster=null,busy=false;
 const socialIntent=()=>'<select id="socialIntent"><option value="friendly">일상 대화</option><option value="support">공감·격려</option><option value="disagree">불만·반대 의견</option></select>';

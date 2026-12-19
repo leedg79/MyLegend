@@ -808,7 +808,7 @@ def people_info(c, d=None):
             if not sub:
                 sub = GROUP_TITLE.get(group, '')
         stage = '업무 관계' if group == 'CLUB' else ('' if group == 'FAM' else rel.get('status', ''))
-        out[ident] = dict(category=category, title=title, sub=sub, stage=stage, age=p.get('age'), sex=p.get('sex'),
+        out[ident] = dict(category=category, title=title, sub=sub, stage=stage, age=p.get('age'), sex=p.get('sex'), country=p.get('country'), nation=p.get('nation'),
                           club=ident.split(':')[1] if group == 'CLUB' else None, mood=_mood(mem.get(ident)),
                           face_id=p.get('source_id') or p.get('id') or ident, mbti=p.get('mbti'), group=group, elastic=rp.describe_elastic(rel.get('elastic')))
     return out
