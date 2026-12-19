@@ -393,7 +393,7 @@ def _invite(d, c, s, r, mem, p, rng):
     # 지인은 친밀도에 따라 수락 여부가 갈린다(가족·친구는 항상 온다).
     if g not in ('FAM', 'FRD') and rng.random() >= min(.95, .40 + r['intimacy'] / 100):
         sw.change(r, intimacy=-.3)
-        return True, '거절', _say(d, p, DECLINE.get(kind, DECLINE['other']), rng)
+        return True, '거절', _say(d, p, ['이번 경기는 선약이 있어서 못 갈 것 같아요. 다음에 응원하러 갈게요.', '초대해 줘서 고마워요. 이번 경기에는 시간이 안 될 것 같아요.'], rng)
     e = economy_state(s)
     e.happiness = min(100, e.happiness + 4)
     economy_save(s, e)

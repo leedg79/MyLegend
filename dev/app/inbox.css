@@ -16,3 +16,5 @@ main[data-section="뉴스"] .view{height:100%;padding:0 6px}
 .inbox-face{width:85px;height:100px;object-fit:cover;float:right;margin:0 0 8px 8px;border-radius:5px}
 .inbox-action{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #344052}.inbox-action small{display:block;color:#aebed0}
 @media(orientation:landscape) and (max-width:960px){.inbox-toolbar{padding:5px}.inbox-toolbar .seg button{padding:3px 5px;font-size:10px}.inbox-right{padding:8px}.inbox-offers{gap:4px}.inbox-item{padding:5px}.inbox-screen{gap:4px}}
+
+.career-event{width:min(76vw,640px);max-height:85dvh;display:flex;flex-direction:column;gap:8px}.career-event.career-result{width:min(55vw,440px)}.career-event-body{overflow:auto;min-height:0;white-space:pre-line}.career-event .actions{display:flex;gap:8px;flex:none}.career-event .actions button{min-height:40px;flex:1}

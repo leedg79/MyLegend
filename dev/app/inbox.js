@@ -89,10 +89,35 @@
     return result;
   };
   const oldAction=action;
+  const priority={renewal:0,transfer:0,agent:0,sponsor:0,mission_result:1,quest_result:1,article:2};
+  let queue=[], showing=false, queueSlot=null;
+  async function drain(){
+    const current=window.legendStart?.currentSlot();if(current!==queueSlot){queue=[];queueSlot=current;}
+    if(showing||!queue.length||busy||document.querySelector('#modal[open],.match-live,.popup-wrap,#storyPlayer'))return;
+    showing=true;
+    const item=queue.shift(), row=rows().find(r=>r.id===item.id);
+    try {
+      if(!row||row.read)return;
+      const result=['mission_result','quest_result'].includes(row.kind);
+      const el=document.createElement('div');el.className='popup-wrap in career-event-wrap';
+      el.innerHTML=`<div class="popup career-event ${result?'career-result':''}"><h2>${esc(labels[row.kind]||'알림')}</h2><h3>${esc(row.title)}</h3><div class="career-event-body">${row.kind==='article'?content(row):paragraphEvent(row)}</div><div class="actions"><button data-close>확인</button>${row.status==='pending'?'<button data-open>제안 확인</button>':''}</div></div>`;
+      document.body.appendChild(el);
+      const open=await new Promise(resolve=>{el.querySelector('[data-close]').onclick=()=>resolve(false);const b=el.querySelector('[data-open]');if(b)b.onclick=()=>resolve(true);});
+      el.remove();await oldAction('inbox_read',{id:row.id});
+      if(open){selected=row.id;section='뉴스';sub='수신함';render();}
+    }finally{showing=false;}
+  }
+  function paragraphEvent(row){return `<p class="inbox-copy">${esc(row.detail||'수신함에서 세부 내용을 확인할 수 있습니다.')}</p>`;}
+  if(typeof setInterval==='function')setInterval(drain,250);
   action=async function(path,body){
-    const before=data?.date;
+    const before=data?.date, ids=new Set((data?.inbox_center?.rows||[]).map(r=>r.id));
     if(!await oldAction(path,body))return false;
-    if(path==='advance'&&data.date!==before){reset();section='뉴스';sub='수신함';render();}
+    if(path==='advance'&&data.date!==before){reset();section='홈';sub=tabs.홈[0];render();}
+    if(!['new','load','inbox_read'].includes(path)){
+      const current=window.legendStart?.currentSlot();if(current!==queueSlot){queue=[];queueSlot=current;}
+      const fresh=(data.inbox_center?.rows||[]).filter(r=>!ids.has(r.id)&&!r.read&&Object.hasOwn(priority,r.kind)&&r.week>=data.week-1);
+      queue.push(...fresh.filter(r=>!queue.some(q=>q.id===r.id)).sort((a,b)=>priority[a.kind]-priority[b.kind]));
+    }
     return true;
   };
   // Home remains the dashboard; all detailed inbound activity lives in News.

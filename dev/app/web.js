@@ -122,7 +122,7 @@
     } else if (!hadRequests || !canRecover) hooks.fatal(message);
   }
   function startWorker() {
-    const current = worker = new Worker('app/worker.mjs?v=social1219c', {type:'module'});
+    const current = worker = new Worker('app/worker.mjs?v=social1219d', {type:'module'});
     worker.onmessage = ev => {
       if (worker !== current) return;
       const m = ev.data;
@@ -215,7 +215,7 @@
   window.legendDialoguePack = {async status(){const p=await tx('dialoguePacks','readonly',s=>s.get('dialogue-v1/active'));return p?{version:p.version,count:p.record_count}:null;},async importFile(file) {
     if(importingDialogue)throw new Error('이미 대화팩을 설치 중입니다.');
     importingDialogue=true;
-    try {const module=await import('./dialogue-store.mjs?v=social1219c');return await module.installDialogueFile(file,tx);}
+    try {const module=await import('./dialogue-store.mjs?v=social1219d');return await module.installDialogueFile(file,tx);}
     finally {importingDialogue=false;}
   }};
   window.legendApi = (path, body) => body === undefined ? call('get', { path }) : call('post', { path, body: JSON.stringify(body) });

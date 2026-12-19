@@ -1,5 +1,9 @@
 """Persistent compact inbox projection. Action handlers remain the single source of truth."""
-import hashlib,json
+import hashlib,json,re
+from decimal import Decimal, ROUND_HALF_UP
+
+def display_text(value):
+    return re.sub(r"(?<![A-Za-z0-9.])[-+]?\d+\.\d{2,}(?![A-Za-z0-9.])", lambda m: str(Decimal(m.group()).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)), str(value or ""))
 from datetime import date,timedelta
 
 def key(kind,*parts):
@@ -35,18 +39,22 @@ def project(d,v):
                 active[base]=ident
         else:ident=base
         if ident not in rows:
-            rows[ident]={'id':ident,'kind':kind,'ref':ref,'title':str(title)[:180],'detail':str(detail or '')[:1200],
+            rows[ident]={'id':ident,'kind':kind,'ref':ref,'title':display_text(title)[:180],'detail':display_text(detail)[:1200],
                          'week':wk,'date':(today-timedelta(days=7*(now-wk))).isoformat(),'read':False,'status':'pending' if pending else 'notice'}
         row=rows[ident]
         if pending:
-            row.update(title=str(title)[:180],detail=str(detail or '')[:1200],status='pending')
+            row.update(title=display_text(title)[:180],detail=display_text(detail)[:1200],status='pending')
         if source is not None:row['source']=source
     m=v.get('career_market') or {};sw=v.get('social_world') or {};lw=v.get('life_world') or {};st=v.get('story') or {}
     for x in sw.get('inbox',[]):add('contact',x['id'],name(x['person'])+' · '+{'call':'전화','meet':'만남 요청','text':'문자','proposal':'관계 제안'}.get(x['kind'],'연락'),str(x.get('topic','')),x.get('week'),True)
     for x in sw.get('appointments',[]):add('appointment',x['id'],name(x['person'])+' · 만남 약속',f"{x['week']+1}주차 · {x.get('topic','')}",pending=True)
     for x in sw.get('missions',[]):
         if x['status'] in ('offered','active'):add('mission',x['id'],x['title'],x.get('description'),pending=True)
-        elif x.get('finished_week') is not None:add('mission_result',x['id'],x['title']+' · '+{'complete':'완료','failed':'실패','excused':'면제','declined':'거절','expired':'만료'}.get(x['status'],x['status']),x.get('result') or x.get('description'),x['finished_week'])
+        elif x.get('finished_week') is not None and x['status'] != 'declined':
+            detail=(x.get('result') or x.get('description') or '')+f"\n달성 {x.get('progress',0)} / {x.get('target',0)}"
+            if x.get('reward_paid'):
+                detail+=f"\n보상 TP +{x.get('reward_tp',0)}" if x.get('kind')=='professional_goal' else f"\n보상 SP +{x.get('reward',0)}"
+            add('mission_result',x['id'],x['title']+' · '+{'complete':'완료','failed':'실패','excused':'면제','expired':'만료'}.get(x['status'],x['status']),detail,x['finished_week'])
     for x in m.get('agents',[]):add('agent',x['id'],x['name']+' · 에이전트 계약 제의',pending=True)
     if m.get('renewal'):
         terms='\n'.join(f"{label}: 주급 €{q.get('weekly_wage',0):,.0f} · {q.get('years','?')}년 · 계약금 €{q.get('signing',0):,.0f}" for label,q in zip(('성과급형','균형형','고정급형'),m['renewal'].get('options',[])))
@@ -61,7 +69,10 @@ def project(d,v):
     for q in (v.get('quests') or {}).get('quests',[]):
         if q['status'] in ('offered','active','waiting'):
             add('quest',q['id'],q['title'],q.get('giver_name'),q.get('week'),True)
-        elif q.get('result'):add('quest_result',q['id'],q['title']+' · 결과',q['result'].get('text'),max([z.get('week',q['week']) for z in q.get('log',[])] or [q['week']]))
+        elif q.get('result') and q['result'].get('choice')!='decline':
+            result=q['result']; detail=result.get('text') or ''
+            wk=result.get('settled_week',result.get('week',max([z.get('week',q['week']) for z in q.get('log',[])] or [q['week']])))
+            add('quest_result',[q['id'],wk],q['title']+' · 결과',detail,wk)
     for e in st.get('pending',[]):add('story',e['id'],e.get('title') or e['id'],'스토리 이벤트',pending=True)
     for e in st.get('notices',[]):add('story_notice',e['id'],e.get('title') or '스토리 알림','\n'.join(str(z.get('text','') if isinstance(z,dict) else z) for z in e.get('lines',[])))
     b=v.get('body') or {}
@@ -71,11 +82,11 @@ def project(d,v):
         add('article',[x['week'],x.get('type'),x.get('headline')],x.get('headline') or '언론 보도',x.get('article'),x['week'])
     last=v.get('last') or {}
     if last and last.get('week') is not None:
-        detail=f"훈련 {last.get('sessions',0)}회 · 출전 {last.get('minutes',0)}분"
+        detail=f"훈련 {last.get('sessions',0)}회 · 출전 {last.get('minutes',0):.1f}분"
         if last.get('gains'):detail+=' · 능력치 성장 '+str(sum(last['gains'].values()))
         matches=[m for m in (d.get('career') or {}).get('history',[])[-6:] if (today-timedelta(days=7)).isoformat()<m.get('date','')<=today.isoformat()]
         for m in matches:
-            stt=m.get('stats') or {};detail+=f"\n{m.get('opponent','상대 팀')} {':'.join(map(str,m.get('score',[])))} · {m.get('minutes',0)}분 · {stt.get('goals',0)}골 {stt.get('assists',0)}도움 · 평점 {stt.get('rating_sum','—')}"
+            stt=m.get('stats') or {};detail+=f"\n{m.get('opponent','상대 팀')} {':'.join(map(str,m.get('score',[])))} · {m.get('minutes',0):.1f}분 · {stt.get('goals',0)}골 {stt.get('assists',0)}도움 · 평점 {stt.get('rating_sum','—')}"
         for f in (v.get('competitions') or {}).get('recent',[]):
             if not (today-timedelta(days=7)).isoformat()<f.get('date','')<=today.isoformat() or v['club'] not in (f.get('home'),f.get('away')) or any(m.get('date')==f['date'] for m in matches):continue
             detail+=f"\n{f.get('home')} {':'.join(map(str,f.get('score') or []))} {f.get('away')} · 출전 기록 없음"
@@ -102,6 +113,9 @@ def project(d,v):
                         x=next((x for x in (d.get('social_world') or {}).get(table,[]) if x.get('id')==row['ref']),None)
                         if x:row['resolution']={'accepted':'수락','declined':'거절','complete':'완료','missed':'약속 불참','expired':'기한 만료','failed':'실패','excused':'수행 면제'}.get(x.get('status'),'종료')
             del active[base]
+    for row in rows.values():
+        row['detail']=display_text(row.get('detail'))
+        row['title']=display_text(row.get('title'))
     # pending rows never excluded, archive history requested in pages.
     all_rows=ordered(d);recent=all_rows[:120];included={x['id'] for x in recent}
     recent.extend(x for x in all_rows if x['status']=='pending' and x['id'] not in included)

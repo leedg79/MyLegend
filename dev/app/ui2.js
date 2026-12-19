@@ -159,6 +159,15 @@ function meter(label, v, cls = '') {
   const n = Number(v ?? 0);
   return `<div class="meter ${cls}"><span>${label}</span><i><b style="width:${Math.max(0, Math.min(100, n))}%"></b></i><em>${n.toFixed(1)}</em></div>`;
 }
+function relationChart(id) {
+  const points=(data.relation_weekly?.[id]||[]).filter(p=>p.week>=data.week-11&&p.week<=data.week);
+  const keys=[['intimacy','친밀도','#78b9ef'],['trust','신뢰도','#70c6a3'],['respect','존중도','#e5bc73']];
+  const x=w=>30+(w-(data.week-11))*350/11, y=v=>112-Math.max(0,Math.min(100,v));
+  const grid=[0,25,50,75,100].map(v=>`<path d="M30 ${y(v)}H380" stroke="#405367" stroke-width=".6"/><text x="25" y="${y(v)+3}" text-anchor="end">${v}</text>`).join('');
+  const lines=keys.map(([k,label,color])=>`<polyline fill="none" stroke="${color}" stroke-width="2" points="${points.map(p=>`${x(p.week)},${y(p[k])}`).join(' ')}"/>`+points.map(p=>`<circle cx="${x(p.week)}" cy="${y(p[k])}" r="2.4" fill="${color}"/>`).join('')).join('');
+  const ticks=Array.from({length:12},(_,i)=>data.week-11+i).filter(w=>w>=0&&(w===data.week||(data.week-w)%3===0)).map(w=>`<text x="${x(w)}" y="126" text-anchor="middle">${w+1}주</text>`).join('');
+  return `<h3>관계 변화 · 최근 12주</h3><svg viewBox="0 0 400 132" role="img" aria-label="주간 관계 변화">${grid}${lines}${ticks}</svg><div class="npc-chart-legend">${keys.map(([k,l,c])=>`<span style="color:${c}">● ${l}</span>`).join('')}</div>${points.length<2?'<small class="muted">기록 수집 중 · 이전 주차 기록 없음</small>':''}`;
+}
 function personSheet(id) {
   const r = data.relationships.find(x => x.id === id), p = data.social_world.people[id], pi = data.people_info?.[id] || {};
   if (!r || !p) return { title: '인물', body: '<p class="muted">아직 연락처에 없는 인물입니다.</p>' };
@@ -169,10 +178,9 @@ function personSheet(id) {
   const mood = pi.mood || {};
   return {
     title: `${esc(r.name)} <small class="muted">${esc(pi.category || '')}</small>`,
-    body: `<div class="sheet-cols profile-grid">
+    body: `<div class="sheet-cols profile-grid npc-profile-grid">
       <div class="sheet-col profile-identity">
         <div class="profile-photo">${portrait(r.id, 'profile-face', r.name)}</div><div class="profile-facts">
-          <div class="hero-name">${esc(r.name)}</div>
           <div class="kv"><span>${pi.category === '가족' ? '관계' : '직책'}</span>${personTitle(id)}</div>
           ${pi.stage ? `<div class="kv"><span>단계</span>${esc(pi.stage)}</div>` : ''}
           ${pi.age ? `<div class="kv"><span>나이</span>${pi.age}세${pi.mbti ? ' · ' + esc(pi.mbti) : ''}</div>` : ''}</div>
@@ -182,9 +190,6 @@ function personSheet(id) {
         <h3>지금 상태</h3>
         <div class="mood mood-${esc(mood.label || '평온')}"><b>${esc(mood.label || '평온')}</b><p>${esc(moodSentence(pi, r))}</p></div>
         ${pi.elastic ? `<p class="muted small">반응 성향: ${esc(pi.elastic)}</p>` : ''}
-        ${relReasons(id)}
-      </div><div class="sheet-col"><h3>최근 교류 · 30일</h3>
-        <ul class="feed">${(p.events || []).filter(e => recentProfileDay(e.day)).slice().reverse().map(e => `<li><span class="tag">${esc(e.day.slice(5))}</span>${esc(e.text)}</li>`).join('') || '<li class="muted">기록 없음</li>'}</ul>
       </div>
       <div class="sheet-col">
         <h3>상호작용</h3><div class="actions col-actions">
@@ -198,7 +203,7 @@ function personSheet(id) {
         ${appts.length || inbox.length ? `<ul class="feed">${appts.map(a => `<li><span class="tag">약속</span>${esc(w.people[a.person]?.topics.find(t => t.id === a.topic)?.label || '만남')} · ${a.week === data.week ? '<b>이번 주</b>' : (a.week - data.week) + '주 후'}${a.week === data.week ? `<span class="li-actions">${btn('만나기', `meeting('${a.id}')`)}</span>` : ''}</li>`).join('')}
           ${inbox.map(e => `<li><span class="tag">${({ text: '문자', call: '전화', meet: '만남', proposal: e.topic })[e.kind] || e.kind}</span>받은 연락<span class="li-actions">${btn(e.kind === 'call' ? '받기' : '수락', `incoming('${e.id}','${e.kind}')`)}${btn('거절', `action('social_inbox',{id:'${e.id}',decision:'decline'})`)}</span></li>`).join('')}</ul>` : '<p class="muted small">예정된 약속이나 대기 중인 연락 없음</p>'}
         <h3>퀘스트 · 미션</h3><ul class="feed">${(w.missions || []).filter(m => m.person === id && ['active','offered'].includes(m.status)).map(missionItem).join('') || '<li class="muted">진행 중인 미션 없음</li>'}</ul>
-      </div></div>`,
+      </div><div class="npc-history">${relationChart(id)}</div></div>`,
   };
 }
 
@@ -257,9 +262,9 @@ function weekResultHtml(before) {
     const res = gf > ga ? ['승', 'win'] : gf < ga ? ['패', 'loss'] : ['무', 'draw'];
     const me = mine.find(m => m.date === f.date);
     return `<div class="wk-row"><span class="wk-res ${res[1]}">${res[0]}</span><span class="wk-main">${esc(f.date.slice(5))} · ${esc(compName(f.competition))}<br><b>${clubLogo(clubIndex?.get(f.home), 'logo-xs', f.home)}${esc(f.home)} ${f.score.join(' : ')} ${clubLogo(clubIndex?.get(f.away), 'logo-xs', f.away)}${esc(f.away)}</b></span>
-      <span class="wk-me">${me ? `${me.minutes}분 · ${me.stats.goals ? `<b class="gold">${me.stats.goals}골</b> ` : ''}${me.stats.assists ? `<b class="gold">${me.stats.assists}도움</b> ` : ''}평점 ${fmt(me.stats.rating_sum)}` : '<span class="muted">출전 안 함</span>'}</span></div>`;
+      <span class="wk-me">${me ? `${Number(me.minutes).toFixed(1)}분 · ${me.stats.goals ? `<b class="gold">${me.stats.goals}골</b> ` : ''}${me.stats.assists ? `<b class="gold">${me.stats.assists}도움</b> ` : ''}평점 ${fmt(me.stats.rating_sum)}` : '<span class="muted">출전 안 함</span>'}</span></div>`;
   }).join('');
-  const extra = mine.filter(m => !results.some(f => f.date === m.date)).map(m => `<div class="wk-row"><span class="wk-res">${m.score[0] > m.score[1] ? '승' : m.score[0] < m.score[1] ? '패' : '무'}</span><span class="wk-main">${esc(m.date.slice(5))} · ${esc(compName(m.competition))}<br><b>vs ${esc(m.opponent)} ${m.score.join(' : ')}</b></span><span class="wk-me">${m.minutes}분 · ${m.stats.goals ? `<b class="gold">${m.stats.goals}골</b> ` : ''}${m.stats.assists ? `<b class="gold">${m.stats.assists}도움</b> ` : ''}평점 ${fmt(m.stats.rating_sum)}</span></div>`).join('');
+  const extra = mine.filter(m => !results.some(f => f.date === m.date)).map(m => `<div class="wk-row"><span class="wk-res">${m.score[0] > m.score[1] ? '승' : m.score[0] < m.score[1] ? '패' : '무'}</span><span class="wk-main">${esc(m.date.slice(5))} · ${esc(compName(m.competition))}<br><b>vs ${esc(m.opponent)} ${m.score.join(' : ')}</b></span><span class="wk-me">${Number(m.minutes).toFixed(1)}분 · ${m.stats.goals ? `<b class="gold">${m.stats.goals}골</b> ` : ''}${m.stats.assists ? `<b class="gold">${m.stats.assists}도움</b> ` : ''}평점 ${fmt(m.stats.rating_sum)}</span></div>`).join('');
   const lw = data.body?.last_week;
   const inj = lw?.injuries?.length ? `<p class="bad">부상: ${lw.injuries.map(i => esc(i.detail) + ' (' + esc(i.severity_ko) + ', ' + i.days + '일)').join(', ')}</p>` : '';
   return `<h2>${esc(before.date)} → ${esc(data.date)}</h2>${rows + extra || '<p class="muted">이번 주는 경기가 없었습니다.</p>'}${inj}${mine.map(m => legendMatchSummary(m)).join('')}

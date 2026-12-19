@@ -179,13 +179,13 @@
     let p;
     try {p=await api(`work/${source}/${id}/${kind}`);} catch(e){if(run===generation){closeTalk();alert(e.message);}return;}
     if(run!==generation||!$('modal').open)return;
-    talkTitle=p.label;log=[{who:'npc',text:p.text}];
+    talkTitle=p.label;log=[{who:kind==='invite'?'me':'npc',text:p.text}];
     let sent=false;
     window.confirmWork=async decision=>{
       if(sent||busy||run!==generation||!$('modal').open)return;
       if(decision==='cancel')return closeTalk();
       const selected=p.choices.find(x=>x.id===decision);if(!selected)return;
-      sent=true;log.push({who:'me',text:selected.label});show(id,'<p class="muted small">처리 중…</p>');
+      sent=true;if(kind!=='invite')log.push({who:'me',text:selected.label});show(id,'<p class="muted small">처리 중…</p>');
       if(!await action('work',{id,kind,source,token:p.token,decision}))return closeTalk();
       if(run!==generation||!$('modal').open)return;
       const last=data[source+'_world']?.last;

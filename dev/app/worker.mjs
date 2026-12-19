@@ -3,8 +3,8 @@
 // 세이브: IndexedDB legend-db / save (slot-1 ~ slot-10), 슬롯 요약 / slots, 은퇴 기록 / archive
 // 선수 DB(world_real.sqlite)는 공개 저장소에 없고, 사용자가 기기에서 불러온 파일(legend-db / worlddb)을 쓴다.
 import { loadPyodide } from '../vendor/pyodide/pyodide.mjs';
-import { idb, idbAll } from './idb.mjs?v=social1219c';
-import {nextDialogue,clearDialogueCache,workScript} from './dialogue-store.mjs?v=social1219c';
+import { idb, idbAll } from './idb.mjs?v=social1219d';
+import {nextDialogue,clearDialogueCache,workScript} from './dialogue-store.mjs?v=social1219d';
 
 const SLOT_COUNT = 10;
 const slotKey = n => 'slot-' + n;
@@ -116,7 +116,7 @@ async function boot() {
   py.unpackArchive(new Uint8Array(zip), 'zip', { extractDir: '/app' });
   // Install the DEV source modules before the first Python import.
   await Promise.all(['server','social_world','save_compact','web_bridge','social_progress','dialogue_pack','professional_dialogue','adult_relationships','talk_variety','query_v35','people_world','unified_inbox'].map(async name => {
-    const response = await fetch('engine/' + name + '.py?v=social1219c');
+    const response = await fetch('engine/' + name + '.py?v=social1219d');
     if (!response.ok) throw new Error('엔진 모듈을 불러오지 못했습니다 · ' + name);
     py.FS.writeFile('/app/' + name + '.py', new Uint8Array(await response.arrayBuffer()));
   }));
@@ -172,7 +172,7 @@ const handlers = {
     if(path.startsWith('work/')){
       const res=unpack(wb.get(path));
       if(res[0]===200)try{
-        const q=JSON.parse(res[1]);const authored=await workScript(q.kind,idb);
+        const q=JSON.parse(res[1]);const authored=q.kind==='invite'?null:await workScript(q.kind,idb);
         if(authored)q.text=authored+' '+q.text;res[1]=JSON.stringify(q);
       }catch(e){console.warn('기본 업무 대사 사용:',e.message);}
       return res;

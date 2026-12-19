@@ -7,5 +7,5 @@ ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync(new URL('..
 assert.deepEqual(Object.keys(ctx.tabs),['홈','뉴스','선수','일상']);
 let html=ctx.SCREENS.뉴스.수신함();assert(html.includes('NPC &lt;script&gt;'));assert(html.includes('incoming('));assert(html.includes('social_inbox'));assert(html.includes('inbox-scroll inbox-left'));
 await ctx.inboxSelect('pending');assert.equal(calls[0][0],'inbox_read');assert.equal(data.inbox_center.rows[0].status,'pending');
-await ctx.action('advance',{});assert.equal(ctx.section,'뉴스');assert.equal(ctx.sub,'수신함');
+await ctx.action('advance',{});assert.equal(ctx.section,'홈');assert.equal(ctx.sub,'홈');
 console.log('PASS inbox navigation, escaping, direct action, read separation and week return');

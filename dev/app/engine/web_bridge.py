@@ -192,6 +192,17 @@ def _view(d, light=False):
     st = rp.state(d)
     v['rel_perf'] = dict(n=st['n'], week=[dict(e, name=_rel_name(c, e['person'])) for e in rp.week_summary(d, c)])
     v['rel_recent'] = {i: rp.recent_for(d, i, 5) for i in {e['person'] for e in st['log'][-200:]}}
+    # Actual weekly snapshots, updated on every published state; no invented history.
+    hist = d.setdefault('relation_weekly', {})
+    for r in v.get('relationships', []):
+        ident = r['id']
+        points = hist.setdefault(ident, [])
+        point = dict(week=c.week, **{k:r[k] for k in ('intimacy','trust','respect')})
+        if points and points[-1]['week'] == c.week: points[-1] = point
+        else: points.append(point)
+        hist[ident] = [x for x in points if c.week-11 <= x['week'] <= c.week]
+    v['relation_weekly'] = hist
+
     if not light:
         st = d.get('npc_market') or {}
         v['npc_transfers'] = dict(rev=st.get('rev', 0), rounds=st.get('rounds', [])[-1:], count=len(st.get('events', [])),

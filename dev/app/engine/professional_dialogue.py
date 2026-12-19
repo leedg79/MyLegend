@@ -22,6 +22,9 @@ def preview(d,c,source,ident,kind):
         options.insert(1,dict(id='goal',label='상담하고 실천할 목표도 제안해 주세요.'))
     text=f'{label}에 관해 어떤 방향으로 진행하시겠어요?'
     if r.get('respect',0)>=65:text=f'{label}에 대해 구체적인 상황을 함께 검토해 보죠.'
+    if kind=='invite':
+        text='이번 주 경기, 시간 되면 보러 올래요?'
+        options=[dict(id='execute',label='경기 초대하기'),dict(id='cancel',label='다음에 초대하기')]
     if kind=='meeting':
         rating,count=staff_world._recent_form(c)
         text=(f'최근 {count}경기 평균 평점은 {rating}입니다. ' if count else '아직 실전 기록이 충분하지 않습니다. ')+text
