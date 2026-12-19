@@ -1204,7 +1204,9 @@ def retire():
     prof = _profile(d)
     names = {k: x['name'] for k, x in cm.clubs().items()}
     seasons = {}
+    from national_team import category
     for m in v['records']['matches']:
+        if category(m)!='FIRST':continue
         key = (m.get('season'), m.get('club'))
         s = seasons.setdefault(key, dict(season=m.get('season'), club=names.get(m.get('club'), m.get('club')),
                                          apps=0, goals=0, assists=0, rating=0.0))

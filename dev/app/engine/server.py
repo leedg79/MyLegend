@@ -42,7 +42,13 @@ def view(d, light=False):
         for r in rows:r['tp_cost']=rg.tp_cost(r['base']) if r['base']<100 else None
     if not light:
         rec=records_view(c); year=c.social_state().date.year if cm.clubs()[c.social_club_id]['league']=='KOR1' else comp.year_for(c.social_state().date)
-        rec['season']=summary([r['stats'] for r in c.history if r.get('season')==year])
+        from national_team import category,record_groups
+        rec['career']=summary([r['stats'] for r in c.history if category(r)=='FIRST'])
+        rec['season']=summary([r['stats'] for r in c.history if r.get('season')==year and category(r)=='FIRST'])
+        rec['groups']=record_groups(c.history)
+        rec['season_totals']=[dict(season=y,**summary([r['stats'] for r in c.history if r.get('season')==y and category(r)=='FIRST'])) for y in sorted({r['season'] for r in c.history if r.get('season') is not None})]
+        rec['national']={k:summary([r['stats'] for r in c.history if category(r)==k]) for k in ('NT','U23')}
+        rec['callups']=d.get('national_callups',{})
         rec['matches']=[dict(r) for r in c.history]
     social=sw.public(d,c.social_state(),c.week)
     relationships=relationship_view(c)

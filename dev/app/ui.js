@@ -40,6 +40,7 @@ async function loadClubIndex() {
 // ---------------------------------------------------------------- 이름 링크
 function clubLink(name, id) {
   const cid = id || clubIndex?.get(name);
+  if (/^(NT|U23)-/.test(cid||'')) return clubLogo(cid.replace(/^U23-/,'NT-'),'logo-xs',name)+esc(name);
   if (!cid) return esc(name);
   return `<a class="lk club" onclick="openClub('${esc(cid)}')">${clubLogo(cid, 'logo-xs', name)}${esc(name)}</a>`;
 }
@@ -350,7 +351,7 @@ function clubScreen(id) {
     <section class="panel col"><div class="club-head">${clubLogo(id, 'logo-lg logo-edit', c.name)}<h2>${esc(c.name)}</h2></div>
       <div class="kv"><span>리그</span>${esc(compName(c.league))}</div>
       <div class="kv"><span>순위</span>${rank >= 0 ? `${rank + 1}위 · ${row.P}경기 ${row.W}승 ${row.D}무 ${row.L}패 · 승점 ${row.Pts}` : '—'}</div>
-      ${mine ? `<h3>다음 경기</h3>${fixtures.map(f => `<div class="fx"><span class="fx-date">${esc(f.date.slice(5))}</span><span class="fx-comp">${esc(compName(f.competition))}</span><span>${clubLink(f.home)} - ${clubLink(f.away)}</span></div>`).join('') || '<p class="muted">없음</p>'}` : ''}
+      ${mine ? `<h3>다음 경기</h3>${fixtures.map(f => `<div class="fx"><span class="fx-date">${esc(f.date.slice(5))}</span><span class="fx-comp">${esc(compName(f.competition))}</span><span>${clubLink(f.home,f.home_id)} - ${clubLink(f.away,f.away_id)}</span></div>`).join('') || '<p class="muted">없음</p>'}` : ''}
       <h3>리그 순위</h3><div class="scroll">${miniTable(table, c.name)}</div>
     </section>
     <section class="panel col wide"><h2>선수단 <small>${c.roster.length + (mine ? 1 : 0)}명 · 2018 등록 기준${mine ? ' · 주인공 포함' : ''}</small></h2><div class="scroll">
@@ -547,7 +548,7 @@ async function reloadWorldDb() { if (!await legendSave.leave()) return; if (!con
 // ---------------------------------------------------------------- 표 압축 / 관계 화면
 function fixtureTable(fs) {
   if (!fs.length) return '<p class="muted">경기 없음</p>';
-  return `<table class="compact fixtures"><tbody>${fs.map(f => `<tr><td class="gold">${esc(f.date.slice(2))}</td><td class="muted ell">${esc(compName(f.competition))}</td><td class="ell">${clubLink(f.home)} - ${clubLink(f.away)}</td><td>${f.score ? f.score.join(':') + (f.penalties ? ' (PK)' : '') : '예정'}</td></tr>`).join('')}</tbody></table>`;
+  return `<table class="compact fixtures"><tbody>${fs.map(f => `<tr><td class="gold">${esc(f.date.slice(2))}</td><td class="muted ell">${esc(compName(f.competition))}</td><td class="ell">${clubLink(f.home,f.home_id)} - ${clubLink(f.away,f.away_id)}</td><td>${f.score ? f.score.join(':') + (f.penalties ? ' (PK)' : '') : '예정'}</td></tr>`).join('')}</tbody></table>`;
 }
 const CAT_COLOR = { 가족: '#c9a86a', 친구: '#6f9bd1', 구단: '#4fa38d', 선수: '#d98c6a', 전문가: '#a187c9', 지인: '#7d8a9a' };
 const CAT_ORDER = ['가족', '구단', '선수', '친구', '전문가', '지인'];

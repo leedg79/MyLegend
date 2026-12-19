@@ -41,11 +41,11 @@
       if(q.status==='offered')body+=act('수락','social_mission',{id:q.id,accept:true},'primary')+act('거절','social_mission',{id:q.id,accept:false});
       body+=btn('세부 조건',`missionInfo(${arg(q.id)})`);break;}
     case 'agent':if(find(m.agents,'id',ref))body+=act('계약','agent_accept',{id:ref},'primary')+decline;break;
-    case 'renewal':if(m.renewal)body='<div class="inbox-offers">'+m.renewal.options.map((q,i)=>`<section><h3>${['성과급형','균형형','고정급형'][i]}</h3>${quoteTable(q)}${act('조건 승인','renew',{option:i},'primary')}</section>`).join('')+'</div>'+decline;break;
+    case 'renewal':if(m.renewal)body='<div class="inbox-offers">'+m.renewal.options.map((q,i)=>`<section><h3>${['성과급형','균형형','고정급형'][i]}</h3>${quoteTable(q)}${btn('조건 승인',`action('renew',{option:${i},olympic_release:confirm('올림픽 차출 협조 조항을 요청하시겠습니까?')})`,'primary')}</section>`).join('')+'</div>'+decline;break;
     case 'sponsor':if(m.sponsor)body+=paragraph(`연간 €${fmt(m.sponsor.annual)}`)+act('승인','sponsor_accept',{},'primary')+decline;break;
     case 'transfer':{
       const o=find(m.offers,'club',ref);if(!o)break;
-      body+=quoteTable(o.terms)+`<div class="actions"><input id="inboxAsk" type="number" min="1" placeholder="희망 이적료 (€)">${btn('재협상',`action('transfer_counter',{club:${arg(ref)},ask:Number($('inboxAsk').value)})`)}${btn('이적 승인',`if(confirm('이적 조건을 승인할까요?'))action('transfer_accept',{club:${arg(ref)}})`,'primary')}${decline}</div>`;break;}
+      body+=quoteTable(o.terms)+`<div class="actions"><input id="inboxAsk" type="number" min="1" placeholder="희망 이적료 (€)">${btn('재협상',`action('transfer_counter',{club:${arg(ref)},ask:Number($('inboxAsk').value)})`)}${btn('이적 승인',`if(confirm('이적 조건을 승인할까요?'))action('transfer_accept',{club:${arg(ref)},olympic_release:confirm('올림픽 차출 협조 조항을 요청하시겠습니까?')})`,'primary')}${decline}</div>`;break;}
     case 'life_offer':body+=pair('life_respond',{id:ref[0],activity:ref[1]});break;
     case 'referral':body+=pair('life_referral',{id:ref});break;
     case 'player_intro':body+=btn('만나기',`v36Incoming(${arg(ref)},true)`,'primary')+btn('거절',`v36Incoming(${arg(ref)},false)`);break;
