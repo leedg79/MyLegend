@@ -9,10 +9,14 @@ window.legendStart = (function () {
   ];
   const LEAGUE_ORDER = ['ESP1', 'ESP2', 'ENG1', 'ENG2', 'GER1', 'GER2', 'ITA1', 'ITA2', 'FRA1', 'FRA2', 'NED1', 'POR1', 'SCO1', 'TUR1', 'KOR1'];
   let engineState = '엔진 불러오는 중…', engineReady = false, needDb = false;
+  const UI_VERSION = '2026.12.21-3';
+  let engineVersion = '';
+  const versionText = () => 'DEV · v' + UI_VERSION + (engineVersion ? ' / 엔진 ' + engineVersion : ' / 엔진 확인 중…');
   let currentSlot = null, options = null, clubs = null;
   const el = () => document.getElementById('start');
   const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  function versionTag() { return '<div class="start-version">' + e(versionText()) + '</div>'; }
   function show(html, cls = '') {
     document.body.classList.add('in-start');
     const s = el();
@@ -29,7 +33,7 @@ window.legendStart = (function () {
   function rememberSlot(n) { try { n == null ? sessionStorage.removeItem(resumeKey) : sessionStorage.setItem(resumeKey, String(n)); } catch {} }
   function resumeSlot() { try { return Number(sessionStorage.getItem(resumeKey)) || null; } catch { return null; } }
   function splash() {
-    show(`<div class="splash" onclick="legendStart.title()"><img src="icons/icon-512.png" alt=""><div class="wordmark">LEGEND</div><div class="tagline">FOOTBALL CAREER RPG</div></div>`, 'splash-mode');
+    show(`<div class="splash" onclick="legendStart.title()"><img src="icons/icon-512.png" alt=""><div class="wordmark">LEGEND</div><div class="tagline">FOOTBALL CAREER RPG</div>${versionTag()}</div>`, 'splash-mode');
     setTimeout(() => { if (el().classList.contains('splash-mode')) title(); }, 2200);
   }
 
@@ -37,7 +41,7 @@ window.legendStart = (function () {
   function title() {
     if (needDb) return dbPrompt();
     show(`<div class="title-screen">
-      <div class="title-logo"><img src="icons/icon-512.png" alt=""><div><div class="wordmark">LEGEND</div><div class="tagline">FOOTBALL CAREER RPG</div></div></div>
+      <div class="title-logo"><img src="icons/icon-512.png" alt=""><div><div class="wordmark">LEGEND</div><div class="tagline">FOOTBALL CAREER RPG</div>${versionTag()}</div></div>
       <div class="title-menu">
         <button class="primary" onclick="legendStart.newGame()">새로하기</button>
         <button onclick="legendStart.slots()">이어하기</button>
@@ -50,7 +54,7 @@ window.legendStart = (function () {
   }
   function dbPrompt() {
     show(`<div class="title-screen">
-      <div class="title-logo"><img src="icons/icon-512.png" alt=""><div><div class="wordmark">LEGEND</div><div class="tagline">FOOTBALL CAREER RPG</div></div></div>
+      <div class="title-logo"><img src="icons/icon-512.png" alt=""><div><div class="wordmark">LEGEND</div><div class="tagline">FOOTBALL CAREER RPG</div>${versionTag()}</div></div>
       <div class="title-menu"><h2>선수 DB 불러오기</h2>
         <p class="muted">게임에 필요한 선수 DB 파일(LEGEND-worlddb.zip 또는 world_real.sqlite)을 처음 한 번 불러와 주세요. 이 기기 안에만 저장됩니다.</p>
         <button class="primary" onclick="legendStart.importDb()">파일 선택</button></div>
@@ -353,6 +357,7 @@ window.legendStart = (function () {
     splash();
     legendEngine.boot({
       progress: m => { engineState = m; status(); },
+      version: v => { engineVersion = v || ''; el().querySelectorAll('.start-version').forEach(n => n.textContent = versionText()); },
       needDb: () => { needDb = true; if (!el().classList.contains('splash-mode')) dbPrompt(); },
       ready: () => { engineReady = true; status();
         const n = resumeSlot();

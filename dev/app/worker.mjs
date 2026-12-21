@@ -104,7 +104,9 @@ async function waitForWorldDb() {
 // ---------- 시작 ----------
 async function boot() {
   progress('엔진 파일 확인 중…');
-  const ver = (await (await fetch('engine-version.txt', { cache: 'no-store' })).text()).trim();
+  const manifest = await fetch('engine-version.txt', { cache: 'no-store' });
+  if (!manifest.ok) throw new Error('엔진 버전 파일을 받지 못했습니다 (' + manifest.status + ')');
+  const ver = (await manifest.text()).trim();
   progress('파이썬 실행기 준비 중…');
   const [py, zip] = await Promise.all([
     loadPyodide({ indexURL: new URL('../vendor/pyodide/', import.meta.url).href }),
@@ -114,6 +116,8 @@ async function boot() {
     }),
   ]);
   py.unpackArchive(new Uint8Array(zip), 'zip', { extractDir: '/app' });
+  // Report the version attached to the archive loaded by this worker.
+  postMessage({ type: 'version', version: ver });
   // Install the DEV source modules before the first Python import.
   await Promise.all(['server','social_world','save_compact','web_bridge','social_progress','dialogue_pack','professional_dialogue','adult_relationships','talk_variety','query_v35','people_world','unified_inbox'].map(async name => {
     const response = await fetch('engine/' + name + '.py?v=career1220a-flow1221');

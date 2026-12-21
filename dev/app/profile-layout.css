@@ -60,3 +60,20 @@
 .sheet .npc-profile-grid .meter em{white-space:nowrap;font-variant-numeric:tabular-nums}
 .sheet .npc-profile-grid .npc-history{grid-column:1/3;grid-row:2;min-height:0;display:flex;flex-direction:column;padding:0 5px;overflow:hidden}
 .npc-history svg{width:100%;flex:1;min-height:0}.npc-history svg text{fill:#a9bacb;font-size:9px}.npc-chart-legend{display:flex;justify-content:center;gap:12px;font-size:11px}
+
+/* DEV: consistent three-panel profile, independent vertical overflow only. */
+.sheet:has(.profile-grid){width:min(96vw,1200px);height:92dvh;max-height:92dvh}
+.sheet .profile-grid,.sheet .npc-profile-grid{grid-template-columns:minmax(0,25fr) minmax(0,40fr) minmax(0,35fr)!important;grid-template-rows:minmax(0,1fr);gap:7px;overflow:hidden}
+.sheet .npc-profile-grid>.sheet-col:nth-child(3){grid-column:3;grid-row:1}
+.sheet .profile-grid>.sheet-col{overflow-x:hidden;overflow-y:auto;min-width:0;overflow-wrap:anywhere;font-size:11px}
+.sheet .profile-grid .profile-identity{align-items:stretch;overflow:hidden}
+.sheet .profile-grid .profile-photo{width:100%;height:auto;flex:1 1 0;min-height:48px;max-height:none;aspect-ratio:auto}
+.sheet .profile-grid .profile-facts{flex:0 1 auto;max-height:48%;overflow-y:auto;overflow-x:hidden}
+.sheet .profile-grid .actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.sheet .profile-grid .actions button{min-height:32px;font-size:12px;padding:4px;min-width:0;white-space:normal}
+.sheet .profile-grid .compact{table-layout:fixed}
+.sheet .profile-grid .compact td,.sheet .profile-grid .compact th{white-space:normal;overflow-wrap:anywhere;font-size:9px}
+.sheet .npc-profile-grid .npc-history{display:block;padding:0;overflow:hidden}
+.sheet .npc-profile-grid .npc-history svg{height:clamp(65px,23dvh,150px);display:block}
+.sheet .npc-profile-grid .meter em{font-size:12px}
+.npc-chart-legend{gap:5px;flex-wrap:wrap;font-size:9px}

@@ -88,7 +88,21 @@ function bookDialog(id){if($('modal').open)$('modal').close();let p=data.social_
 function specialDialog(id,kind){if($('modal').open)$('modal').close();dialog(`<h2>특별한 제안</h2><p>이 제안을 하시겠습니까?</p>${btn('제안하기',`contact('${id}','social_special',{kind:'${kind}'})`)}`);}
 async function incoming(id,kind){if(kind==='call'||kind==='text'){let e=data.social_world.inbox.find(e=>e.id===id);if(!e)return;window.branchIncoming=(scene,choice,pack_token,pack_follow,flow)=>respondIncoming(id,scene,choice,pack_token,pack_follow,flow);branchDialog(e.person,'branchIncoming',kind==='text'?'받은 문자':'받은 전화');}else respondIncoming(id);}
 async function respondIncoming(id,scene,choice){if($('modal').open)$('modal').close();await action('social_inbox',{id,decision:'accept',scene,choice});let e=data.social_world.last;if(e)dialog(`<p>${esc(e.text)}</p>`);}
-function meeting(id){let a=data.social_world.appointments.find(a=>a.id===id);if(!a)return;window.branchMeeting=(scene,choice,pack_token,pack_follow,flow)=>finishMeeting(id,scene,choice,pack_token,pack_follow,flow);branchDialog(a.person,'branchMeeting','만남 진행',id);}
+async function meeting(id){
+ if(busy||document.querySelector('.meeting-preview[open]'))return;
+ const a=data.social_world.appointments.find(a=>a.id===id);if(!a)return;
+ const types=['lunch','dinner','cafe','training','advice','therapy','contract','interview','finance','date','travel','family','hobby'];
+ const topic=types.includes(a.topic)?a.topic:'generic';
+ const person=data.relationships.find(r=>r.id===a.person)?.name||a.person;
+ const label=data.social_world.people[a.person]?.topics?.find(t=>t.id===a.topic)?.label||'만남';
+ const intro=document.createElement('dialog');intro.className='meeting-preview';
+ intro.innerHTML=`<h2>${esc(label)} · ${esc(person)}</h2><img alt="${esc(label)} 장소" src="app/meeting-cg/${topic}.webp"><p>${esc([a.time,a.place].filter(Boolean).join(' · '))}</p><button class="primary" data-start>만남 시작</button><button data-cancel>나중에</button>`;
+ document.body.append(intro);
+ const img=intro.querySelector('img');img.onerror=()=>{if(img.dataset.fallback)img.hidden=true;else{img.dataset.fallback='1';img.src='app/meeting-cg/generic.webp';}};
+ const go=await new Promise(resolve=>{intro.querySelector('[data-start]').onclick=()=>resolve(true);intro.querySelector('[data-cancel]').onclick=()=>resolve(false);intro.addEventListener('cancel',e=>{e.preventDefault();resolve(false);},{once:true});intro.showModal();});
+ intro.remove();if(!go||busy||!data.social_world.appointments.some(x=>x.id===id))return;
+ window.branchMeeting=(scene,choice,pack_token,pack_follow,flow)=>finishMeeting(id,scene,choice,pack_token,pack_follow,flow);branchDialog(a.person,'branchMeeting','만남 진행',id);
+}
 async function finishMeeting(id,scene,choice){$('modal').close();await action('social_complete',{id,scene,choice});let e=data.social_world.last;if(e)dialog(`<p>${esc(e.text)}</p>`);}
 
 

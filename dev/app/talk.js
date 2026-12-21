@@ -10,7 +10,7 @@
   }
   function talkCast(id, active = 'npc', entries = log, footer = '') {
     const side = (who, pid, name) => `<figure class="${active === who ? 'speaking' : ''}">${portrait(pid, 'talk-portrait no-face-edit', name)}<figcaption>${esc(name)}</figcaption></figure>`;
-    const messages = entries.map(e => `<div class="talk-message ${e.who === 'me' ? 'me' : 'npc'}"><span>${esc(e.text)}</span></div>`).join('');
+    const messages = entries.map(e => `<div class="talk-message ${e.who === 'me' ? 'me' : 'npc'}"><span><small class="talk-speaker">${esc(e.who==='me'?data.player.name:nameOf(id))}</small>${esc(e.text)}</span></div>`).join('');
     if (talkTitle.includes('문자')) return `<div class="talk-cast sms-cast"><header>${portrait(id,'sms-avatar no-face-edit',nameOf(id))}<b>${esc(nameOf(id))}</b><small>${esc(data.date || '')} · 문자</small></header><div class="talk-transcript" role="log">${messages}</div><div class="talk-footer">${footer}</div></div>`;
     return `<div class="talk-cast talk-three">${side('me', heroId(), data.player.name)}<section class="talk-middle"><div class="talk-transcript" role="log">${messages}</div><div class="talk-footer">${footer}</div></section>${side('npc', id, nameOf(id))}</div>`;
   }
@@ -27,7 +27,7 @@
         const row = document.createElement('div');
         row.className = 'talk-message ' + (e.who === 'me' ? 'me' : 'npc');
         const text = document.createElement('span');
-        text.textContent = e.text;
+        const speaker=document.createElement("small");speaker.className="talk-speaker";speaker.textContent=e.who==="me"?data.player.name:nameOf(id);text.append(speaker,document.createTextNode(e.text));
         row.append(text);
         transcript.append(row);
       }

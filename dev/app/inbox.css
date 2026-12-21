@@ -18,3 +18,16 @@ main[data-section="뉴스"] .view{height:100%;padding:0 6px}
 @media(orientation:landscape) and (max-width:960px){.inbox-toolbar{padding:5px}.inbox-toolbar .seg button{padding:3px 5px;font-size:10px}.inbox-right{padding:8px}.inbox-offers{gap:4px}.inbox-item{padding:5px}.inbox-screen{gap:4px}}
 
 .career-event{width:min(76vw,640px);max-height:85dvh;display:flex;flex-direction:column;gap:8px}.career-event.career-result{width:min(55vw,440px)}.career-event-body{overflow:auto;min-height:0;white-space:pre-line}.career-event .actions{display:flex;gap:8px;flex:none}.career-event .actions button{min-height:40px;flex:1}
+
+.career-end-report{color:#e8eff8;background:#172637;border:1px solid #526c86;border-radius:10px;padding:14px;width:min(90vw,740px);max-height:91dvh;overflow-y:auto;overflow-x:hidden}
+.career-end-report::backdrop{background:#08101cda}
+.career-end-report h2{font-size:16px;margin:0 0 8px}
+.career-report-head{display:flex;justify-content:space-between;gap:10px;align-items:center;background:#22374c;border-radius:6px;padding:10px}
+.career-report-head strong{color:#e7bd7c;white-space:nowrap}
+.career-report-head strong[data-status=complete],.career-report-head strong[data-status=claimed]{color:#82d6aa}
+.career-report-grid{display:grid;grid-template-columns:minmax(0,60fr) minmax(0,40fr);gap:7px;margin:9px 0}
+.career-report-grid section{padding:8px;min-width:0;background:#1e3042;border:1px solid #3e5268;border-radius:6px;overflow-wrap:anywhere}
+.career-report-grid h3{font-size:13px;margin:0 0 8px;color:#a9c4e0}
+.career-report-row{display:flex;flex-direction:column;gap:2px;font-size:12px;margin:0 0 5px;padding-bottom:5px;border-bottom:1px solid #344a60}
+.career-report-row span{color:#a8bbce}
+.career-end-report button{width:100%;min-height:36px}

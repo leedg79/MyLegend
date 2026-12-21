@@ -140,3 +140,18 @@ dialog#modal { box-sizing:border-box; max-width:min(92vw,760px); max-height:88vh
 .sms-cast .talk-message.me span{background:#245c91}.sms-cast .talk-message span:after{display:none}
 .talk-cast .talk-footer{max-height:55%;overflow:auto}.talk-cast .talk-footer button{min-height:42px;font-size:14px;padding:6px 9px}
 .sms-cast .talk-choices{display:grid;grid-template-columns:1fr;gap:6px}
+
+/* DEV call and meeting: stable full-height photos, readable dialogue. */
+.talk-three{grid-template-columns:minmax(0,23fr) minmax(0,54fr) minmax(0,23fr);min-height:0;overflow:hidden}
+.talk-three figure{overflow:hidden;align-self:stretch}
+.talk-three .talk-portrait{flex:1 1 0!important;min-height:0;height:0!important;max-height:none!important;object-fit:cover!important}
+.talk-three figcaption{font-size:11px;flex:none}
+.talk-three .talk-transcript,.talk-three .talk-footer{overflow-x:hidden}
+.talk-three .talk-message,.talk-three .talk-message span{font-size:14px;line-height:1.42}
+.talk-speaker{display:block;font-size:11px;color:#b9cce0;font-weight:700;margin-bottom:2px}
+.talk-three .talk-footer button{font-size:14px;min-height:32px}
+.meeting-preview{width:min(90vw,720px);max-height:92dvh;overflow:hidden;padding:12px;color:#e9f0f8;background:#162433;border:1px solid #506780;border-radius:10px}
+.meeting-preview::backdrop{background:#030810cc}
+.meeting-preview img{display:block;width:100%;height:clamp(110px,54dvh,340px);object-fit:cover;border-radius:6px;background:#253345}
+.meeting-preview h2,.meeting-preview p{margin:5px 0}
+.meeting-preview button{width:100%;min-height:34px;margin-top:6px}

@@ -138,7 +138,7 @@
   function relBox(id, rel) {
     const ag = rel.agent ? `<div class="kv"><span>에이전트</span>${esc(rel.agent.name)} ${gradeTag(rel.agent.grade)} · ${esc(rel.agent.agency || '')}</div>` : '';
     if (rel.known) {
-      return `<h3>나와의 관계</h3>${ag}<div class="chips"><span>${esc(rel.status || '')}</span><span>친밀 <b>${Math.round(rel.intimacy)}</b></span><span>신뢰 <b>${Math.round(rel.trust)}</b></span><span>존중 <b>${Math.round(rel.respect)}</b></span></div>
+      return `<h3>나와의 관계</h3>${ag}<div class="chips"><span>${esc(rel.status || '')}</span><span>친밀 <b>${Number(rel.intimacy).toFixed(1)}</b></span><span>신뢰 <b>${Number(rel.trust).toFixed(1)}</b></span><span>존중 <b>${Number(rel.respect).toFixed(1)}</b></span></div>
         <div class="actions">${btn('인물 화면 · 상호작용', `openPerson(${arg(rel.id)})`)}</div>
         <p class="muted small">친밀도 80 이상이 되면 인간관계 지도에도 나타납니다.</p>`;
     }
@@ -151,7 +151,7 @@
     const p = oldSheet(id);
     const rel = playerCache.get(id)?.relation;
     if (!rel || rel.error) return p;
-    p.body = p.body.replace('<p class="muted">연락처 확보 후 상호작용 가능</p>', '') .replace(/<\/div><\/div>\s*$/, `</div><div class="sheet-col v36-rel">${relBox(id, rel)}</div></div>`);
+    p.body = p.body.replace('<p class="muted">연락처 확보 후 상호작용 가능</p>', '') .replace(/<\/div><\/div>\s*$/, `<div class="v36-rel">${relBox(id, rel)}</div></div></div>`);
     return p;
   };
   window.v36Intro = async (target, via) => {

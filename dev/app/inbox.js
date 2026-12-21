@@ -89,7 +89,7 @@
     return result;
   };
   const oldAction=action;
-  const priority={renewal:0,transfer:0,agent:0,sponsor:0,mission_result:1,quest_result:1,article:2};
+  const priority={renewal:0,transfer:0,agent:0,sponsor:0,article:2};
   let queue=[], showing=false, queueSlot=null;
   async function drain(){
     const current=window.legendStart?.currentSlot();if(current!==queueSlot){queue=[];queueSlot=current;}
@@ -109,9 +109,52 @@
   }
   function paragraphEvent(row){return `<p class="inbox-copy">${esc(row.detail||'수신함에서 세부 내용을 확인할 수 있습니다.')}</p>`;}
   if(typeof setInterval==='function')setInterval(drain,250);
+  const endLabels={complete:'완료',done:'종료',claimed:'달성 · 보상 지급',failed:'실패',expired:'기한 만료',declined:'거절',excused:'면제',partial:'부분 달성',cancelled:'취소',canceled:'취소'};
+  function missionStates(d){
+    const out=[];
+    for(const m of d?.social_world?.missions||[])out.push({type:'미션',id:'m:'+m.id,status:m.status,m});
+    for(const m of d?.quests?.quests||[])out.push({type:'퀘스트',id:'q:'+m.id,status:m.status,m});
+    for(const m of d?.story?.quests||[])out.push({type:'스토리 퀘스트',id:'s:'+m.id,status:m.state,m});
+    return out;
+  }
+  function reportContent(item){
+    const {m,type,status}=item,r=m.result,number=v=>typeof v==='number'?Number(v.toFixed(1)):v;
+    const row=(k,v)=>v==null||v===''?'':`<div class="career-report-row"><span>${esc(k)}</span><b>${esc(number(v))}</b></div>`;
+    let detail='',reward='';
+    if(type==='미션'){
+      detail=row('달성도',m.target!=null?`${number(m.progress||0)} / ${number(m.target)}`:null)+row('목표',m.description)+row('결과',typeof r==='string'?r:null);
+      if(m.reward_paid){reward+=row(m.kind==='professional_goal'?'TP 지급':'SP 지급',m.kind==='professional_goal'?m.reward_tp:m.reward);}
+      // Only actual recorded reward or penalty flags; relationship caps may affect deltas.
+      if(m.penalty_paid)reward+=row('결과','미달 페널티 적용');
+    }else if(type==='스토리 퀘스트'){
+      detail=row('달성 조건',m.condition)+row('결과',m.reason)+row('기록일',m.at);
+      if(status==='claimed')reward+=row('TP 지급',m.tp)+row('RP 지급',m.rp);
+    }else{
+      detail=row('의뢰인',m.giver_name)+row('선택',r?.label)+row('결과',r?.text)+row('조사 단서',m.clues?.length?m.clues.join(' · '):null);
+      if(r?.effects)for(const [k,v] of Object.entries(r.effects)){
+        if(v&&typeof v==='object')for(const [key,delta] of Object.entries(v))reward+=row(((data.relationships||[]).find(x=>x.id===k)?.name||k)+' · '+({intimacy:'친밀',trust:'신뢰',respect:'존중',conflict:'갈등'}[key]||key),delta);
+        else reward+=row(k,v);
+      }
+      if(r?.payout!=null&&typeof r.payout==='number')reward+=row('정산 기록',r.payout);
+    }
+    return `<h2>${esc(type)} 종료 리포트</h2><div class="career-report-head"><b>${esc(m.title||m.id)}</b><strong data-status="${esc(status)}">${esc(endLabels[status]||status)}</strong></div><div class="career-report-grid"><section><h3>수행 결과</h3>${detail||'<p>별도 기록 없음</p>'}</section><section><h3>보상 · 영향</h3>${reward||'<p>별도 지급·변화 기록 없음</p>'}</section></div><button class="primary" data-next>확인 · 계속</button>`;
+  }
+  async function showEndReports(items){
+    if(!items.length)return;
+    const dialog=document.createElement('dialog');dialog.className='career-end-report';document.body.append(dialog);
+    try{for(const item of items){
+      dialog.innerHTML=reportContent(item);
+      await new Promise(resolve=>{dialog.querySelector('[data-next]').onclick=resolve;dialog.oncancel=e=>e.preventDefault();if(!dialog.open)dialog.showModal();});
+    }}finally{dialog.remove();}
+  }
   action=async function(path,body){
+    const tracked=!['new','load','inbox_read'].includes(path), previous=new Map(missionStates(data).map(x=>[x.id,x.status]));
     const before=data?.date, ids=new Set((data?.inbox_center?.rows||[]).map(r=>r.id));
     if(!await oldAction(path,body))return false;
+    if(tracked){
+      const finished=missionStates(data).filter(x=>Object.hasOwn(endLabels,x.status)&&previous.get(x.id)!==x.status&&!(x.type==='스토리 퀘스트'&&x.status==='expired'&&(!previous.has(x.id)||previous.get(x.id)==='locked')));
+      if(finished.length)await showEndReports(finished);
+    }
     if(path==='advance'&&data.date!==before){reset();section='홈';sub=tabs.홈[0];render();}
     if(!['new','load','inbox_read'].includes(path)){
       const current=window.legendStart?.currentSlot();if(current!==queueSlot){queue=[];queueSlot=current;}

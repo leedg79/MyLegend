@@ -160,13 +160,13 @@ function meter(label, v, cls = '') {
   return `<div class="meter ${cls}"><span>${label}</span><i><b style="width:${Math.max(0, Math.min(100, n))}%"></b></i><em>${n.toFixed(1)}</em></div>`;
 }
 function relationChart(id) {
-  const points=(data.relation_weekly?.[id]||[]).filter(p=>p.week>=data.week-11&&p.week<=data.week);
+  const points=(data.relation_weekly?.[id]||[]).filter(p=>p.week>=data.week-3&&p.week<=data.week);
   const keys=[['intimacy','친밀도','#78b9ef'],['trust','신뢰도','#70c6a3'],['respect','존중도','#e5bc73']];
-  const x=w=>30+(w-(data.week-11))*350/11, y=v=>112-Math.max(0,Math.min(100,v));
+  const x=w=>30+(w-(data.week-3))*350/3, y=v=>112-Math.max(0,Math.min(100,v));
   const grid=[0,25,50,75,100].map(v=>`<path d="M30 ${y(v)}H380" stroke="#405367" stroke-width=".6"/><text x="25" y="${y(v)+3}" text-anchor="end">${v}</text>`).join('');
   const lines=keys.map(([k,label,color])=>`<polyline fill="none" stroke="${color}" stroke-width="2" points="${points.map(p=>`${x(p.week)},${y(p[k])}`).join(' ')}"/>`+points.map(p=>`<circle cx="${x(p.week)}" cy="${y(p[k])}" r="2.4" fill="${color}"/>`).join('')).join('');
-  const ticks=Array.from({length:12},(_,i)=>data.week-11+i).filter(w=>w>=0&&(w===data.week||(data.week-w)%3===0)).map(w=>`<text x="${x(w)}" y="126" text-anchor="middle">${w+1}주</text>`).join('');
-  return `<h3>관계 변화 · 최근 12주</h3><svg viewBox="0 0 400 132" role="img" aria-label="주간 관계 변화">${grid}${lines}${ticks}</svg><div class="npc-chart-legend">${keys.map(([k,l,c])=>`<span style="color:${c}">● ${l}</span>`).join('')}</div>${points.length<2?'<small class="muted">기록 수집 중 · 이전 주차 기록 없음</small>':''}`;
+  const ticks=Array.from({length:4},(_,i)=>data.week-3+i).filter(w=>w>=0).map(w=>`<text x="${x(w)}" y="126" text-anchor="middle">${w+1}주</text>`).join('');
+  return `<h3>관계 변화 · 최근 4주</h3><svg viewBox="0 0 400 132" role="img" aria-label="주간 관계 변화">${grid}${lines}${ticks}</svg><div class="npc-chart-legend">${keys.map(([k,l,c])=>`<span style="color:${c}">● ${l}</span>`).join('')}</div>${points.length<2?'<small class="muted">기록 수집 중 · 이전 주차 기록 없음</small>':''}`;
 }
 function personSheet(id) {
   const r = data.relationships.find(x => x.id === id), p = data.social_world.people[id], pi = data.people_info?.[id] || {};
@@ -189,7 +189,7 @@ function personSheet(id) {
         ${w.people?.[id]?.relationship_type ? `<p class="muted small">${esc(w.people[id].relationship_type)}</p>` : ''}${meter('친밀도', r.intimacy)}${meter('신뢰도', r.trust)}${meter('존중도', r.respect)}${meter('갈등도', r.conflict, 'bad')}
         <h3>지금 상태</h3>
         <div class="mood mood-${esc(mood.label || '평온')}"><b>${esc(mood.label || '평온')}</b><p>${esc(moodSentence(pi, r))}</p></div>
-        ${pi.elastic ? `<p class="muted small">반응 성향: ${esc(pi.elastic)}</p>` : ''}
+        ${pi.elastic ? `<p class="muted small">반응 성향: ${esc(pi.elastic)}</p>` : ''}<div class="npc-history">${relationChart(id)}</div>
       </div>
       <div class="sheet-col">
         <h3>상호작용</h3><div class="actions col-actions">
@@ -203,7 +203,7 @@ function personSheet(id) {
         ${appts.length || inbox.length ? `<ul class="feed">${appts.map(a => `<li><span class="tag">약속</span>${esc(w.people[a.person]?.topics.find(t => t.id === a.topic)?.label || '만남')} · ${a.week === data.week ? '<b>이번 주</b>' : (a.week - data.week) + '주 후'}${a.week === data.week ? `<span class="li-actions">${btn('만나기', `meeting('${a.id}')`)}</span>` : ''}</li>`).join('')}
           ${inbox.map(e => `<li><span class="tag">${({ text: '문자', call: '전화', meet: '만남', proposal: e.topic })[e.kind] || e.kind}</span>받은 연락<span class="li-actions">${btn(e.kind === 'call' ? '받기' : '수락', `incoming('${e.id}','${e.kind}')`)}${btn('거절', `action('social_inbox',{id:'${e.id}',decision:'decline'})`)}</span></li>`).join('')}</ul>` : '<p class="muted small">예정된 약속이나 대기 중인 연락 없음</p>'}
         <h3>퀘스트 · 미션</h3><ul class="feed">${(w.missions || []).filter(m => m.person === id && ['active','offered'].includes(m.status)).map(missionItem).join('') || '<li class="muted">진행 중인 미션 없음</li>'}</ul>
-      </div><div class="npc-history">${relationChart(id)}</div></div>`,
+      </div></div>`,
   };
 }
 
@@ -286,7 +286,7 @@ function notifications(before) {
   const nm = id => data.relationships.find(r => r.id === id)?.name || id;
   data.social_world.inbox.filter(e => !before.inbox.has(e.id)).forEach(e => out.push(['연락', `${nm(e.person)}: ${({ text: '안부 문자가 왔습니다', call: '통화를 원합니다', meet: '만나자고 합니다' })[e.kind] || '연락이 왔습니다'}`]));
   data.social_world.appointments.filter(a => a.week === data.week).forEach(a => out.push(['약속', `이번 주 ${nm(a.person)}와(과) 약속이 있습니다.`]));
-  data.social_world.missions.filter(m => before.missions.get(m.id) !== m.status).forEach(m => out.push(['미션', `${m.title} · ${MISSION_STATUS[m.status] || m.status}${m.status === 'complete' ? ` · ${m.kind==='professional_goal'?'TP +'+m.reward_tp:'SP +'+m.reward}` : ''}`]));
+  data.social_world.missions.filter(m => before.missions.get(m.id) !== m.status && ['offered','active'].includes(m.status)).forEach(m => out.push(['미션', `${m.title} · ${MISSION_STATUS[m.status] || m.status}${m.status === 'complete' ? ` · ${m.kind==='professional_goal'?'TP +'+m.reward_tp:'SP +'+m.reward}` : ''}`]));
   if (data.skill_progress.pending && !before.bond) out.push(['인연', '새로운 인연 이벤트가 생겼습니다.']);
   data.reward_growth.history.slice(before.rewards).forEach(e => out.push(['보상', `${e.type} · ${e.success === false ? '실패' : '달성'}${e.tp != null ? ` · ${e.tp} TP` : e.rp != null ? ` · ${e.rp} RP` : ''}`]));
 
@@ -344,7 +344,7 @@ advance = async function () {
   trainingCache = null;
   try { await action('advance', { play_match: true }); } finally { done(); }
   if (data.date === before.date) return;          // 실패(오류 알림은 action이 처리)
-  if(!data.inbox_center){await popup(weekResultHtml(before), 'week');await showNotifications(notifications(before));await showNews(before);}
+  if(!data.inbox_center){await showNotifications(notifications(before));await showNews(before);}
 };
 // 행동(업무·대화 등) 뒤의 알림
 const _action = action;

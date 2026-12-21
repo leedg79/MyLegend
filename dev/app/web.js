@@ -15,7 +15,7 @@
   let worker, seq = 0, ready = false, dirty = false, saving = false;
   let paused = document.hidden, watchdog, pingTimer, recovering = false;
   const waiting = new Map();
-  const hooks = { progress() {}, ready() {}, fatal() {}, needDb() {} };
+  const hooks = { progress() {}, version() {}, ready() {}, fatal() {}, needDb() {} };
   const modeKey = 'legend-dev-autosave', logKey = 'legend-dev-diagnostics';
   const modes = {weekly:'주간 진행 후', realtime:'행동마다', manual:'끄기 · 수동 저장'};
   let mode = 'weekly', events = [];
@@ -122,7 +122,7 @@
     } else if (!hadRequests || !canRecover) hooks.fatal(message);
   }
   function startWorker() {
-    const current = worker = new Worker('app/worker.mjs?v=career1220a-flow1221', {type:'module'});
+    const current = worker = new Worker('app/worker.mjs?v=dev1221-3', {type:'module'});
     worker.onmessage = ev => {
       if (worker !== current) return;
       const m = ev.data;
@@ -146,6 +146,7 @@
         catch { note(w.task,'응답 파싱 실패'); w.reject(new Error('엔진 응답 오류')); }
       }
       else if (m.type === 'progress') hooks.progress(m.msg);
+      else if (m.type === 'version') hooks.version(m.version);
       else if (m.type === 'matchprogress') {
         arm();
         window.dispatchEvent(new CustomEvent('legend-matchprogress', {detail:m}));
