@@ -35,3 +35,26 @@
 .ml-hero{color:#f6d779;font-weight:bold}
 .match-live.ml-report-view .match-live-choices{flex:none;display:flex;flex-wrap:wrap;gap:5px}
 .match-live.ml-report-view .match-live-choices button{flex:1;min-width:70px;min-height:32px}
+
+/* Match feed remains visible behind a compact choice dialog. */
+.ml-feed-title{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.ml-feed{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;display:flex;flex-direction:column;gap:3px}
+.ml-feed-line{display:grid;grid-template-columns:30px minmax(0,1fr);gap:4px;align-items:start;padding:5px 4px;border-left:2px solid #52687c;background:#1b2a3a;font-size:clamp(10px,1.5vw,13px);line-height:1.4;overflow-wrap:anywhere}
+.ml-feed-line small{font-variant-numeric:tabular-nums;color:#a9bdce}
+.ml-feed-line.goal{background:#184638;border-color:#70eabe;color:#acfbd2;font-weight:700;box-shadow:0 0 10px #4fe0a22a}
+.ml-feed-line.conceded{background:#422930;border-color:#f98282;color:#ffd0ce;font-weight:700}
+.ml-feed-line.chance{border-color:#e8bf60;color:#f5d991}
+.ml-feed-line.personal{border-color:#8ebcf8;color:#c5e0ff}
+.ml-feed-controls{display:flex;flex-wrap:wrap;gap:3px;flex:none;padding-top:4px}
+.ml-feed-controls button{flex:1;min-width:0;font-size:10px;min-height:28px;background:#23394c;color:#e3edf7;border:1px solid #52687e;border-radius:4px;padding:3px;white-space:normal}
+.ml-feed-controls button.active{background:#205b47;border-color:#72dbae}
+.ml-choice-overlay{position:absolute;z-index:4;inset:0;display:flex;align-items:center;justify-content:center;background:#07101966;padding:8px;pointer-events:auto}
+.ml-choice-overlay[hidden]{display:none}
+.ml-choice-card{width:min(52%,520px);max-width:100%;max-height:95%;overflow:auto;overflow-x:hidden;padding:10px;border:1px solid #d4b76a;border-radius:8px;background:#192a3c;box-shadow:0 8px 30px #0009}
+.ml-choice-card h3{font-size:14px;margin:0 0 4px;color:#f5d991}
+.ml-choice-card p{font-size:12px;line-height:1.4}
+.ml-choice-card small{font-size:10px}
+.ml-choice-card .match-live-choices{grid-template-columns:1fr;gap:3px;margin-top:5px}
+.ml-choice-card .match-live-choices button{display:flex;justify-content:space-between;align-items:center;gap:5px;padding:5px;text-align:left;font-size:12px;min-height:30px}
+.ml-choice-card .match-live-choices button span{min-width:0;overflow-wrap:anywhere}
+@media(max-width:600px) and (orientation:portrait){.ml-choice-card{width:95%}.ml-grid{grid-template-columns:minmax(0,24fr) minmax(0,46fr) minmax(0,30fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.ml-teamstats{grid-area:1/1/2/2}.ml-analysis{grid-area:2/1/3/2}.ml-threat{display:none!important}.ml-center{grid-area:1/2/3/3}.ml-location{grid-area:1/3/3/4}}

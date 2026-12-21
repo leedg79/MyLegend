@@ -122,7 +122,7 @@
     } else if (!hadRequests || !canRecover) hooks.fatal(message);
   }
   function startWorker() {
-    const current = worker = new Worker('app/worker.mjs?v=finance1222-merged3', {type:'module'});
+    const current = worker = new Worker('app/worker.mjs?v=finance1222-matchlive4', {type:'module'});
     worker.onmessage = ev => {
       if (worker !== current) return;
       const m = ev.data;

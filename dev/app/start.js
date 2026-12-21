@@ -9,7 +9,7 @@ window.legendStart = (function () {
   ];
   const LEAGUE_ORDER = ['ESP1', 'ESP2', 'ENG1', 'ENG2', 'GER1', 'GER2', 'ITA1', 'ITA2', 'FRA1', 'FRA2', 'NED1', 'POR1', 'SCO1', 'TUR1', 'KOR1'];
   let engineState = '엔진 불러오는 중…', engineReady = false, needDb = false;
-  const UI_VERSION = '2026.12.22-1';
+  const UI_VERSION = '2026.12.22-2';
   let engineVersion = '';
   const versionText = () => 'DEV · v' + UI_VERSION + (engineVersion ? ' / 엔진 ' + engineVersion : ' / 엔진 확인 중…');
   let currentSlot = null, options = null, clubs = null;
