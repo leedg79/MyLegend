@@ -42,9 +42,9 @@ def record(w,s,i,kind,text,**extra):
 def dialogue(s,i,mem,kind,message):
     return ('그 제안은 받아들일게.' if '수락' in kind else '지금은 어려울 것 같아.'),'offline'
 
-def choose_dialogue(s,i,m,r,b,week,meeting=False,channel=None):
+def choose_dialogue(s,i,m,r,b,week,meeting=False,channel=None,meeting_topic=None,appointment=None):
     p=s.profile(i)
-    packed=packs.resolve(s,p,r,m,week,b,meeting,channel)
+    packed=packs.resolve(s,p,r,m,week,b,meeting,channel,meeting_topic,appointment)
     if packed:
         text,delta,extra=packed
         before={k:r.get(k,0) for k in delta}
@@ -186,7 +186,7 @@ def act(d,s,week,action,b):
             else:
                 if m['text_week']!=week:change(r,intimacy=.5);m['text_week']=week
                 record(w,s,i,'text','안부 문자에 답장했다.')
-        else:act(d,s,week,'social_call',dict(id=i,choice=b.get('choice','0'),scene=b.get('scene') or de.prompt(s.profile(i),r,m,f'{s.seed}:{week}:{i}')['scene'],pack_token=b.get('pack_token'),pack_follow=b.get('pack_follow')))
+        else:act(d,s,week,'social_call',dict(id=i,choice=b.get('choice','0'),scene=b.get('scene') or de.prompt(s.profile(i),r,m,f'{s.seed}:{week}:{i}')['scene'],pack_token=b.get('pack_token'),pack_follow=b.get('pack_follow'),pack_answers=b.get('pack_answers'),pack_end=b.get('pack_end')))
         e['status']='accepted';return
     if action=='social_bond':
         e=sp.state(d)['pending']
@@ -204,7 +204,7 @@ def act(d,s,week,action,b):
         if s.cash<cost or s.hours_used+hours>6:raise ValueError('시간 또는 비용 부족')
         s.cash-=cost;s.hours_used+=hours
         if cost:s.ledger.append(dict(day=s.day,kind='social_meeting',amount=-cost))
-        text,extra=choose_dialogue(s,i,m,r,b,week,True)
+        text,extra=choose_dialogue(s,i,m,r,b,week,True,meeting_topic=a['topic'],appointment=a['id'])
         record(w,s,i,'meeting',text,mode='offline',topic=a['topic'],**extra);a['status']='complete'
         if a.get('bond'):
             e=a['bond'];p=s.profile(i);chain=CHAINS.get(p['group'])

@@ -215,14 +215,23 @@ def _view(d, light=False):
 # 첫 선택은 원래 엔진(dialogue_engine.resolve)이 관계 변화를 결정하고,
 # 이어지는 두 번째 답변은 talk_rich.close가 정한 작은 보정(±0.5~1.5)만 더한다.
 
-def _dialogue(d, i, channel='call', record=None):
+def _meeting_context(d,i,week,channel,appointment):
+    if channel!='meeting':return None,None
+    if not appointment:return None,None
+    a=next((a for a in _sw.state(d)['appointments'] if a['id']==appointment and a['person']==i and a['week']==week and a['status']=='booked'),None)
+    if not a:raise ValueError('이번 주 진행 가능한 약속이 아닙니다')
+    return a['topic'],a['id']
+
+
+def _dialogue(d, i, channel='call', record=None,appointment=None):
     c = WeeklyCareer(**d['career'])
     s = c.social_state()
     r, m = _sw.person(_sw.state(d), s, i)
     p = s.profile(i)
+    meeting_topic,appointment=_meeting_context(d,i,c.week,channel,appointment)
     if record:
         try:
-            rich=dialogue_pack.prepare(s,p,r,m,c.week,channel,record)
+            rich=dialogue_pack.prepare(s,p,r,m,c.week,channel,record,meeting_topic,appointment)
             if rich:return dict(scene='pack',rich=rich,pack_token=rich['pack_token'])
         except (ValueError,KeyError,TypeError):
             pass  # invalid or ineligible pack record: use existing local dialogue
@@ -236,12 +245,13 @@ def _dialogue(d, i, channel='call', record=None):
 def pack_context(path):
     i,channel=path.split('/',1)[1].split('?',1)[0],_q(path).get('channel','call')
     d=_need_state();c=WeeklyCareer(**d['career']);s=c.social_state();r,m=_sw.person(_sw.state(d),s,i)
-    return _dump(dialogue_pack.context(s,s.profile(i),r,m,c.week,channel))
+    meeting_topic,appointment=_meeting_context(d,i,c.week,channel,_q(path).get('appointment'))
+    return _dump(dialogue_pack.context(s,s.profile(i),r,m,c.week,channel,meeting_topic,appointment))
 
 
 def pack_dialogue(path, raw):
     i=path.split('/',1)[1].split('?',1)[0];channel=_q(path).get('channel','call')
-    return 200,_dump(_dialogue(_need_state(),i,channel,raw))
+    return 200,_dump(_dialogue(_need_state(),i,channel,raw,_q(path).get('appointment')))
 
 def _talk_view(d, c, v):
     v['talk'] = (d.get('talk_rich') or {}).get('pending')
@@ -978,7 +988,7 @@ def get(path):
         if path.startswith('inbox/history'):
             return 200,_dump(unified_inbox.page(_need_state(),max(0,int(_q(path).get('offset',0)))))
         if path.startswith('dialogue/'):
-            return 200, _dump(_dialogue(_need_state(), path.split('/',1)[1].split('?',1)[0], _q(path).get('channel','call')))
+            return 200, _dump(_dialogue(_need_state(), path.split('/',1)[1].split('?',1)[0], _q(path).get('channel','call'),appointment=_q(path).get('appointment')))
         if path.startswith('work/'):
             _,source,ident,kind=path.split('/',3)
             d=_need_state();return 200,_dump(professional_dialogue.preview(d,WeeklyCareer(**d['career']),source,ident,kind))

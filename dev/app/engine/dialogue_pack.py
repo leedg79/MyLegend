@@ -1,5 +1,5 @@
 """Future dialogue-pack boundary. No authored dialogue is bundled here.
-The worker loads one verified body at preview time, never into the career save.
+The worker loads up to three verified bodies per session, never into the career save.
 """
 import hashlib, json, re
 from social import romance_allowed
@@ -10,19 +10,23 @@ ID = re.compile(r'^[A-Za-z0-9_.-]{1,100}$')
 _preview = None
 CATEGORIES = {'daily','interest','job','values','emotions','romance'}
 CHANNELS = {'call','meeting','sms'}
+DEEP={'values','emotions','romance'}
+DEEP_MEET={'dinner','date','family','travel'}
+STOP={'rude','boundary','decline'}
 ATTITUDES = {'neutral','empathy','respect','listen','honesty','responsibility','rude','boundary','decline'}
 
 
-def context(s,p,r,m,week,channel):
+def context(s,p,r,m,week,channel,meeting_topic=None,appointment=None):
     group=p.get('group')
     # The DB's raw specialty is not always a profession (e.g. agent "스페인 시장").
     job={'AGT':'에이전트','TUT':'교사','MOD':'모델','ACT':'배우','SNG':'가수','BIZ':'사업가','WFC':'축구선수'}.get(group,p.get('job'))
     if group=='PLY':job='유스선수' if '-youth-' in p['id'] else '축구선수'
-    return dict(person=p['id'],week=week,day=s.day,channel=channel,age=s.age,npc_age=p.get('age'),group=p.get('group'),job=job,intimacy=r.get('intimacy',0),trust=r.get('trust',0),respect=r.get('respect',0),status=r.get('status'),romantic=romance_allowed(s,p) and not s.story_restricted,story=bool(s.story_restricted),recent=[x['id'] for x in m.get('dialogue_used',[]) if 'id' in x],hobbies=p.get('hobbies') or [],count=m.get('event_count',len(m.get('events',[]))),flags=['player_athlete','player_employed'])
+    return dict(person=p['id'],week=week,day=s.day,channel=channel,meeting_topic=meeting_topic,appointment=appointment,age=s.age,npc_age=p.get('age'),group=p.get('group'),job=job,intimacy=r.get('intimacy',0),trust=r.get('trust',0),respect=r.get('respect',0),status=r.get('status'),romantic=romance_allowed(s,p) and not s.story_restricted,story=bool(s.story_restricted),recent=[x['id'] for x in m.get('dialogue_used',[]) if 'id' in x],hobbies=p.get('hobbies') or [],count=m.get('event_count',len(m.get('events',[]))),flags=['player_athlete']+(['player_employed'] if getattr(s,'current_club','') else []),verified_facts=[])
 
 
 def eligible(meta,ctx):
     if meta.get('category') not in CATEGORIES or ctx['channel'] not in meta.get('channels',[]):return False
+    if meta.get('category') in DEEP and ctx['channel']!='sms' and not (ctx['channel']=='meeting' and ctx.get('meeting_topic') in DEEP_MEET):return False
     if any(k not in ctx.get('flags',[]) for k in meta.get('requires',[])):return False
     if meta.get('draft') or (ctx['story'] and not meta.get('story_safe')):return False
     if meta.get('category')=='romance' and not ctx['romantic']:return False
@@ -49,15 +53,16 @@ def clear():
     _preview=None
 
 
-def prepare(s,p,r,m,week,channel,raw):
-    global _preview
-    clear()
-    if not raw:return None
-    rec=json.loads(raw);meta=rec['meta'];ident=meta['id'];version=rec['version']
-    ctx=context(s,p,r,m,week,channel)
-    if not ID.fullmatch(ident) or not ID.fullmatch(version) or not eligible(meta,ctx):return None
+def speaker_registers(s,p,r):
     style,npc_reg,hero_reg=registers(p,s.age,r.get('intimacy',0),r.get('status',''))
     if p.get('age') is not None and p['age']<s.age and r.get('intimacy',0)<60 and p.get('group')!='FAM':hero_reg='polite'
+    return npc_reg,hero_reg
+
+
+def _body(s,p,r,ctx,rec,greetings_records=None):
+    meta=rec['meta'];ident=meta['id'];version=rec['version'];channel=ctx['channel']
+    if not ID.fullmatch(ident) or not ID.fullmatch(version) or not eligible(meta,ctx):raise ValueError('허용되지 않는 대화')
+    npc_reg,hero_reg=speaker_registers(s,p,r)
     def npc(x):return line(x,npc_reg,channel)
     def hero(x):return line(x,hero_reg,channel)
     choices=rec['choices']; opening=npc(rec['opening'])
@@ -87,7 +92,7 @@ def prepare(s,p,r,m,week,channel,raw):
             if not ID.fullmatch(a['id']) or a['attitude'] not in ATTITUDES:raise ValueError('후속 대화 오류')
             follow_answers.append(dict(id=a['id'],label=hero(a['text']),reaction=npc(a['reaction']),attitude=a['attitude']))
     greetings={}
-    for g in rec.get('greetings',[]):
+    for g in greetings_records if greetings_records is not None else rec.get('greetings',[]):
         phase=g['meta'].get('phase')
         if g['meta']['id'] not in {'call':('GRT_05_001','GRT_13_001'),'sms':('GRT_04_001','GRT_12_001')}.get(channel,()):continue
         greetings[phase]=dict(line=npc(g['opening']),choices=[dict(id=a['id'],label=hero(a['text']),reaction=npc(a['reaction'])) for a in g['choices']])
@@ -102,25 +107,153 @@ def prepare(s,p,r,m,week,channel,raw):
         if not ID.fullmatch(x['id']) or x['id'] in ids:raise ValueError('중복 선택지')
         ids.add(x['id']);attitude=x.get('attitude','neutral')
         if attitude not in ATTITUDES:raise ValueError('대화 태도 태그 오류')
-        matched=chosen['id']==x.get('stance_id') if chosen else None
+        matched=chosen['id']==x.get('stance_id') if chosen and x.get('stance_id') in {a['id'] for a in stances} else None
         reaction=npc(x['reaction'])
-        if chosen:
+        if chosen and attitude not in STOP:
             intro=(rec.get('intro') or {}).get('same_stance' if matched else 'different_stance')
             reaction=(npc(intro) if intro else reaction)+' '+npc(chosen['text'])
         elif rec.get('disclosure'):reaction+=' '+npc(rec['disclosure'])
         answers.append(dict(id=x['id'],label=hero(x['text']),reaction=reaction,stance=x.get('stance'),attitude=attitude,matched=matched))
-    token=hashlib.sha256(json.dumps([ctx['person'],week,ctx['count'],channel,raw],ensure_ascii=False).encode()).hexdigest()[:24]
-    _preview=dict(token=token,ctx=ctx,version=version,id=ident,topic=meta.get('topic',ident),answers=answers,opening=opening,follow=follow_answers)
-    return dict(scene='pack',lines=[opening],choices=[dict(id=x['id'],label=x['label'],reaction=x['reaction']) for x in answers],pack_token=token,followup=dict(question=npc(follow['question']),choices=[dict(id=a['id'],label=a['label']) for a in follow_answers]) if follow else None,greetings=greetings)
+    internal=dict(version=version,id=ident,meta=meta,topic=meta.get('topic',ident),answers=answers,opening=opening,follow=follow_answers)
+    public=dict(id=ident,lines=[opening],choices=[dict(id=x['id'],label=x['label'],reaction=x['reaction'],attitude=x['attitude'],matched=x['matched']) for x in answers],
+        followup=dict(question=npc(follow['question']),choices=[dict(id=a['id'],label=a['label'],reaction=a['reaction'],attitude=a['attitude']) for a in follow_answers]) if follow else None,greetings=greetings)
+    return internal,public
 
 
-def resolve(s,p,r,m,week,body,meeting,channel=None):
+def _choose(rows,seed,salt):
+    if not rows:raise ValueError('대화 연결 대사 누락')
+    n=int(hashlib.sha256(f'{seed}:{salt}'.encode()).hexdigest()[:12],16)
+    return rows[n%len(rows)]
+
+
+def _flow(s,p,r,ctx,bundle,token):
+    if ctx['channel'] not in ('call','meeting'):raise ValueError('대화 흐름 채널 오류')
+    records=bundle['records'];group=bundle['group'];bank=bundle['bank'];seed=bundle['seed']
+    if not isinstance(records,list) or not 1<=len(records)<=3:raise ValueError('대화 주제 수 오류')
+    if len({rec['meta']['id'] for rec in records})!=len(records):raise ValueError('대화 중복')
+    category=group['category']; gids={t['topic']:t for t in group['topics']}
+    edges={frozenset(e) for e in group['related_topic_edges']}
+    metas=[rec['meta'] for rec in records]
+    for j,meta in enumerate(metas):
+        if meta['category']!=category or meta.get('flow_group')!=group['id'] or meta['id'] not in gids[meta['topic']]['record_ids'] or meta['id'] in ctx['recent']:
+            raise ValueError('대화 연결 오류')
+        if j and (meta['topic']!=metas[0]['topic'] if category=='job' else frozenset((meta['topic'],metas[j-1]['topic'])) not in edges or meta['topic'] in [m['topic'] for m in metas[:j]]):
+            raise ValueError('관련 주제 연결 오류')
+    if len({rec['version'] for rec in records})!=1:raise ValueError('대화 버전 오류')
+    npc_reg,hero_reg=speaker_registers(s,p,r)
+    def npc(x):return line(x,npc_reg)
+    def hero(x):return line(x,hero_reg)
+    def pair(x):return dict(npc=npc(x['npc']),player=hero(x['player']))
+    internal=[];public=[]
+    for j,rec in enumerate(records):
+        item,visible=_body(s,p,r,ctx,rec,bundle.get('greetings',[]) if j==0 else [])
+        if j==0:
+            # Actual NPC experiences must be verified. No synthetic visit/event claim.
+            evs=[v for v in bank['conditional_heads'] if v['group_id']==group['id'] and v['first_topic']==item['topic'] and v['requires_verified_fact'] in ctx.get('verified_facts',[])]
+            recall=bundle.get('recall')
+            remembered=next((t for t in group['topics'] if recall and recall in ctx['recent'] and recall in t['record_ids']),None)
+            connected=remembered and (remembered['topic']==item['topic'] or frozenset((remembered['topic'],item['topic'])) in edges)
+            if evs: visible['lead']=pair(_choose(evs,seed,'event'))
+            elif connected:
+                v=pair(_choose([v for v in bank['transition_bank'] if v['kind']=='memory'],seed,'memory'))
+                visible['lead']=v
+            else:
+                lead=_choose([gids[item['topic']],*group['opening_heads']],seed,'head')
+                cue=_choose(bank['player_cues'],seed,'cue')
+                visible['lead']=dict(npc=npc(lead['npc']),player=hero(cue['player']))
+        elif category=='job':
+            choices=[v for v in bank['transition_bank'] if v['kind']=='same_topic']
+            visible['lead']=pair(_choose(choices,seed,f'job:{j}'))
+        else:
+            visible['lead']=dict(npc=npc(gids[item['topic']]['npc']))
+        # Replace only the known generic opinion-check questions, not content-specific ones.
+        if visible['followup'] and rec.get('stances'):
+            q=visible['followup']['question']
+            generic=('그렇게 생각하는데' in q or '이렇게 생각하는데' in q)
+            if generic:
+                options=bank['optional_followup_prompts']
+                visible['followup']['questions']={k:npc(_choose([v for v in options if v['stance_match']==k],seed,f'fu:{j}:{k}')['npc']) for k in ('same','different','any')}
+        internal.append(item);public.append(visible)
+    greetings=public[0].pop('greetings')
+    for v in public[1:]:v.pop('greetings',None)
+    if 'opening' not in greetings:
+        greetings['opening']=dict(line='여보세요? 안녕.' if npc_reg=='casual' else '여보세요? 안녕하세요.',choices=[dict(id='hello',label='안녕.' if hero_reg=='casual' else '안녕하세요.',reaction='응.' if npc_reg=='casual' else '네.')])
+    endings={}
+    for outcome in ('same','mixed','different','light','neutral','cool','early'):
+        close=pair(_choose([v for v in bank['closing_bank'] if v['outcome']==outcome],seed,'end:'+outcome))
+        type_='cool' if outcome=='cool' else 'neutral' if outcome in ('neutral','early') else 'any'
+        farewell=pair(_choose([v for v in bank['fallback_farewells'] if v['channel']==ctx['channel'] and v['outcome']==type_],seed,'bye:'+outcome))
+        endings[outcome]=dict(closing=close,farewell=farewell)
+    return dict(token=token,ctx=ctx,items=internal,endings=endings,version=records[0]['version']),dict(scene='pack',flow=True,pack_token=token,topics=public,greetings=greetings)
+
+
+def prepare(s,p,r,m,week,channel,raw,meeting_topic=None,appointment=None):
+    global _preview
+    clear()
+    if not raw:return None
+    rec=json.loads(raw);ctx=context(s,p,r,m,week,channel,meeting_topic,appointment)
+    token=hashlib.sha256(json.dumps([ctx['person'],week,ctx['count'],channel,appointment,raw],ensure_ascii=False).encode()).hexdigest()[:24]
+    if rec.get('flow_schema')==1:
+        _preview,public=_flow(s,p,r,ctx,rec,token)
+        return public
+    item,public=_body(s,p,r,ctx,rec)
+    _preview=dict(token=token,ctx=ctx,**item)
+    return dict(scene='pack',pack_token=token,**public)
+
+
+def _outcome(results,early=False):
+    if any(x['attitude']=='rude' for x in results):return 'cool'
+    if early or any(x['attitude'] in ('decline','boundary') for x in results):return 'early'
+    matches={x['matched'] for x in results if x['matched'] is not None}
+    if matches=={True}:return 'same'
+    if matches=={False}:return 'different'
+    if matches=={True,False}:return 'mixed'
+    return 'light' if all(x['category']=='daily' for x in results) else 'neutral'
+
+
+def _resolve_flow(s,p,r,m,x,body,meeting,ctx):
+    submitted=body.get('pack_answers');items=x['items']
+    if not isinstance(submitted,list) or not 1<=len(submitted)<=len(items):raise ValueError('대화 주제 응답 오류')
+    results=[]
+    for i,entry in enumerate(submitted):
+        item=items[i]
+        if not isinstance(entry,dict) or entry.get('id')!=item['id'] or not eligible(item['meta'],ctx) or item['id'] in ctx['recent']:
+            raise ValueError('대화 주제 변경 또는 완료')
+        sel=next((a for a in item['answers'] if a['id']==entry.get('choice')),None)
+        if sel is None:raise ValueError('대화 선택 오류')
+        follow=next((a for a in item['follow'] if a['id']==entry.get('follow')),None)
+        if sel['attitude'] in STOP:
+            if entry.get('follow') is not None:raise ValueError('중단된 주제의 후속 선택 오류')
+        elif item['follow'] and not follow:raise ValueError('후속 선택 오류')
+        elif not item['follow'] and entry.get('follow') is not None:raise ValueError('존재하지 않는 후속 선택')
+        attitude=follow['attitude'] if follow else sel['attitude']
+        if attitude in STOP and i!=len(submitted)-1:raise ValueError('대화 중단 이후 응답 오류')
+        results.append(dict(id=item['id'],category=item['meta']['category'],topic=item['topic'],selected=sel,follow=follow,attitude=attitude,matched=sel['matched'],
+          delta=evaluate(p,r,stance=sel['stance'],attitude=attitude,matched=sel['matched'],meeting=meeting,topic=item['topic'])))
+    early=len(results)<len(items)
+    if early and results[-1]['attitude'] not in STOP and body.get('pack_end')!='player_stop':raise ValueError('아직 대화가 끝나지 않았습니다')
+    outcome=_outcome(results,early)
+    # Keep current weekly call/meeting balance: mean of completed topics, not 3x farming.
+    # If rude, preserve the negative result rather than cancelling it with earlier approvals.
+    if outcome=='cool':delta=next(v['delta'] for v in reversed(results) if v['attitude']=='rude')
+    elif results[-1]['attitude'] in ('boundary','decline'):delta=results[-1]['delta']
+    else:
+        delta={k:round(sum(v['delta'].get(k,0) for v in results)/len(results),2) for k in ('intimacy','trust','respect','conflict')}
+        delta={k:v for k,v in delta.items() if v}
+    for v in results:remember(m,s.day,v['id'],v['selected']['id'],v['selected']['stance'],v['attitude'])
+    end=x['endings'][outcome]
+    return end['closing']['npc'],delta,dict(scene='pack',matched=True,pack_version=x['version'],dialogue_id=results[0]['id'],dialogue_ids=[v['id'] for v in results],dialogue_results=[dict(id=v['id'],choice=v['selected']['id'],follow=v['follow']['id'] if v['follow'] else None,agreement=v['matched'],attitude=v['attitude']) for v in results],flow_outcome=outcome,flow_closing_reply=end['closing']['player'],flow_farewell=end['farewell'])
+
+
+def resolve(s,p,r,m,week,body,meeting,channel=None,meeting_topic=None,appointment=None):
     if body.get('scene')!='pack':return None
     x=_preview
     channel=channel or ('meeting' if meeting else 'call')
-    ctx=context(s,p,r,m,week,channel)
-    if not x or body.get('pack_token')!=x['token'] or any(ctx[k]!=x['ctx'][k] for k in ('person','week','count','channel')):
+    ctx=context(s,p,r,m,week,channel,meeting_topic,appointment)
+    if not x or body.get('pack_token')!=x['token'] or any(ctx[k]!=x['ctx'][k] for k in ('person','week','count','channel','meeting_topic','appointment')):
         raise ValueError('대화가 변경되었습니다. 다시 열어 주세요.')
+    if 'items' in x:return _resolve_flow(s,p,r,m,x,body,meeting,ctx)
+    if not eligible(x['meta'],ctx):raise ValueError('현재 허용되지 않는 대화입니다')
     selected=next((a for a in x['answers'] if a['id']==body.get('choice')),None)
     if selected is None:raise ValueError('대화 선택 오류')
     follow_id=body.get('pack_follow')

@@ -4,7 +4,7 @@ const map=new Map();
 const tx=async(name,mode,fn)=>{assert.equal(name,'dialoguePacks');return fn({put:(v,k)=>map.set(k,v),get:k=>({result:map.get(k)}),getAllKeys:()=>({result:[...map.keys()]}),delete:k=>map.delete(k)})?.result;};
 const header={schema_version:1,pack_id:'test-fixture',version:'v1',record_count:5495};
 const line={polite:'synthetic fixture only'};
-const make=(i,category='daily')=>({version:'v1',meta:{id:'TEST_'+i,topic:'synthetic',category,channels:['call']},opening:line,choices:[{id:'1',text:line,reaction:line,attitude:'listen'},{id:'2',text:line,reaction:line,attitude:'boundary'}]});
+const make=(i,category='daily')=>({version:'v1',meta:{id:'TEST_'+i,topic:'synthetic',category,channels:['call','meeting']},opening:line,choices:[{id:'1',text:line,reaction:line,attitude:'listen'},{id:'2',text:line,reaction:line,attitude:'boundary'}]});
 const file=new Blob([JSON.stringify(header)+'\n',...Array.from({length:5495},(_,i)=>JSON.stringify(make(i))+'\n')]);
 const result=await installDialogueFile(file,tx);assert.equal(result.count,5495);
 const ctx={person:'TEST',week:1,count:0,channel:'call',story:false,romantic:false,recent:[],hobbies:[],age:18,npc_age:18};
@@ -14,5 +14,5 @@ await assert.rejects(installDialogueFile(new Blob([JSON.stringify({...header,rec
 assert.equal(map.get('dialogue-v1/active').record_count,5495);
 assert.equal(JSON.parse(await nextDialogue(ctx,tx)).meta.id,first.meta.id);
 const next={...header,record_count:1};await installDialogueFile(new Blob([JSON.stringify(next)+'\n'+JSON.stringify(make(1,'romance'))]),tx);
-assert.equal(await nextDialogue(ctx,tx),null);assert(await nextDialogue({...ctx,romantic:true},tx));
+assert.equal(await nextDialogue(ctx,tx),null);assert.equal(await nextDialogue({...ctx,romantic:true},tx),null);assert(await nextDialogue({...ctx,channel:'meeting',meeting_topic:'dinner',romantic:true},tx));
 assert.equal(map.size,2);console.log('PASS: 5,495 records · recent exclusion · invalid installation rollback · adult gate · previous generation cleanup');

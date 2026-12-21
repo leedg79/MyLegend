@@ -4,7 +4,7 @@
 // 선수 DB(world_real.sqlite)는 공개 저장소에 없고, 사용자가 기기에서 불러온 파일(legend-db / worlddb)을 쓴다.
 import { loadPyodide } from '../vendor/pyodide/pyodide.mjs';
 import { idb, idbAll } from './idb.mjs?v=career1220a';
-import {nextDialogue,clearDialogueCache,workScript} from './dialogue-store.mjs?v=career1220a';
+import {nextDialogue,clearDialogueCache,workScript} from './dialogue-store.mjs?v=career1220a-flow1221';
 
 const SLOT_COUNT = 10;
 const slotKey = n => 'slot-' + n;
@@ -116,7 +116,7 @@ async function boot() {
   py.unpackArchive(new Uint8Array(zip), 'zip', { extractDir: '/app' });
   // Install the DEV source modules before the first Python import.
   await Promise.all(['server','social_world','save_compact','web_bridge','social_progress','dialogue_pack','professional_dialogue','adult_relationships','talk_variety','query_v35','people_world','unified_inbox'].map(async name => {
-    const response = await fetch('engine/' + name + '.py?v=career1220a');
+    const response = await fetch('engine/' + name + '.py?v=career1220a-flow1221');
     if (!response.ok) throw new Error('엔진 모듈을 불러오지 못했습니다 · ' + name);
     py.FS.writeFile('/app/' + name + '.py', new Uint8Array(await response.arrayBuffer()));
   }));

@@ -46,14 +46,14 @@
     generation++;
     if ($('modal').open) $('modal').close();
   }
-  window.branchDialog = async function (id, callback, title = '통화') {
+  window.branchDialog = async function (id, callback, title = '통화', appointment = null) {
     if (busy) return;
     const run = ++generation, send = window[callback];
     talkTitle = title;
-    log = [];
+    log = [];window._packClosing=null;
     show(id, '<p class="muted small">대화 준비 중…</p>');
     let p;
-    try { p = await api('dialogue/' + id + '?channel=' + (title.includes('만남') ? 'meeting' : title.includes('문자') ? 'sms' : 'call')); }
+    try { p = await api('dialogue/' + id + '?channel=' + (title.includes('만남') ? 'meeting' : title.includes('문자') ? 'sms' : 'call')+(appointment?'&appointment='+encodeURIComponent(appointment):'')); }
     catch (e) {
       if (generation === run) { closeTalk(); alert(e.message); }
       return;
@@ -65,6 +65,7 @@
       show(id,btn('안부 답장','smsReply()')+btn('나중에',"$('modal').close()"));return;
     }
     const rich = p.rich;
+    if(p.scene==='pack'&&rich?.flow)return startFlow(id,run,send,p);
     const choices = rich ? rich.choices : p.choices;
     const opening=rich?.greetings?.opening;
     window._packClosing=rich?.greetings?.closing||null;
@@ -98,6 +99,59 @@
     }else topic();
   };
 
+  // Flow sessions are previewed locally, then committed as one action. No per-turn saves.
+  function startFlow(id,run,send,p){
+    const rich=p.rich, topics=rich.topics, answers=[], STOP=new Set(['rude','decline','boundary']);
+    let n=0, nonce=0, sent=false;
+    const valid=step=>!sent&&!busy&&run===generation&&$('modal').open&&step===nonce;
+    const npc=text=>{if(text)log.push({who:'npc',text});};
+    const me=text=>{if(text)log.push({who:'me',text});};
+    const buttons=(choices,fn,step)=>'<div class="talk-choices">'+choices.map(c=>btn(esc(c.label),`${fn}('${c.id}',${step})`)).join('')+'</div>';
+    const commit=async reason=>{
+      if(sent||busy||run!==generation||!$('modal').open||!answers.length)return;
+      sent=true;nonce++;window._talkBefore=data.social_world.last?.id;
+      show(id,'<p class="muted small">대화 마무리 중…</p>');
+      await send(p.scene,null,p.pack_token,null,{pack_answers:answers,pack_end:reason||null});
+    };
+    const complete=(t,c,f)=>{
+      answers.push({id:t.id,choice:c.id,follow:f?.id||null});
+      const attitude=f?.attitude||c.attitude;
+      if(STOP.has(attitude)||n+1>=topics.length)return commit();
+      const step=++nonce;
+      // Keep the response visible, then let the player continue or end naturally.
+      window.flowContinue=token=>{if(!valid(token))return;nonce++;n++;showTopic();};
+      window.flowEnd=token=>{if(!valid(token))return;return commit('player_stop');};
+      show(id,'<div class="talk-choices">'+btn('이야기 계속하기',`flowContinue(${step})`)+btn('오늘은 여기까지',`flowEnd(${step})`,'ghost')+'</div>');
+    };
+    function showTopic(){
+      const t=topics[n];
+      if(t.lead?.player){npc(t.lead.npc);me(t.lead.player);npc(t.lines.join(' '));}
+      else npc([t.lead?.npc,...t.lines].filter(Boolean).join(' '));
+      const step=++nonce;
+      window.flowFirst=(cid,token)=>{
+        if(!valid(token))return;const c=t.choices.find(v=>v.id===cid);if(!c)return;nonce++;
+        me(c.label);
+        if(t.followup&&!STOP.has(c.attitude)){
+          const f=t.followup, mode=c.matched===true?'same':c.matched===false?'different':'any';
+          npc([c.reaction,f.questions?.[mode]||f.question].filter(Boolean).join(' '));
+          const fstep=++nonce;
+          window.flowFollow=(fid,ftoken)=>{
+            if(!valid(ftoken))return;const a=f.choices.find(v=>v.id===fid);if(!a)return;nonce++;
+            me(a.label);npc(a.reaction);return complete(t,c,a);
+          };
+          show(id,buttons(f.choices,'flowFollow',fstep)+btn('취소',"$('modal').close()",'ghost'));
+        }else{npc(c.reaction);return complete(t,c,null);}
+      };
+      show(id,buttons(t.choices,'flowFirst',step)+btn('취소',"$('modal').close()",'ghost'));
+    }
+    const opening=rich.greetings?.opening;
+    if(opening){
+      npc(opening.line);const step=++nonce;
+      window.flowGreeting=(gid,token)=>{if(!valid(token))return;const g=opening.choices.find(v=>v.id===gid);if(!g)return;nonce++;me(g.label);npc(g.reaction);showTopic();};
+      show(id,buttons(opening.choices,'flowGreeting',step)+btn('나중에',"$('modal').close()",'ghost'));
+    }else showTopic();
+  }
+
   // 2) reaction + follow-up question; 3) closing line
   function continueTalk(id) {
     const t = data.talk;
@@ -108,7 +162,12 @@
         const result=Object.entries(delta).map(([k,v])=>labels[k]+' '+(v>0?'+':'')+Number(v).toFixed(1)).join(' · ');
         const footer=(result?'<p class="muted small">'+esc(result)+'</p>':'')+btn('닫기',"$('modal').close()");
         const closing=window._packClosing;window._packClosing=null;
-        if(closing){log.push({who:'npc',text:closing.line});window.packClosing=gid=>{const g=closing.choices.find(x=>x.id===gid);if(!g)return;log.push({who:'me',text:g.label},{who:'npc',text:g.reaction});show(id,footer);};show(id,'<div class="talk-choices">'+closing.choices.map(g=>btn(esc(g.label),`packClosing('${g.id}')`)).join('')+'</div>');}
+        if(last.flow_outcome){
+          if(last.flow_closing_reply)log.push({who:'me',text:last.flow_closing_reply});
+          if(last.flow_farewell?.npc)log.push({who:'npc',text:last.flow_farewell.npc});
+          if(last.flow_farewell?.player)log.push({who:'me',text:last.flow_farewell.player});
+          show(id,footer);
+        }else if(closing){log.push({who:'npc',text:closing.line});window.packClosing=gid=>{const g=closing.choices.find(x=>x.id===gid);if(!g)return;log.push({who:'me',text:g.label},{who:'npc',text:g.reaction});show(id,footer);};show(id,'<div class="talk-choices">'+closing.choices.map(g=>btn(esc(g.label),`packClosing('${g.id}')`)).join('')+'</div>');}
         else show(id, footer); }
       else if ($('modal').open) $('modal').close();
       return;
@@ -149,24 +208,24 @@
     if (last?.person === id && last.id !== previous) dialog(`<h2>${esc(nameOf(id))}</h2>${talkCast(id, "npc", [{who:"npc",text:last.text}])}`);
   };
   window.callDialog = function (id) {
-    window.branchCall = (scene, choice, pack_token, pack_follow) => window.contact(id, 'social_call', { scene, choice, pack_token, pack_follow });
+    window.branchCall = (scene, choice, pack_token, pack_follow, flow) => window.contact(id, 'social_call', { scene, choice, pack_token, pack_follow, ...flow });
     window.branchDialog(id, 'branchCall');
   };
-  window.respondIncoming = async function (eid, scene, choice, pack_token, pack_follow) {
+  window.respondIncoming = async function (eid, scene, choice, pack_token, pack_follow, flow) {
     if (busy) return;
     const previous = data.social_world.last?.id;
     const person = data.social_world.inbox.find(e => e.id === eid)?.person;
     const sms = talkTitle.includes('문자') && $('modal').open;
     if (!scene && !sms && $('modal').open) $('modal').close();
-    if (!person || !await action('social_inbox', { id:eid, decision:'accept', scene, choice, pack_token, pack_follow })) return closeTalk();
+    if (!person || !await action('social_inbox', { id:eid, decision:'accept', scene, choice, pack_token, pack_follow, ...flow })) return closeTalk();
     if (scene || sms) {window._talkBefore=previous;return $('modal').open && continueTalk(person);}
     const e = data.social_world.last;
     if (e && e.id !== previous && e.person === person) dialog(`<p>${esc(e.text)}</p>`);
   };
-  window.finishMeeting = async function (aid, scene, choice, pack_token, pack_follow) {
+  window.finishMeeting = async function (aid, scene, choice, pack_token, pack_follow, flow) {
     if (busy) return;
     const person = data.social_world.appointments.find(a => a.id === aid)?.person;
-    if (!person || !await action('social_complete', { id:aid, scene, choice, pack_token, pack_follow })) return closeTalk();
+    if (!person || !await action('social_complete', { id:aid, scene, choice, pack_token, pack_follow, ...flow })) return closeTalk();
     if ($('modal').open) continueTalk(person);
   };
 
