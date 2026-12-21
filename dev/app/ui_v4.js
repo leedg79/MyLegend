@@ -19,7 +19,8 @@
     const res = await origApi(path, body);
     if (body === undefined && typeof path === 'string' && path.startsWith('club/') && res && res.id) {
       const f = res.finance || {};
-      const fin = f.cash == null ? null : f.cash > 50e6 ? '매우 안정' : f.cash > 15e6 ? '안정' : f.cash > 0 ? '보통' : '불안';
+      const available = f.transfer_budget ?? f.cash;
+      const fin = available == null ? null : (f.cash < 0 || (f.reserve != null && f.cash < f.reserve)) ? '예산 부족' : available > 50e6 ? '매우 안정' : available > 15e6 ? '안정' : available > 0 ? '보통' : '불안';
       const pol = res.policy ? `스카우팅 범위 ${res.policy.scouting_scope} · 위험 회피 ${Math.round(res.policy.risk_aversion)}` : null;
       clubMeta[res.id] = {
         reputation: res.grade || null, finance: fin, policy: pol, balance: money(f.cash),

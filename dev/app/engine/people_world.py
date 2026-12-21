@@ -185,7 +185,7 @@ def _agent_sign(d, c, s, r, mem, p, rng):
     s.contracts['agent'] = p['id']
     m = cm.market_state(d, c)
     rep, _, _ = cm.scouting_for(m, c, c.social_club_id)
-    m['renewal'] = {'club': c.social_club_id, 'options': [cm.terms_for(c, c.social_club_id, rep, 0, x) for x in (.6, .75, .9)]}
+    cm.renewal_offer(d,c,rep)
     sw.change(r, trust=3, intimacy=1)
     return True, '계약', _say(d, p, R['agent_sign'], rng) + ' 구단과 계약 조건부터 정리해 두었어요. 축구 > 계약에서 확인해 주세요.'
 
@@ -210,7 +210,7 @@ def _renewal_talk(d, c, s, r, mem, p, rng):
     if e.contract and base:
         reasons = cm.renewal_reasons(cm.true_score(c.attributes, c.position), base['ovr'], cm.hero_value(d, c, rep), base['value'], e.annual_salary, 0, 0, m['tier'] > base['tier'])
     if not e.contract or e.contract['end_year'] - s.date.year <= 1 or reasons:
-        m['renewal'] = {'club': c.social_club_id, 'options': [cm.terms_for(c, c.social_club_id, rep, 0, x) for x in (.6, .75, .9)]}
+        if not cm.renewal_offer(d,c,rep):return True,'보류','구단에 가용 계약 예산이 없습니다.'
         return True, '제안 확보', _say(d, p, R['renew_ok'], rng)
     return True, '보류', _say(d, p, R['renew_hold'], rng)
 

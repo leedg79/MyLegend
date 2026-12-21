@@ -62,8 +62,14 @@ def club_extra(d, club_id, roster):
             w = npc_market.world(st['seed'], d)
             c = w.clubs.get(club_id)
             if c is not None:
-                finance = dict(revenue=round(c.revenue), cash=round(c.finance.cash), transfer_budget=round(c.finance.transfer_budget),
-                               reserve=round(c.finance.reserve), payroll=round(w.payroll(c)), source='세계 이적 시뮬레이션')
+                out.update(reputation=round(c.rep,1),grade=grade(c.rep),league=c.league)
+                league=c.league
+                a=w.finance_data.get('accounts',{}).get(club_id,{})
+                finance = dict(revenue=round(c.revenue), cash=round(c.finance.cash), transfer_budget=round(c.finance.available()),
+                               reserve=round(c.finance.reserve), payroll=round(w.payroll(c)/52), annual_payroll=round(w.payroll(c)),
+                               forecast=a.get('forecast'), cost_rates=a.get('rates'),
+                               last_settlement=w.finance_data.get('last_settlement',{}).get('clubs',{}).get(club_id),
+                               source='통합 구단 재정')
                 policy = dict(scouting_scope=c.scope, scouting_accuracy=round(c.accuracy, 2), risk_aversion=round(c.aversion, 2))
         except Exception:
             finance = None

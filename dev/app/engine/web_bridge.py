@@ -920,6 +920,7 @@ def new_career_state(body):
         c = WeeklyCareer(**d['career'])
         story_rt.start(d, c, story_mode)
         d['career'] = asdict(c)
+    npc_market.initialize_new(d, c.social_state().date)
     _sync_story_roster(d)
     return d
 
