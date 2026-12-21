@@ -1,9 +1,9 @@
 /* One persistent match dialog; deterministic replay remains in the engine. */
 (() => {
  const original=window.legendApi, labels={width:'측면 활용',dribble:'과감한 돌파',cross:'크로스 중심',short_pass:'짧은 패스',shoot:'적극적인 슈팅',possession:'볼 소유 유지',defense:'수비 지원',free:'자유로운 플레이'}, actions={pass:'패스',shot:'슈팅',cross:'크로스',dribble:'드리블',carry:'볼 운반',clear:'걷어내기'}, zones=['수비 지역','중원','공격 지역','페널티 박스'], lanes=['왼쪽','중앙','오른쪽'];
- let el, fixture, stats={}, lastStats={}, lastMinute=0, seen=0, speed=2, paused=false, skipFeed=false, lastScore=[0,0], matchInfo={}, log=[];
+ let el, fixture, stats={}, lastStats={}, lastMinute=0, seen=0, speed=2, paused=false, skipFeed=false, lastScore=[0,0], matchInfo={}, log=[], mode='normal', appliedMode='normal', choiceCancel=null, phase='preview', energy=null;
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
- function mount(){if(el)return;el=document.createElement('section');el.className='match-live';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.innerHTML='<div class="match-live-panel"><header class="ml-header"></header><div class="ml-grid"><aside class="ml-teamstats"></aside><aside class="ml-analysis"></aside><aside class="ml-threat"></aside><main class="ml-center"></main><aside class="ml-location"></aside></div><div class="ml-effect" hidden></div><div class="ml-choice-overlay" hidden></div></div>';document.body.append(el);}
+ function mount(){if(el)return;el=document.createElement('section');el.className='match-live';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.innerHTML='<div class="match-live-panel"><header class="ml-header"></header><div class="ml-toolbar"></div><div class="ml-grid"><aside class="ml-teamstats"></aside><aside class="ml-analysis"></aside><aside class="ml-threat"></aside><main class="ml-center"></main><aside class="ml-location"></aside><div class="ml-choice-overlay" hidden></div></div><div class="ml-effect" hidden></div></div>';document.body.append(el);}
  const get=s=>el.querySelector(s);
  function location(p){
   const active=p.kind==='choice' && p.zone!=null;
@@ -18,17 +18,35 @@
   return `<div class="ml-zone-direction">공격 방향 ↑</div><div class="ml-zone-map">${cells.join('')}<svg class="ml-field-lines" viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#d1e0d5" stroke-width=".7"><path d="M1 1H99V139H1Z M1 70H99 M22 1V22H78V1 M22 139V118H78V139 M37 1V8H63V1 M37 139V132H63V139"/><ellipse cx="50" cy="70" rx="12" ry="12"/></g></svg></div><div class="ml-zone-legend">${active?'노랑 현재 · 녹색 패스 · 주황 이동':p.kind==='broadcast'?'현재 공격 지역':'개입 장면 대기 중'}</div>`;
  }
  function situation(p){const score=p.score||[],state=score.length===2?(score[0]===score[1]?'동점':score[0]>score[1]?'리드':'열세'):'', opts=[...new Set((p.options||[]).map(o=>actions[o.action]||o.action))];return `${lanes[p.lane]||''} ${zones[p.zone]||''}에서 볼을 처리할 상황입니다. ${state?`현재 ${score.join(':')} ${state}입니다. `:''}${p.counter_phase?'역습 전개 중입니다. ':''}${p.pressure!=null?`상대 압박은 ${p.pressure>=.7?'강함':p.pressure>=.4?'보통':'약함'} 수준입니다. `:''}${p.compact_block?'상대가 밀집 수비 중입니다. ':''}${opts.length?opts.join(' · ')+' 선택이 가능합니다.':''}`; }
- function buttons(items,popup=false){return new Promise(resolve=>{const root=popup?get('.ml-choice-overlay .ml-choice-card'):get('.ml-center');const div=document.createElement('div');div.className='match-live-choices';root.append(div);let done=false;items.forEach(([label,value,hint])=>{const b=document.createElement('button');const txt=document.createElement("span");txt.textContent=label;b.append(txt);if(hint){const note=document.createElement('small');note.className='ml-choice-hint';note.textContent=hint;note.dataset.level=hint.endsWith('높음')?'high':hint.endsWith('낮음')?'low':hint.includes('보통')?'medium':'unknown';b.append(note);}b.onclick=()=>{if(done)return;done=true;div.querySelectorAll('button').forEach(x=>x.disabled=true);if(popup){get('.ml-choice-overlay').hidden=true;get('.ml-choice-overlay').innerHTML='';header(lastMinute,lastScore,'경기 진행');}else root.innerHTML='<p class="ml-running">경기 진행 중…</p>';resolve(value);};div.append(b);});});}
+ function buttons(items,popup=false,allowAuto=false){
+  return new Promise(resolve=>{
+   const root=popup?get('.ml-choice-overlay .ml-choice-card'):get('.ml-center');
+   const div=document.createElement('div');div.className='match-live-choices';root.append(div);let done=false;
+   const finish=value=>{
+    if(done)return;done=true;choiceCancel=null;
+    div.querySelectorAll('button').forEach(x=>x.disabled=true);
+    if(popup){get('.ml-choice-overlay').hidden=true;get('.ml-choice-overlay').innerHTML='';header(lastMinute,lastScore,'경기 진행');get('.ml-feed-state').textContent='경기 진행 중…';}
+    resolve(value);
+   };
+   if(allowAuto)choiceCancel=()=>finish(-1);
+   items.forEach(([label,value,hint])=>{
+    const b=document.createElement('button'),txt=document.createElement('span');txt.textContent=label;b.append(txt);
+    if(hint){const note=document.createElement('small');note.className='ml-choice-hint';note.textContent=hint;note.dataset.level=hint.endsWith('높음')?'high':hint.endsWith('낮음')?'low':hint.includes('보통')?'medium':'unknown';b.append(note);}
+    b.onclick=()=>finish(value);div.append(b);
+   });
+  });
+ }
  async function celebrate(next){for(const [key,label] of [['goals','GOAL!'],['assists','ASSIST!']]){const n=Number(next[key]||0),old=Number(lastStats[key]||0);for(let i=old+1;i<=n;i++){const fx=get('.ml-effect');fx.hidden=false;fx.className='ml-effect '+(key==='assists'?'assist':'goal');fx.textContent=key==='goals'&&i===3?'HAT-TRICK!':label;await wait(1050);fx.hidden=true;}}lastStats={...next};}
- function teamLogo(name){return (typeof clubLogo==='function' ? clubLogo(typeof clubIdOf==='function'?clubIdOf(name):undefined,'logo-xs',name):'')+esc(name);}
+ function teamLogo(name,id){return (typeof clubLogo==='function' ? clubLogo(id||(typeof clubIdOf==='function'?clubIdOf(name):undefined),'logo-xs',name):'')+esc(name);}
  function renderStats(p){
+ const personal=(key)=>p.kind==='result'&&stats[key]==null&&stats.minutes!==0?'—':stats[key]||0;
  const t=p.team_stats||(p.kind==='briefing'?[{},{}]:null), num=(a,k)=>Number(a[k]||0), pct=(a,b)=>b?Math.round(100*a/b):0;
  const rows=[['점유율','possession_seconds'],['슈팅','shots'],['유효슈팅','on_target'],['패스','passes'],['패스 성공률','completed'],['코너킥','corners'],['태클','tackles'],['파울','fouls']];
  get('.ml-teamstats').innerHTML='<h3>팀 경기기록</h3>'+(!t?'<small>기록 제공 없음</small>':rows.map(([label,k])=>{let a=num(t[0],k),b=num(t[1],k),suffix='';if(k==='possession_seconds'){const total=a+b;a=pct(a,total);b=total?100-a:0;suffix='%';}if(k==='completed'){a=pct(a,num(t[0],'passes'));b=pct(b,num(t[1],'passes'));suffix='%';}const share=a+b?a/(a+b):.5;return `<div class="ml-statrow"><div><b>${a}${suffix}</b><span>${label}</span><b>${b}${suffix}</b></div><i><em style="width:${share*100}%"></em></i></div>`;}).join(''));
  const threat=p.threat||[], events=p.xg_events||[], max=Math.max(1,...threat.flat());
  const bars=threat.map((v,i)=>v.map((n,j)=>`<rect x="${i*2}" y="${j?30:30-27*n/max}" width="1.6" height="${27*n/max}" fill="${j?'#cf8b85':'#91b9df'}"/>`).join('')).join('');
  const sums=[0,0];const peak=Math.max(.1,...[0,1].map(j=>events.filter(e=>e[1]===j).reduce((a,e)=>a+e[2],0)));const lines=[0,1].map(j=>{let d='M24 100';for(const [minute,side,xg] of events){if(side!==j)continue;sums[j]+=xg;d+=`H${24+minute*1.7}V${100-90*sums[j]/peak}`;}d+=`H${24+Math.min(90,lastMinute)*1.7}`;return `<path d="${d}" fill="none" stroke="${j?'#cf8b85':'#91b9df'}" stroke-width="1.8"/>`;}).join('');
- get('.ml-threat').innerHTML=`<h3>공격 위협도</h3><svg viewBox="0 0 180 60" preserveAspectRatio="none" class="ml-chart"><path d="M0 30H180" stroke="#53647a"/>${bars}</svg><div class="ml-axis"><span>0′</span><span>45′</span><span>90′</span></div>`; get('.ml-analysis').innerHTML=`<h3>누적 xG ${t?sums.map(x=>x.toFixed(1)).join(' : '):'—'}</h3><svg viewBox="0 0 180 115" preserveAspectRatio="none" class="ml-chart ml-xg"><g fill="#aab9cb" font-size="8">${[0,.5,1].map(v=>`<path d="M24 ${100-90*v}H177" stroke="#53647a" stroke-dasharray="2 3"/><text x="1" y="${103-90*v}">${(peak*v).toFixed(1)}</text>`).join('')}<text x="24" y="112">0′</text><text x="95" y="112">45′</text><text x="163" y="112">90′</text></g>${lines}</svg><h3>개인 경기기록</h3><div class="ml-personstats">${[['골',stats.goals||0],['도움',stats.assists||0],['슈팅',stats.shots||0],['유효',stats.on_target||0],['패스',`${stats.completed||0}/${stats.passes||0}`],['드리블',`${stats.dribble_success||0}/${stats.dribbles||0}`],['태클',`${stats.tackle_success||0}/${stats.tackles||0}`],['평점',p.kind==='result'?(stats.rating_sum??'—'):'—'],['체력',p.energy==null?'—':Math.round(p.energy*100)+'%']].map(([k,v])=>`<div>${k} <b>${v}</b></div>`).join('')}</div>`; const analysis=get('.ml-analysis');const heading=analysis.querySelectorAll('h3')[1];const personal=analysis.querySelector('.ml-personstats');analysis.prepend(heading,personal);
+ get('.ml-threat').innerHTML=!p.threat&&p.kind==='result'?'<h3>공격 위협도</h3><small>기록 미수집</small>':`<h3>공격 위협도</h3><svg viewBox="0 0 180 60" preserveAspectRatio="none" class="ml-chart"><path d="M0 30H180" stroke="#53647a"/>${bars}</svg><div class="ml-axis"><span>0′</span><span>45′</span><span>90′</span></div>`; get('.ml-analysis').innerHTML=`<h3>누적 xG ${p.xg_events?sums.map(x=>x.toFixed(1)).join(' : '):'—'}</h3><svg viewBox="0 0 180 115" preserveAspectRatio="none" class="ml-chart ml-xg"><g fill="#aab9cb" font-size="8">${[0,.5,1].map(v=>`<path d="M24 ${100-90*v}H177" stroke="#53647a" stroke-dasharray="2 3"/><text x="1" y="${103-90*v}">${(peak*v).toFixed(1)}</text>`).join('')}<text x="24" y="112">0′</text><text x="95" y="112">45′</text><text x="163" y="112">90′</text></g>${lines}</svg><h3>개인 경기기록</h3><div class="ml-personstats">${[['골',personal('goals')],['도움',personal('assists')],['슈팅',personal('shots')],['유효',personal('on_target')],['패스',`${personal('completed')}/${personal('passes')}`],['드리블',`${personal('dribble_success')}/${personal('dribbles')}`],['태클',`${personal('tackle_success')}/${personal('tackles')}`],['평점',p.kind==='result'?(stats.rating_sum==null?'—':Number(Number(stats.rating_sum).toFixed(1))):'—'],['체력',energy==null?'—':Math.round(energy*100)+'%']].map(([k,v])=>`<div>${k} <b>${v}</b></div>`).join('')}</div>`; const analysis=get('.ml-analysis');const heading=analysis.querySelectorAll('h3')[1];const personalPanel=analysis.querySelector('.ml-personstats');analysis.prepend(heading,personalPanel);
  }
  function matchCard(p,preview){
   const n=v=>v==null?'—':typeof v==='number'?Number(v.toFixed(1)):esc(v);
@@ -46,26 +64,47 @@
   return `<h2>경기 결과 리포트</h2>${meta}${teams}<div class="ml-report-columns"><section><h3>팀 기록</h3>${teamRows}</section><section><h3>개인 기록</h3>${personal||'<p>기록 미수집</p>'}</section><section><h3>감독 평가</h3>${r?[['전술','tactics'],['판단','judgment'],['실행','execution'],['종합','score']].filter(([k,v])=>r[v]!=null).map(([k,v])=>row(k,r[v])).join(''):'<p>별도 평가 없음</p>'}</section></div>`;
  }
  function resetFixture(p){
-  const id=p.key.split(/:(?:briefing|choice|halftime|result):/)[0];
-  if(id!==fixture){fixture=id;stats={};lastStats={};lastMinute=0;seen=0;log=[];lastScore=[0,0];skipFeed=false;paused=false;matchInfo={};}
-  matchInfo={...matchInfo,...Object.fromEntries(Object.entries(p).filter(([k,v])=>['team','opponent','team_id','opponent_id','selection','lineup'].includes(k)&&v!=null))};
+  const id=p.key.split(/:(?:briefing|choice|broadcast|halftime|result):/)[0];
+  if(id!==fixture){fixture=id;stats={};lastStats={};lastMinute=0;seen=0;log=[];lastScore=[0,0];skipFeed=false;paused=false;matchInfo={};mode=appliedMode='normal';phase='preview';energy=null;choiceCancel=null;}
+  matchInfo={...matchInfo,...Object.fromEntries(Object.entries(p).filter(([k,v])=>['team','opponent','team_id','opponent_id','selection','lineup','scripted','date','competition','home'].includes(k)&&v!=null))};
  }
  function header(minute,score,state='경기 진행'){
   lastMinute=Math.min(90,Math.floor(minute||0));lastScore=score||lastScore;
-  get('.ml-header').innerHTML=`<span>${teamLogo(matchInfo.team||data?.club||'우리 팀')}</span><strong>${lastScore.join(' : ')}</strong><span>${teamLogo(matchInfo.opponent||'상대 팀')}</span><small>${lastMinute}′ · ${esc(state)}</small><progress max="90" value="${lastMinute}"></progress>`;
+  get('.ml-header').innerHTML=`<span>${teamLogo(matchInfo.team||data?.club||'우리 팀',matchInfo.team_id)}</span><strong>${lastScore.join(' : ')}</strong><span>${teamLogo(matchInfo.opponent||'상대 팀',matchInfo.opponent_id)}</span><small>${lastMinute}′ · ${esc(state)}</small><progress max="90" value="${lastMinute}"></progress>`;
+ }
+ const modes={auto:'자동 플레이',highlights:'하이라이트 · 5회',normal:'일반 · 10회',detailed:'상세 · 20회',all:'전체'};
+ function updateToolbar(){
+  const bar=get('.ml-toolbar');
+  if(!bar.children.length){
+   bar.innerHTML='<label class="ml-mode-label">개입 빈도 <select aria-label="개입 빈도">'+Object.entries(modes).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><small class="ml-mode-state"></small><div class="ml-speed-group"><button data-speed="1">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button></div><button data-pause>일시정지</button><button data-skip>중계 스킵</button>';
+   bar.querySelector('select').onchange=e=>{mode=e.target.value;updateToolbar();if(mode==='auto'&&choiceCancel)choiceCancel();};
+   bar.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{speed=+b.dataset.speed;updateToolbar();});
+   bar.querySelector('[data-pause]').onclick=()=>{paused=!paused;if(paused)skipFeed=false;updateToolbar();};
+   bar.querySelector('[data-skip]').onclick=()=>{skipFeed=!skipFeed;paused=false;updateToolbar();};
+  }
+  const disabled=phase==='finished';
+  const select=bar.querySelector('select');
+  select.value=matchInfo.scripted?'auto':mode;
+  select.disabled=disabled||!!matchInfo.scripted;
+  bar.querySelector('.ml-mode-state').textContent=disabled?'경기 종료':matchInfo.scripted?'관전 / 고정 경기':mode!==appliedMode?'다음 진행부터 적용':'';
+  bar.querySelectorAll('[data-speed]').forEach(b=>{b.classList.toggle('active',+b.dataset.speed===speed);b.disabled=disabled;});
+  const pause=bar.querySelector('[data-pause]'),skip=bar.querySelector('[data-skip]');
+  pause.textContent=paused?'재개':'일시정지';pause.classList.toggle('active',paused);pause.disabled=disabled;
+  skip.textContent=skipFeed?'스킵 해제':'중계 스킵';skip.classList.toggle('active',skipFeed);skip.disabled=disabled;
+ }
+ function kickoffView(p){
+  phase='kickoff';el.classList.add('ml-report-view');el.classList.add('ml-kickoff-view');
+  get('.ml-center').innerHTML='<div class="ml-kickoff"><img src="app/sns/stadium.webp" alt="축구 경기장"><div class="ml-kickoff-caption"><p class="ml-report-meta">'+esc(p.date||'')+' · '+esc(typeof compName==='function'?compName(p.competition||''):p.competition||'')+'</p><div class="ml-kickoff-score"><span>'+teamLogo(matchInfo.team||'우리 팀',matchInfo.team_id)+'</span><strong>0 : 0</strong><span>'+teamLogo(matchInfo.opponent||'상대 팀',matchInfo.opponent_id)+'</span></div><h2>경기 시작 준비 중</h2><p>선수들이 그라운드에 입장합니다.</p><div class="ml-loading" role="status" aria-label="경기 계산 중"></div></div></div>';
  }
  function feedView(){
-  el.classList.remove('ml-report-view');
+  phase='live';el.classList.remove('ml-report-view','ml-kickoff-view');
   const c=get('.ml-center');
-  c.innerHTML='<div class="ml-feed-title"><h3>실시간 경기 중계</h3><small class="ml-feed-state"></small></div><div class="ml-feed" role="log" aria-live="polite"></div><div class="ml-feed-controls"><button data-speed="1">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button><button data-pause>일시정지</button><button data-skip>중계 스킵</button></div>';
-  const controls=c.querySelector('.ml-feed-controls');
-  function update(){controls.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('active',+b.dataset.speed===speed));controls.querySelector('[data-pause]').textContent=paused?'재개':'일시정지';}
-  controls.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{speed=+b.dataset.speed;update();});
-  controls.querySelector('[data-pause]').onclick=()=>{paused=!paused;update();};
-  controls.querySelector('[data-skip]').onclick=()=>{skipFeed=true;paused=false;update();};
-  update();
+  if(!get('.ml-feed')){
+   c.innerHTML='<div class="ml-feed-title"><h3>실시간 경기 중계</h3><small class="ml-feed-state"></small></div><div class="ml-feed" role="log" aria-live="polite"></div>';
+   log.forEach(renderLine);
+  }
   get('.ml-feed-state').textContent=matchInfo.selection==='absent'?'미출전 · 관전 중':'경기 중';
-  log.forEach(renderLine);
+  updateToolbar();
  }
  function renderLine(line){const f=get('.ml-feed');if(!f)return;const row=document.createElement('div');row.className='ml-feed-line '+(line.tone||'');const tm=document.createElement('small');tm.textContent=line.minute==null?'—':Math.floor(line.minute)+"′";const msg=document.createElement('span');msg.textContent=line.text;row.append(tm,msg);f.prepend(row);while(f.children.length>30)f.lastChild.remove();}
  function addLine(minute,text,tone){const line={minute,text,tone};log.push(line);if(log.length>30)log.shift();renderLine(line);}
@@ -87,11 +126,10 @@
   const result=e.outcome==='complete'?(e.action==='dribble'?'수비수를 제치고 돌파 성공!':e.action==='carry'?'공을 지키며 전진합니다.':target+'에게 연결됩니다.'):({intercepted:'상대가 공을 가로챕니다.',tackled:'상대 태클에 공을 빼앗깁니다.',lost:'공을 빼앗깁니다.',foul:'상대의 파울입니다.',held:'돌파하지 못하고 공을 지킵니다.'}[e.outcome]||'');
   return [[name+' · '+act+'!',e.manual?'personal':''],[result,e.manual?'personal':'']];
  }
- async function pacing(ms){if(skipFeed)return;while(paused&&!skipFeed)await wait(80);if(!skipFeed)await wait(ms/speed);}
+ async function pacing(ms){let elapsed=0;while(!skipFeed&&elapsed<ms){await wait(40);if(!paused)elapsed+=40*speed;}while(paused&&!skipFeed)await wait(40);}
  async function playFeed(p){
   const entries=p.live_events||[];
-  if(!entries.length&&p.kind==='result'&&!seen&&!p.story_timeline?.length)return;
-  feedView();header(lastMinute,lastScore);get('.ml-location').innerHTML='<h3>경기 위치</h3>'+location({});
+  feedView();header(lastMinute,lastScore);if(!seen)get('.ml-location').innerHTML='<h3>경기 위치</h3>'+location({});
   if(!seen&&lastMinute===0)renderStats({kind:'briefing'});
   for(const e of entries.slice(seen)){
    const lines=describe(e);
@@ -103,46 +141,73 @@
   if(p.story_timeline?.length&&!entries.length){
    for(const e of p.story_timeline){const t=e.event==='goal'?(e.side==='team'?'스토리 경기 · 우리 팀 득점':'스토리 경기 · 상대 득점'):e.event==='substitution'?'스토리 경기 · 교체':null;if(t){addLine(e.minute,t,e.event==='goal'?(e.side==='team'?'goal':'conceded'):'');await pacing(1000);}}
   }
-  if(p.stats)stats=p.stats;
+  if(p.stats)stats=p.stats;if(p.energy!=null)energy=p.energy;
   header(p.minute??lastMinute,p.score||lastScore,p.kind==='choice'?'개입 대기':p.kind==='halftime'?'하프타임':p.kind==='result'?'경기 종료':'경기 진행');
   renderStats(p);
  }
+ function finishView(p){
+  phase='finished';paused=false;updateToolbar();
+  const c=get('.ml-center'), st=p.stats||{},r=p.report;
+  const rows=r?[['전술',r.tactics],['판단',r.judgment],['실행',r.execution],['종합',r.score]].filter(([,v])=>v!=null).map(([k,v])=>'<span>'+k+' <b>'+esc(Number(Number(v).toFixed(1)))+'</b></span>').join(''):'별도 평가 없음';
+  const summary=document.createElement('section');summary.className='ml-finish-summary';
+  summary.innerHTML='<h3>경기 결과 리포트</h3><div class="ml-finish-facts">'+(st.minutes!=null?'출전 '+esc(Number(Number(st.minutes).toFixed(1)))+'분':'출전 기록 미수집')+' · '+(st.rating_sum!=null?'평점 '+esc(Number(Number(st.rating_sum).toFixed(1))):'평점 —')+'</div><h3>감독 평가</h3><div class="ml-finish-facts">'+rows+'</div>';
+  c.prepend(summary);
+  get('.ml-feed-title h3').textContent='경기 중계 기록';
+  get('.ml-feed-state').textContent='경기 종료';
+  if(!p.live_events?.length&&!p.story_timeline?.length)addLine(90,'세부 중계 기록 미수집','');
+  const end=(p.live_events||[]).at(-1);
+  get('.ml-location').innerHTML='<h3>마지막 중계 위치</h3>'+location(end?.zone!=null?{kind:'broadcast',zone:end.side===0?end.zone:3-end.zone,lane:end.side===0?end.lane:2-end.lane}:{});
+ }
  async function present(p){
   mount();resetFixture(p);
-  if(p.kind==='briefing'){el.classList.add('ml-report-view');get('.ml-center').innerHTML=matchCard(p,true);return buttons([['경기 시작',0]]);}
+  if(p.match_mode)appliedMode=p.match_mode;
+  if(p.kind==='briefing'){
+   el.classList.add('ml-report-view');el.classList.remove('ml-kickoff-view');phase='preview';
+   get('.ml-center').innerHTML=matchCard(p,true);
+   const result=await buttons([['경기 시작',0]]);
+   kickoffView(p);
+   // Ensure the image/status can paint before initiating the next worker request.
+   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+   return result;
+  }
   await playFeed(p);
-  if(p.stats)stats=p.stats;
   if(p.kind==='result'){
-   if((p.live_events||[]).length||p.story_timeline?.length){addLine(90,'경기 종료', 'personal');await pacing(800);}
-   el.classList.add('ml-report-view');get('.ml-center').innerHTML=matchCard(p,false)+(!p.live_events?.length&&!p.story_timeline?.length?'<p class="ml-report-meta">간이 경기 · 세부 상황 미수집</p>':'');
-   if(!p.scripted)await celebrate(stats);
-   return buttons([['다음으로',0]]);
+   if((p.live_events||[]).length||p.story_timeline?.length){addLine(90,'경기 종료','personal');await pacing(800);}
+   finishView(p);
+   if(!p.scripted&&!skipFeed)await celebrate(stats);
+   const result=await buttons([['다음으로',0]]);
+   header(p.minute??90,p.score||lastScore,'결과 반영 중');
+   get('.ml-feed-state').textContent='경기 결과 및 시즌 기록 반영 중…';
+   return result;
   }
-  if(!get('.ml-feed'))feedView();
-  header(p.minute??lastMinute,p.score||lastScore,p.kind==='choice'?'개입 대기':'하프타임');renderStats(p);
-  get('.ml-location').innerHTML='<h3>현재 플레이 위치</h3>'+location(p);
-  await celebrate(stats);
+  header(p.minute??lastMinute,p.score||lastScore,p.kind==='choice'?'개입 대기':p.kind==='halftime'?'하프타임':'경기 진행');
+  if(p.zone!=null)get('.ml-location').innerHTML='<h3>현재 플레이 위치</h3>'+location(p);
+  if(!skipFeed)await celebrate(stats);else lastStats={...stats};
+  if(p.kind==='broadcast'){
+   get('.ml-feed-state').textContent='경기 진행 중…';
+   await pacing(350);
+   return 0;
+  }
   if(p.kind==='choice'){
+   // Cancel an unplayed manual choice if automatic play was selected during the feed.
+   if(mode==='auto'){header(lastMinute,lastScore,'경기 진행');return -1;}
    const overlay=get('.ml-choice-overlay');overlay.hidden=false;
-   overlay.innerHTML='<div class="ml-choice-card" role="dialog" aria-modal="true"><h3>플레이어 개입 · '+lastMinute+'분</h3><p>'+esc(situation(p))+'</p><small>감독 지시: '+(p.instructions||[]).map(x=>esc(labels[x]||x)).join(' · ')+'</small></div>';
-   return buttons(p.options.map((o,i)=>{const target=p.lineup?.[o.target];return [`${i+1}. ${actions[o.action]||o.action} · ${zones[o.zone]||''} ${lanes[o.lane]||''}${o.target==null?'':` · ${target?.name||'이름 미등록'}${target?.position?' ('+target.position+')':''}`}`,i,o.hint];}),true);
+   overlay.innerHTML='<div class="ml-choice-card" role="dialog" aria-label="플레이어 개입"><h3>플레이어 개입 · '+lastMinute+'분</h3><p>'+esc(situation(p))+'</p><small>감독 지시: '+(p.instructions||[]).map(x=>esc(labels[x]||x)).join(' · ')+'</small></div>';
+   return buttons(p.options.map((o,i)=>{const target=p.lineup?.[o.target];return [`${i+1}. ${actions[o.action]||o.action} · ${zones[o.zone]||''} ${lanes[o.lane]||''}${o.target==null?'':` · ${target?.name||'이름 미등록'}${target?.position?' ('+target.position+')':''}`}`,i,o.hint];}),true,true);
   }
-  const overlay=get('.ml-choice-overlay');overlay.hidden=false;overlay.innerHTML='<div class="ml-choice-card" role="dialog" aria-modal="true"><h3>하프타임 감독 지시</h3><p>'+(p.instructions||[]).map(x=>esc(labels[x]||x)).join(' · ')+'</p></div>';
+  const overlay=get('.ml-choice-overlay');overlay.hidden=false;overlay.innerHTML='<div class="ml-choice-card" role="dialog" aria-label="하프타임 감독 지시"><h3>하프타임 감독 지시</h3><p>'+(p.instructions||[]).map(x=>esc(labels[x]||x)).join(' · ')+'</p></div>';
   return buttons([['계속',0]],true);
  }
  window.legendApi=async(path,body)=>{
   if(path!=='advance'||!body||body.play_match!==true)return original(path,body);
-  const answers=[];let mode='normal',modeChosen=false;
+  const answers=[];
   try{
    while(true){
-    const result=await original(path,{...body,match_mode:mode,match_answers:answers});
+    // Keep the initial mode fixed; changes are recorded at replay boundaries.
+    const result=await original(path,{...body,match_mode:'normal',match_answers:answers});
     if(!result.match_pending)return result;
-    const p=result.match_pending;
-    if(!modeChosen&&p.kind==='briefing'&&!p.scripted){
-     mount();resetFixture(p);el.classList.add('ml-report-view');get('.ml-center').innerHTML=matchCard(p,true)+'<h3>경기 진행 방식 선택 · 경기 시작</h3>';
-     mode=await buttons([['일반 · 10회','normal'],['자동','auto'],['하이라이트 · 5회','highlights'],['상세 · 20회','detailed'],['전체','all']]);
-     modeChosen=true;answers.push({key:p.key,choice:0});
-    }else answers.push({key:p.key,choice:await present(p)});
+    const p=result.match_pending,choice=await present(p);
+    answers.push({key:p.key,choice,...(!matchInfo.scripted&&p.kind!=='result'?{next_mode:mode}:{})});
    }
   }finally{el?.remove();el=null;fixture=null;}
  };

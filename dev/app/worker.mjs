@@ -119,11 +119,14 @@ async function boot() {
   // Report the version attached to the archive loaded by this worker.
   postMessage({ type: 'version', version: ver });
   // Install the DEV source modules before the first Python import.
-  await Promise.all(['server','social_world','save_compact','web_bridge','social_progress','dialogue_pack','professional_dialogue','adult_relationships','talk_variety','query_v35','people_world','unified_inbox'].map(async name => {
+  await Promise.all(['server','social_world','save_compact','web_bridge','social_progress','dialogue_pack','professional_dialogue','adult_relationships','talk_variety','query_v35','people_world','unified_inbox','match_session'].map(async name => {
     const response = await fetch('engine/' + name + '.py?v=' + encodeURIComponent(ver));
     if (!response.ok) throw new Error('엔진 모듈을 불러오지 못했습니다 · ' + name);
     py.FS.writeFile('/app/' + name + '.py', new Uint8Array(await response.arrayBuffer()));
   }));
+  const matchEngine = await fetch('engine/possession_engine.py?v=' + encodeURIComponent(ver));
+  if (!matchEngine.ok) throw new Error('경기 엔진을 불러오지 못했습니다');
+  py.FS.writeFile('/app/v44/engine/engine.py', new Uint8Array(await matchEngine.arrayBuffer()));
   progress('선수 DB 확인 중…');
   const world = await waitForWorldDb();
   progress('엔진 설치 중…');
