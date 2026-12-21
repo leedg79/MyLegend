@@ -65,6 +65,7 @@
       show(id,btn('안부 답장','smsReply()')+btn('나중에',"$('modal').close()"));return;
     }
     const rich = p.rich;
+    if(p.scene==='pack'&&rich?.flow&&rich.conversation_revision===2)return startChat2(id,run,send,p);
     if(p.scene==='pack'&&rich?.flow)return startFlow(id,run,send,p);
     const choices = rich ? rich.choices : p.choices;
     const opening=rich?.greetings?.opening;
@@ -98,6 +99,73 @@
       show(id,'<div class="talk-choices">'+opening.choices.map(g=>btn(esc(g.label),`packGreeting('${g.id}')`)).join('')+'</div>'+btn('나중에',"$('modal').close()",'ghost'));
     }else topic();
   };
+
+  // Conversation revision 2: automatic alternating dialogue; pause only for a meaningful decision.
+  // A sequence token guards delayed rendering, dismissals and double clicks. Never save per message.
+  async function startChat2(id,run,send,p){
+    const rich=p.rich,topics=rich.topics,answers=[],STOP=new Set(['rude','decline','boundary']);
+    let n=0,nonce=0,sent=false,instant=false,pending=false;
+    const valid=step=>!sent&&!busy&&run===generation&&$('modal').open&&step===nonce;
+    const append=(who,text)=>{if(text)log.push({who,text});};
+    const options=(rows,fn,step)=>'<div class="talk-choices">'+rows.map(c=>btn(esc(c.label),`${fn}('${c.id}',${step})`)).join('')+'</div>';
+    async function commit(reason){
+      if(sent||busy||run!==generation||!$('modal').open||!answers.length)return;
+      sent=true;nonce++;window._talkBefore=data.social_world.last?.id;
+      show(id,'<p class="muted small">대화 마무리 중…</p>');
+      await send(p.scene,null,p.pack_token,null,{pack_answers:answers,pack_end:reason||null});
+    }
+    function stopControl(step){
+      window.chat2Stop=token=>{if(!valid(token))return;if(answers.length&&!pending)return commit('player_stop');closeTalk();};
+      return btn(answers.length&&!pending?'오늘은 여기까지':'대화 취소',`chat2Stop(${step})`,'ghost');
+    }
+    async function play(rows){
+      const step=++nonce;
+      window.chat2Instant=token=>{if(valid(token))instant=true;};
+      for(const t of rows||[]){
+        if(!valid(step))return false;
+        append(t.who,t.text);
+        show(id,'<p class="muted small" aria-live="polite">대화 중…</p><div class="talk-choices">'+(!instant?btn('대사 바로 보기',`chat2Instant(${step})`,'ghost'):'')+stopControl(step)+'</div>');
+        // Short, length-aware pacing; fast mode keeps the whole transcript without extra clicks.
+        if(!instant)await new Promise(resolve=>setTimeout(resolve,Math.max(280,Math.min(820,220+String(t.text||'').length*8))));
+      }
+      return valid(step);
+    }
+    async function complete(t,c,f){
+      answers.push({id:t.id,choice:c.id,follow:f?.id||null});pending=false;
+      if(STOP.has(f?.attitude||c.attitude))return commit();
+      if(!await play(c.chat_after))return;
+      if(n+1>=topics.length)return commit();
+      n++;
+      return showTopic();
+    }
+    async function showTopic(){
+      const t=topics[n];
+      // Thematic scene is dialogue, not a question. Keep the actual decision at the end.
+      if(!await play([...(t.chat_before||[]),{who:'npc',text:t.lines.join(' ')}]))return;
+      const step=++nonce;
+      window.chat2First=async(cid,token)=>{
+        if(!valid(token))return;
+        const c=t.choices.find(v=>v.id===cid);if(!c)return;
+        nonce++;pending=true;
+        append('me',c.label);
+        if(!await play([{who:'npc',text:c.reaction}]))return;
+        if(t.followup&&t.follow_for?.includes(c.id)&&!STOP.has(c.attitude)){
+          const f=t.followup;
+          if(!await play([{who:'npc',text:f.question}]))return;
+          const fstep=++nonce;
+          window.chat2Follow=async(fid,ftoken)=>{
+            if(!valid(ftoken))return;const a=f.choices.find(v=>v.id===fid);if(!a)return;
+            nonce++;append('me',a.label);
+            if(!await play([{who:'npc',text:a.reaction}]))return;
+            return complete(t,c,a);
+          };
+          show(id,options(f.choices,'chat2Follow',fstep)+stopControl(fstep));
+        }else return complete(t,c,null);
+      };
+      show(id,options(t.choices,'chat2First',step)+stopControl(step));
+    }
+    if(await play(rich.prelude||[]))return showTopic();
+  }
 
   // Flow sessions are previewed locally, then committed as one action. No per-turn saves.
   function startFlow(id,run,send,p){

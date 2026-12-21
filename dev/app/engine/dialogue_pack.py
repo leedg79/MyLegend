@@ -145,6 +145,19 @@ def _flow(s,p,r,ctx,bundle,token):
     def hero(x):return line(x,hero_reg)
     def pair(x):return dict(npc=npc(x['npc']),player=hero(x['player']))
     internal=[];public=[]
+    conversation=bundle.get('conversation_revision')==2
+    chat_bank=bank.get('conversation') if conversation else None
+    chat_group=group.get('conversation') if conversation else None
+    if conversation and (not chat_bank or not chat_group or chat_bank.get('revision')!=2 or chat_group.get('revision')!=2):
+        raise ValueError('잡담 데이터가 없습니다')
+    def turns(scene):
+        return [dict(who=t['who'],text=(npc if t['who']=='npc' else hero)(t['text'])) for t in scene['turns']]
+    def bucket(answer):
+        return 'same' if answer['matched'] is True else 'different' if answer['matched'] is False else 'any'
+    prelude=[]
+    if conversation:
+        available=list(chat_group['scenes'])
+        prelude=turns(_choose(chat_bank['warmups'][ctx['channel']],seed,'warmup'))
     for j,rec in enumerate(records):
         item,visible=_body(s,p,r,ctx,rec,bundle.get('greetings',[]) if j==0 else [])
         if j==0:
@@ -173,6 +186,57 @@ def _flow(s,p,r,ctx,bundle,token):
             if generic:
                 options=bank['optional_followup_prompts']
                 visible['followup']['questions']={k:npc(_choose([v for v in options if v['stance_match']==k],seed,f'fu:{j}:{k}')['npc']) for k in ('same','different','any')}
+        if conversation:
+            # Each themed exchange is authored as alternating NPC/player speech.
+            # Prefer a concrete anecdote at the opening, without reusing a scene in this call.
+            anecdotal=[v for v in available if v.get('style')=='anecdote']
+            candidates=anecdotal if j==0 and seed%3!=0 and anecdotal else available
+            if not candidates:raise ValueError('잡담 장면 부족')
+            scene=_choose(candidates,seed,f'chat:{j}')
+            available.remove(scene)
+            visible['chat_id']=scene['id']
+            visible['chat_before']=turns(scene)
+            # Retain real memory callbacks, but do not manufacture game-state events.
+            if j==0 and connected and visible.get('lead',{}).get('player'):
+                prelude.extend([dict(who='npc',text=visible['lead']['npc']),dict(who='me',text=visible['lead']['player'])])
+            # The existing exact-topic lead grounds the authored body question in the scene.
+            # It is spoken in the same bubble as the question, not a separate interview prompt.
+            visible['lines']=[npc(gids[item['topic']]['npc'])]+visible['lines']
+            visible.pop('lead',None)
+            # One normal decision per topic. A final, genuinely different deep opinion
+            # can optionally invite a meaningful response, rather than repeating a survey.
+            follow_for=[]
+            if j==len(records)-1 and visible['followup'] and category in DEEP:
+                follow_for=[a['id'] for a in item['answers'] if a['matched'] is False and a['attitude'] not in STOP]
+            item['follow_for']=follow_for
+            visible['follow_for']=follow_for
+            if follow_for:
+                visible['followup']['question']=npc(chat_bank['disagreement']['npc'])
+                visible['followup'].pop('questions',None)
+            else:
+                item['follow']=[]
+                visible['followup']=None
+            # Keep a real non-consenting/dismissive choice. A courteous boundary on
+            # earlier topics, a deliberately rude response on the last topic.
+            if len(item['answers'])<4:
+                attitude='rude' if j==len(records)-1 else 'boundary'
+                extra=chat_bank[attitude]
+                a=dict(id='chat2_'+attitude,label=hero(extra['label']),reaction=npc(extra['reaction']),stance=None,attitude=attitude,matched=None)
+                item['answers'].append(a)
+                visible['choices'].append({key:a[key] for key in ('id','label','reaction','attitude','matched')})
+            for a,v in zip(item['answers'],visible['choices']):
+                attitude=a['attitude']
+                if attitude in STOP:
+                    v['chat_after']=[]
+                    continue
+                k=bucket(a)
+                v['chat_after']=turns(_choose(chat_bank['replies'][k],seed,f'reply:{j}:{k}'))
+                v['chat_after'][-1]['text']=npc(_choose(chat_group['after'],seed,f'tail:{j}:{k}'))
+                # A respectful acknowledgment of a different view is actually displayed,
+                # so existing trust/respect weighting still has an opportunity to apply.
+                a['auto_attitude']='listen' if attitude=='neutral' and k=='different' else attitude
+                if j+1<len(records):
+                    v['chat_after']+=turns(_choose(chat_bank['transitions'][k],seed,f'transition:{j}:{k}'))
         internal.append(item);public.append(visible)
     greetings=public[0].pop('greetings')
     for v in public[1:]:v.pop('greetings',None)
@@ -184,7 +248,10 @@ def _flow(s,p,r,ctx,bundle,token):
         type_='cool' if outcome=='cool' else 'neutral' if outcome in ('neutral','early') else 'any'
         farewell=pair(_choose([v for v in bank['fallback_farewells'] if v['channel']==ctx['channel'] and v['outcome']==type_],seed,'bye:'+outcome))
         endings[outcome]=dict(closing=close,farewell=farewell)
-    return dict(token=token,ctx=ctx,items=internal,endings=endings,version=records[0]['version']),dict(scene='pack',flow=True,pack_token=token,topics=public,greetings=greetings)
+    private=dict(token=token,ctx=ctx,items=internal,endings=endings,version=records[0]['version'])
+    visible=dict(scene='pack',flow=True,pack_token=token,topics=public,greetings=greetings)
+    if conversation:visible.update(conversation_revision=2,prelude=prelude)
+    return private,visible
 
 
 def prepare(s,p,r,m,week,channel,raw,meeting_topic=None,appointment=None):
@@ -224,9 +291,11 @@ def _resolve_flow(s,p,r,m,x,body,meeting,ctx):
         follow=next((a for a in item['follow'] if a['id']==entry.get('follow')),None)
         if sel['attitude'] in STOP:
             if entry.get('follow') is not None:raise ValueError('중단된 주제의 후속 선택 오류')
-        elif item['follow'] and not follow:raise ValueError('후속 선택 오류')
-        elif not item['follow'] and entry.get('follow') is not None:raise ValueError('존재하지 않는 후속 선택')
-        attitude=follow['attitude'] if follow else sel['attitude']
+        else:
+            follow_required=sel['id'] in item['follow_for'] if 'follow_for' in item else bool(item['follow'])
+            if follow_required and not follow:raise ValueError('후속 선택 오류')
+            if not follow_required and entry.get('follow') is not None:raise ValueError('존재하지 않는 후속 선택')
+        attitude=follow['attitude'] if follow else sel.get('auto_attitude',sel['attitude'])
         if attitude in STOP and i!=len(submitted)-1:raise ValueError('대화 중단 이후 응답 오류')
         results.append(dict(id=item['id'],category=item['meta']['category'],topic=item['topic'],selected=sel,follow=follow,attitude=attitude,matched=sel['matched'],
           delta=evaluate(p,r,stance=sel['stance'],attitude=attitude,matched=sel['matched'],meeting=meeting,topic=item['topic'])))

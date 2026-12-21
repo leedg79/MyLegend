@@ -122,7 +122,7 @@
     } else if (!hadRequests || !canRecover) hooks.fatal(message);
   }
   function startWorker() {
-    const current = worker = new Worker('app/worker.mjs?v=finance1222-matchlive4', {type:'module'});
+    const current = worker = new Worker('app/worker.mjs?v=finance1222-matchlive4-chat2', {type:'module'});
     worker.onmessage = ev => {
       if (worker !== current) return;
       const m = ev.data;
@@ -216,7 +216,7 @@
   window.legendDialoguePack = {async status(){const p=await tx('dialoguePacks','readonly',s=>s.get('dialogue-v1/active'));return p?{version:p.version,count:p.dialogue_count??p.record_count}:null;},async importFile(file) {
     if(importingDialogue)throw new Error('이미 대화팩을 설치 중입니다.');
     importingDialogue=true;
-    try {const module=await import('./dialogue-store.mjs?v=career1220a-flow1221');return await module.installDialogueFile(file,tx);}
+    try {const module=await import('./dialogue-store.mjs?v=finance1222-matchlive4-chat2');return await module.installDialogueFile(file,tx);}
     finally {importingDialogue=false;}
   }};
   window.legendApi = (path, body) => body === undefined ? call('get', { path }) : call('post', { path, body: JSON.stringify(body) });

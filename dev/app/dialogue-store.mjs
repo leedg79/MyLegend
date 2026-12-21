@@ -14,9 +14,23 @@ const FLOW_KINDS=new Set(['group','bank']);
 const OUTCOMES=['same','mixed','different','light','neutral','cool','early'];
 const flowGroupId=x=>typeof x==='string'&&/^[A-Z][0-9]{2}$/.test(x);
 const validPair=x=>x&&typeof x.id==='string'&&ID.test(x.id)&&validLine(x.npc)&&validLine(x.player);
+const validScene=(v,min,max)=>v&&typeof v.id==='string'&&ID.test(v.id)&&Array.isArray(v.turns)&&v.turns.length>=min&&v.turns.length<=max&&v.turns.every((t,i)=>['npc','me'].includes(t.who)&&validLine(t.text)&&(i===0||t.who!==v.turns[i-1].who));
+const validScenes=(rows,min,max,size)=>Array.isArray(rows)&&rows.length>=size&&rows.length<=24&&new Set(rows.map(v=>v?.id)).size===rows.length&&rows.every(v=>validScene(v,min,max));
+const validBuckets=(obj,keys,min,max,size)=>obj&&keys.every(k=>validScenes(obj[k],min,max,size));
+function validateConversation(x,kind){
+  if(x===undefined)return;
+  if(!x||x.revision!==2)throw new Error('잡담 대화 버전 오류');
+  if(kind==='group'){
+    if(!validScenes(x.scenes,4,6,3)||!x.scenes.some(v=>v.style==='anecdote')||!Array.isArray(x.after)||x.after.length<2||x.after.length>8||!x.after.every(t=>validLine(t)))throw new Error('주제별 잡담 데이터 오류');
+  }else if(!validBuckets(x.warmups,['call','meeting'],3,5,3)||!validBuckets(x.replies,['same','different','any'],2,4,3)||
+      !validBuckets(x.transitions,['same','different','any'],1,2,3)||!validLine(x.boundary?.label)||!validLine(x.boundary?.reaction)||!validLine(x.rude?.label)||!validLine(x.rude?.reaction)||!validLine(x.disagreement?.npc)){
+    throw new Error('잡담 공용 대화 데이터 오류');
+  }
+}
 function validateFlow(r,version){
   const m=r.meta, x=r.payload;
   if(r.version!==version||!validateMeta(m)||!FLOW_KINDS.has(m.flow_kind)||!x||typeof x!=='object')throw new Error('대화 흐름 규격 오류');
+  validateConversation(x.conversation,m.flow_kind);
   if(m.flow_kind==='group'){
     if(!flowGroupId(x.id)||m.id!=='FLOW_'+x.id||!categories.has(x.category)||['flow','work','greeting'].includes(x.category)||!Array.isArray(x.topics)||!x.topics.length||x.topics.length>32||
       !x.topics.every(t=>ID.test(t.id)&&typeof t.topic==='string'&&validLine(t.npc)&&Array.isArray(t.record_ids)&&t.record_ids.length>0&&t.record_ids.length<=150&&t.record_ids.every(i=>typeof i==='string'&&ID.test(i)))||
@@ -45,19 +59,19 @@ const digest = async text => Array.from(new Uint8Array(await crypto.subtle.diges
 export async function installDialogueFile(file, tx) {
   if (!file || file.size>64*1024*1024) throw new Error('대화팩은 최대 64MB입니다.');
   const gen=crypto.randomUUID(), base=PREFIX+gen+'/';
-  let header=null,index=[],ids=new Set(),batch=[],remaining='',count=0,flowGroups=new Map(),flowBank=false;
+  let header=null,index=[],ids=new Set(),batch=[],remaining='',count=0,flowGroups=new Map(),flowBank=null;
   const flush=async()=>{ if(!batch.length)return; const rows=batch; batch=[]; await tx('dialoguePacks','readwrite',s=>{for(const [key,text] of rows)s.put(text,key);}); };
   const remove=async generation=>{if(!generation)return; const keys=await tx('dialoguePacks','readonly',s=>s.getAllKeys()); const prefix=PREFIX+generation+'/'; await tx('dialoguePacks','readwrite',s=>{for(const k of keys)if(typeof k==='string'&&k.startsWith(prefix))s.delete(k);});};
   const accept=async raw=>{
     if(!raw.trim())return;
     if(raw.length>65536)throw new Error('대화 레코드 크기 오류');
     const r=JSON.parse(raw);
-    if(!header){if(r.schema_version!==1 || typeof r.pack_id!=='string' || !ID.test(r.pack_id) || typeof r.version!=='string' || !ID.test(r.version) || !Number.isInteger(r.record_count) || r.record_count<1 || r.record_count>10000)throw new Error('대화팩 헤더 오류');header=r;return;}
+    if(!header){if(r.schema_version!==1 || typeof r.pack_id!=='string' || !ID.test(r.pack_id) || typeof r.version!=='string' || !ID.test(r.version) || !Number.isInteger(r.record_count) || r.record_count<1 || r.record_count>10000)throw new Error('대화팩 헤더 오류');if(r.conversation_revision!==undefined&&(r.conversation_revision!==2||r.flow_schema!==1))throw new Error('잡담 대화팩 버전 오류');header=r;return;}
     validateRecord(r,header.version);
     if(r.meta.category==='flow'){
       if(header.flow_schema!==1)throw new Error('대화 흐름 버전 오류');
       if(r.meta.flow_kind==='group')flowGroups.set(r.payload.id,r.payload);
-      else flowBank=true;
+      else flowBank=r.payload;
     }
     if(ids.has(r.meta.id)||++count>header.record_count)throw new Error('중복 대화 ID 또는 개수 오류');ids.add(r.meta.id);
     const checksum=await digest(raw);index.push({...r.meta,checksum});batch.push([base+r.meta.id,raw]);if(batch.length>=50) await flush();
@@ -69,6 +83,8 @@ export async function installDialogueFile(file, tx) {
     const bodyIndex=index.filter(m=>m.category!=='flow'), byId=new Map(bodyIndex.map(m=>[m.id,m]));
     if(header.flow_schema===1){
       const mapped=new Set();
+      if(header.conversation_revision===2&&(!flowBank?.conversation||[...flowGroups.values()].some(g=>g.conversation?.revision!==2)))throw new Error('잡담 대사 누락');
+      if(header.conversation_revision!==2&&(flowBank?.conversation||[...flowGroups.values()].some(g=>g.conversation)))throw new Error('잡담 대화팩 헤더 오류');
       if(!flowBank||!flowGroups.size||header.dialogue_count!==bodyIndex.length)throw new Error('대화 흐름 누락');
       for(const g of flowGroups.values())for(const t of g.topics)for(const id of t.record_ids){
         const m=byId.get(id);
@@ -80,7 +96,7 @@ export async function installDialogueFile(file, tx) {
     await flush();
     const previous=await tx('dialoguePacks','readonly',s=>s.get(ACTIVE));
     // Only publish after every record has been validated and committed.
-    await tx('dialoguePacks','readwrite',s=>s.put({gen,pack_id:header.pack_id,version:header.version,index,record_count:count,dialogue_count:bodyIndex.length,flow_schema:header.flow_schema||0,schema_version:1},ACTIVE));
+    await tx('dialoguePacks','readwrite',s=>s.put({gen,pack_id:header.pack_id,version:header.version,index,record_count:count,dialogue_count:bodyIndex.length,flow_schema:header.flow_schema||0,conversation_revision:header.conversation_revision||0,schema_version:1},ACTIVE));
     // Cleanup is best effort. Do not delete the newly active pack on cleanup failure.
     await remove(previous?.gen).catch(()=>{});
     return {count:bodyIndex.length,version:header.version};
@@ -159,7 +175,7 @@ export async function nextDialogue(ctx,tx){
   // Never pull the entire pack into the Python worker. At most 3 authored bodies.
   for(const m of selected.slice(1)){const r=await fetchBody(pack,m,tx);if(!r)break;records.push(r);}
   const recall=previous?.flow_group===group.id&&seed%6===0?previous.id:null;
-  return JSON.stringify({flow_schema:1,records,group,bank,greetings,seed,recall});
+  return JSON.stringify({flow_schema:1,conversation_revision:pack.conversation_revision||0,records,group,bank,greetings,seed,recall});
 }
 
 export async function workScript(kind,tx){

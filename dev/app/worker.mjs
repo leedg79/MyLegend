@@ -4,7 +4,7 @@
 // 선수 DB(world_real.sqlite)는 공개 저장소에 없고, 사용자가 기기에서 불러온 파일(legend-db / worlddb)을 쓴다.
 import { loadPyodide } from '../vendor/pyodide/pyodide.mjs';
 import { idb, idbAll } from './idb.mjs?v=career1220a';
-import {nextDialogue,clearDialogueCache,workScript} from './dialogue-store.mjs?v=career1220a-flow1221';
+import {nextDialogue,clearDialogueCache,workScript} from './dialogue-store.mjs?v=finance1222-matchlive4-chat2';
 
 const SLOT_COUNT = 10;
 const slotKey = n => 'slot-' + n;
