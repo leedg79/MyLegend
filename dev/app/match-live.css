@@ -107,3 +107,24 @@
 .ml-result-footer span{font-size:12px;color:#bfcddd}
 .ml-result-footer .ml-result-next{flex:none;min-height:40px;min-width:128px;padding:7px 18px;border:1px solid #c0d6ea;border-radius:5px;background:#c8e2fa;color:#152b42;font-weight:800;font-size:14px;touch-action:manipulation}
 .ml-result-footer .ml-result-next:disabled{opacity:.65}
+
+/* A dedicated full-time report: no clipping by the live grid or feed. */
+.match-live.ml-final-report-view .ml-grid,
+.match-live.ml-final-report-view .ml-header,
+.match-live.ml-final-report-view .ml-toolbar{display:none}
+.ml-fulltime-report{flex:1 1 0;min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:4px 6px;color:#e5eaf2}
+.ml-fulltime-report[hidden],.ml-result-toggle[hidden]{display:none!important}
+.ml-fulltime-report>h2{font-size:clamp(16px,2.5vw,24px);margin:0 0 2px}
+.ml-fulltime-report>.ml-report-meta,.ml-fulltime-report>.ml-report-score{flex:none}
+.ml-fulltime-report>.ml-report-columns{flex:1 0 auto;min-height:0;grid-template-columns:minmax(0,34fr) minmax(0,40fr) minmax(0,26fr)}
+.ml-fulltime-report .ml-report-columns section{overflow:visible}
+.ml-fulltime-report .ml-report-row{padding:3px 0;font-size:clamp(11px,1.4vw,16px)}
+.ml-result-footer>span{flex:1;min-width:0}
+.ml-result-footer .ml-result-toggle{flex:none;min-height:40px;padding:6px 10px;font-size:12px;color:#dbe8f5;background:#253b50;border:1px solid #58728b;border-radius:5px;touch-action:manipulation}
+@media(max-height:420px) and (orientation:landscape){
+ .ml-fulltime-report{gap:3px;padding:2px 4px}
+ .ml-fulltime-report .ml-report-score{padding:4px}
+ .ml-fulltime-report .ml-report-score strong{font-size:24px}
+ .ml-fulltime-report .ml-report-row{padding:2px 0}
+ .ml-result-footer .ml-result-next,.ml-result-footer .ml-result-toggle{min-height:34px}
+}
