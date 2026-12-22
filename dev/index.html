@@ -25,10 +25,12 @@
 <link rel="stylesheet" href="app/ui09.css?v=career1220a">
 <link rel="stylesheet" href="app/legend-fixes.css?v=career1220a">
 <link rel="stylesheet" href="app/story.css?v=finance1222-matchlive4">
-<link rel="stylesheet" href="app/match-live.css?v=dev1222-ui6">
+<link rel="stylesheet" href="app/match-live.css?v=dev1222-ui7">
 <link rel="stylesheet" href="app/profile-layout.css?v=finance1222-matchlive4">
 <link rel="stylesheet" href="app/compact1218.css?v=career1220a">
 <style>
+/* Double-tap must not zoom the game. Keep pinch zoom and ordinary scrolling available. */
+:where(html, body, *) { touch-action: manipulation; }
 #quickSave { font-size:11px; min-width:36px; white-space:nowrap }
 @media (orientation:landscape) and (max-width:960px) {
   header#gamebar nav { min-width:0; justify-content:flex-start; overflow-x:auto; scrollbar-width:none }
@@ -61,7 +63,7 @@
 <script src="app/ui2.js?v=finance1222-matchlive4"></script>
 <script src="app/talk.js?v=dev1222-ui6"></script>
 <script src="app/intro.js?v=career1220a"></script>
-<script src="app/start.js?v=finance1222-matchlive4"></script>
+<script src="app/start.js?v=dev1222-ui7"></script>
 <script src="app/studio.js?v=career1220a"></script>
 <script src="app/ui04.js?v=finance1222-matchlive4"></script>
 <script src="app/ui05.js?v=dev1222-ui6"></script>
@@ -71,7 +73,7 @@
 <script src="app/ui10.js?v=career1220a"></script>
 <script src="app/ui_v4.js?v=finance1222-merged3"></script>
 <script src="app/story.js?v=career1220a"></script>
-<script src="app/match-live.js?v=dev1222-ui6"></script>
+<script src="app/match-live.js?v=dev1222-ui7"></script>
 <script src="app/ui-linkage.js?v=career1220a"></script>
 <script src="app/compact1218.js?v=career1220a"></script>
 <script src="app/inbox.js?v=dev1222-ui6"></script>

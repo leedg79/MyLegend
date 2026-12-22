@@ -98,3 +98,12 @@
 .ml-choice-card{width:min(88%,520px)}
 .match-live .ml-finish-summary{flex:none}
 .match-live .ml-center>.match-live-choices{flex:none}
+
+/* Full-time actions are outside the clipped/scrolling match grid. */
+.match-live-panel>.ml-grid{flex:1 1 0;min-height:0;height:auto}
+.match-live .ml-center{margin:0;min-height:0;min-width:0;align-self:stretch}
+.ml-result-footer{display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border:1px solid #53687c;background:#182637;border-radius:6px;z-index:5}
+.ml-result-footer[hidden]{display:none!important}
+.ml-result-footer span{font-size:12px;color:#bfcddd}
+.ml-result-footer .ml-result-next{flex:none;min-height:40px;min-width:128px;padding:7px 18px;border:1px solid #c0d6ea;border-radius:5px;background:#c8e2fa;color:#152b42;font-weight:800;font-size:14px;touch-action:manipulation}
+.ml-result-footer .ml-result-next:disabled{opacity:.65}
