@@ -41,7 +41,7 @@
       if(q.status==='offered')body+=act('수락','social_mission',{id:q.id,accept:true},'primary')+act('거절','social_mission',{id:q.id,accept:false});
       body+=btn('세부 조건',`missionInfo(${arg(q.id)})`);break;}
     case 'agent':if(find(m.agents,'id',ref))body+=act('계약','agent_accept',{id:ref},'primary')+decline;break;
-    case 'renewal':if(m.renewal)body='<div class="inbox-offers">'+m.renewal.options.map((q,i)=>`<section><h3>${['성과급형','균형형','고정급형'][i]}</h3>${quoteTable(q)}${btn('조건 승인',`action('renew',{option:${i},olympic_release:confirm('올림픽 차출 협조 조항을 요청하시겠습니까?')})`,'primary')}</section>`).join('')+'</div>'+decline;break;
+    case 'renewal':if(m.renewal)body+=btn('계약안 비교','openContractOffers()','primary')+decline;break;
     case 'sponsor':if(m.sponsor)body+=paragraph(`연간 €${fmt(m.sponsor.annual)}`)+act('승인','sponsor_accept',{},'primary')+decline;break;
     case 'transfer':{
       const o=find(m.offers,'club',ref);if(!o)break;

@@ -126,7 +126,7 @@
   const result=e.outcome==='complete'?(e.action==='dribble'?'수비수를 제치고 돌파 성공!':e.action==='carry'?'공을 지키며 전진합니다.':target+'에게 연결됩니다.'):({intercepted:'상대가 공을 가로챕니다.',tackled:'상대 태클에 공을 빼앗깁니다.',lost:'공을 빼앗깁니다.',foul:'상대의 파울입니다.',held:'돌파하지 못하고 공을 지킵니다.'}[e.outcome]||'');
   return [[name+' · '+act+'!',e.manual?'personal':''],[result,e.manual?'personal':'']];
  }
- async function pacing(ms){let elapsed=0;while(!skipFeed&&elapsed<ms){await wait(40);if(!paused)elapsed+=40*speed;}while(paused&&!skipFeed)await wait(40);}
+ async function pacing(ms){let elapsed=0;while(!skipFeed&&lastMinute<90&&phase!=='finished'&&elapsed<ms){await wait(40);if(!paused)elapsed+=40*speed;}while(paused&&!skipFeed&&lastMinute<90&&phase!=='finished')await wait(40);}
  async function playFeed(p){
   const entries=p.live_events||[];
   feedView();header(lastMinute,lastScore);if(!seen)get('.ml-location').innerHTML='<h3>경기 위치</h3>'+location({});
@@ -170,16 +170,25 @@
    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
    return result;
   }
-  await playFeed(p);
   if(p.kind==='result'){
-   if((p.live_events||[]).length||p.story_timeline?.length){addLine(90,'경기 종료','personal');await pacing(800);}
-   finishView(p);
-   if(!p.scripted&&!skipFeed)await celebrate(stats);
+   try{await playFeed(p);}catch(e){
+    console.error('Match result presentation failed',e);
+    phase='finished';paused=false;updateToolbar();
+    el.classList.add('ml-report-view');el.classList.remove('ml-kickoff-view');
+    get('.ml-center').innerHTML=matchCard({...matchInfo,...p},false);
+    return buttons([['다음으로',0]]);
+   }
+
+   if((p.live_events||[]).length||p.story_timeline?.length)addLine(90,'경기 종료','personal');
+   try{finishView(p);}catch(e){console.error('Match summary failed',e);el.classList.add('ml-report-view');get('.ml-center').innerHTML=matchCard({...matchInfo,...p},false);}
+   // Full-time must never wait for a paused broadcast or celebration.
+   lastStats={...stats};
    const result=await buttons([['다음으로',0]]);
    header(p.minute??90,p.score||lastScore,'결과 반영 중');
-   get('.ml-feed-state').textContent='경기 결과 및 시즌 기록 반영 중…';
+   const state=get('.ml-feed-state');if(state)state.textContent='경기 결과 및 시즌 기록 반영 중…';else get('.ml-center').innerHTML='<h2>경기 결과 및 시즌 기록 반영 중…</h2>';
    return result;
   }
+  await playFeed(p);
   header(p.minute??lastMinute,p.score||lastScore,p.kind==='choice'?'개입 대기':p.kind==='halftime'?'하프타임':'경기 진행');
   if(p.zone!=null)get('.ml-location').innerHTML='<h3>현재 플레이 위치</h3>'+location(p);
   if(!skipFeed)await celebrate(stats);else lastStats={...stats};

@@ -4,6 +4,14 @@
 (function () {
   let log = [];          // transcript of the current conversation: {who:'npc'|'me', text}
   let talkTitle = '통화';
+  let baseline = null;
+  function capture(id){baseline=window.interactionSnapshot(id);}
+  function resultFooter(id,last){
+    const original=baseline, title=talkTitle;
+    const run=generation;
+    window.showTalkResult=()=>{if(run!==generation||!$('modal').open)return;window.interactionReport(id,original,last,title);};
+    return btn('결과 확인','showTalkResult()','primary');
+  }
 
   function nameOf(id) {
     return data.relationships.find(r => r.id === id)?.name || data.talk?.name || '';
@@ -50,7 +58,7 @@
     if (busy) return;
     const run = ++generation, send = window[callback];
     talkTitle = title;
-    log = [];window._packClosing=null;
+    log = [];baseline=null;window._packClosing=null;
     show(id, '<p class="muted small">대화 준비 중…</p>');
     let p;
     try { p = await api('dialogue/' + id + '?channel=' + (title.includes('만남') ? 'meeting' : title.includes('문자') ? 'sms' : 'call')+(appointment?'&appointment='+encodeURIComponent(appointment):'')); }
@@ -226,9 +234,7 @@
     if (!t || t.person !== id) {
       const last = data.social_world.last;
       if (last?.person === id && last.id !== window._talkBefore) { log.push({ who: 'npc', text: last.text });
-        const delta=last.delta||{}, labels={intimacy:'친밀도',trust:'신뢰도',respect:'존중도',conflict:'갈등도'};
-        const result=Object.entries(delta).map(([k,v])=>labels[k]+' '+(v>0?'+':'')+Number(v).toFixed(1)).join(' · ');
-        const footer=(result?'<p class="muted small">'+esc(result)+'</p>':'')+btn('닫기',"$('modal').close()");
+        const footer=resultFooter(id,last);
         const closing=window._packClosing;window._packClosing=null;
         if(last.flow_outcome){
           if(last.flow_closing_reply)log.push({who:'me',text:last.flow_closing_reply});
@@ -254,26 +260,23 @@
       const end = data.talk_last;
       if (end?.person === id) {
         log.push({ who: 'npc', text: end.text });
-        const d = end.delta || {}, parts = [];
-        if (d.intimacy) parts.push(`친밀도 ${d.intimacy > 0 ? '+' : ''}${d.intimacy}`);
-        if (d.trust) parts.push(`신뢰도 ${d.trust > 0 ? '+' : ''}${d.trust}`);
-        if (d.conflict) parts.push(`갈등도 ${d.conflict > 0 ? '+' : ''}${d.conflict}`);
-        show(id, (parts.length ? `<p class="muted small">${parts.join(' · ')}</p>` : '') + btn('대화 끝내기', "$('modal').close()"));
+        show(id,resultFooter(id,end));
       }
     };
     show(id, `<div class="talk-choices">${t.choices.map(c => btn(esc(c.label), `talkFollow('${c.id}')`)).join('')}</div>`);
   }
-  window.continueTalk = (id) => { log = []; talkTitle = '대화'; continueTalk(id); };
+  window.continueTalk = (id) => { log = []; baseline=null; talkTitle = '대화'; continueTalk(id); };
 
   window.contact = async function (id, path, extra = {}) {
     if (busy) return;
     const keep = path === 'social_call';
     if (!keep) $('modal').close();
     const previous = data.social_world.last?.id;
+    capture(id);window._talkBefore=previous;
     if (!await action(path, { id, ...extra })) return closeTalk();
     if (keep) return $('modal').open && continueTalk(id);
     const last = data.social_world.last;
-    if (last?.person === id && last.id !== previous) dialog(`<h2>${esc(nameOf(id))}</h2>${talkCast(id, "npc", [{who:"npc",text:last.text}])}`);
+    if (last?.person === id && last.id !== previous) {generation++;talkTitle=path==='social_text'?'문자':'상호작용';log=[{who:'npc',text:last.text}];show(id,resultFooter(id,last));}
   };
   window.callDialog = function (id) {
     window.branchCall = (scene, choice, pack_token, pack_follow, flow) => window.contact(id, 'social_call', { scene, choice, pack_token, pack_follow, ...flow });
@@ -285,14 +288,16 @@
     const person = data.social_world.inbox.find(e => e.id === eid)?.person;
     const sms = talkTitle.includes('문자') && $('modal').open;
     if (!scene && !sms && $('modal').open) $('modal').close();
+    if(person)capture(person);
     if (!person || !await action('social_inbox', { id:eid, decision:'accept', scene, choice, pack_token, pack_follow, ...flow })) return closeTalk();
     if (scene || sms) {window._talkBefore=previous;return $('modal').open && continueTalk(person);}
     const e = data.social_world.last;
-    if (e && e.id !== previous && e.person === person) dialog(`<p>${esc(e.text)}</p>`);
+    if (e && e.id !== previous && e.person === person) {generation++;talkTitle='연락';log=[{who:'npc',text:e.text}];show(person,resultFooter(person,e));}
   };
   window.finishMeeting = async function (aid, scene, choice, pack_token, pack_follow, flow) {
     if (busy) return;
     const person = data.social_world.appointments.find(a => a.id === aid)?.person;
+    if(person)capture(person);window._talkBefore=data.social_world.last?.id;
     if (!person || !await action('social_complete', { id:aid, scene, choice, pack_token, pack_follow, ...flow })) return closeTalk();
     if ($('modal').open) continueTalk(person);
   };
@@ -301,7 +306,7 @@
   // Read-only work preview followed by a single confirmed engine action.
   window.workDialog = async function(id,kind,source) {
     if (busy) return;
-    const run=++generation;talkTitle='업무 상담';log=[];
+    const run=++generation;talkTitle='업무 상담';log=[];baseline=null;
     show(id,'<p class="muted small">상담 준비 중…</p>');
     let p;
     try {p=await api(`work/${source}/${id}/${kind}`);} catch(e){if(run===generation){closeTalk();alert(e.message);}return;}
@@ -313,12 +318,13 @@
       if(decision==='cancel')return closeTalk();
       const selected=p.choices.find(x=>x.id===decision);if(!selected)return;
       sent=true;if(kind!=='invite')log.push({who:'me',text:selected.label});show(id,'<p class="muted small">처리 중…</p>');
+      capture(id);
       if(!await action('work',{id,kind,source,token:p.token,decision}))return closeTalk();
       if(run!==generation||!$('modal').open)return;
       const last=data[source+'_world']?.last;
       if(last?.person!==id)return closeTalk();
       log.push({who:'npc',text:last.text});
-      const footer=(last.goal_id ? btn('제안된 목표 확인',`$('modal').close();missionInfo('${last.goal_id}')`,'primary') : '')+btn('닫기',"$('modal').close()");
+      const footer=resultFooter(id,last);
       show(id,footer);
     };
     show(id,`<div class="talk-choices">${p.choices.map(x=>btn(esc(x.label),`confirmWork('${x.id}')`)).join('')}</div>`);

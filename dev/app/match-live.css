@@ -92,3 +92,9 @@
 .ml-finish-facts b{color:#edf2f7}
 .ml-center>.match-live-choices{flex:none}
 @media(max-width:680px){.ml-toolbar{gap:3px;padding:3px;flex-wrap:wrap}.ml-toolbar button,.ml-toolbar select{min-height:27px;padding:3px 5px}.ml-mode-state{margin:0;max-width:110px}.ml-mode-label{gap:3px}.ml-speed-group{gap:2px}}
+
+/* Leave the entire right-hand pitch visible during intervention. */
+.ml-choice-overlay{right:calc(30% + 3px);justify-content:center;background:#07101955}
+.ml-choice-card{width:min(88%,520px)}
+.match-live .ml-finish-summary{flex:none}
+.match-live .ml-center>.match-live-choices{flex:none}

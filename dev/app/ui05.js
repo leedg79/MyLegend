@@ -19,7 +19,39 @@ let scheduleChoice={};
 const trainingKinds=['technique','tactics','speed','strength','recovery','position','finishing','defending','team'];
 function body5(){let risks=sample(data.ui_v4?.injury_regions,[12,18,9,20,45,72,29,36]);let coords=[[60,18],[24,69],[60,65],[60,91],[46,113],[73,143],[45,165],[73,191]];let names=['머리','팔','허리','고관절','허벅지','무릎','종아리','발목'];return '<svg class="u5-body" viewBox="0 0 120 215"><defs>'+coords.map((p,i)=>{let r=risks?.[i]??0,c=risks?'hsl('+Math.round(120*(1-r/100))+' 80% 52%)':'#8394a4';return '<radialGradient id="risk5'+i+'"><stop stop-color="'+c+'" stop-opacity=".95"/><stop offset="1" stop-color="'+c+'" stop-opacity="0"/></radialGradient>'}).join('')+'</defs><g fill="#52667b" stroke="#93a5b6" stroke-width="1"><circle cx="60" cy="17" r="13"/><path d="M48 32H72L88 42 99 99 88 103 76 61 77 99 83 143 80 196 66 196 60 139 54 196 40 196 37 143 43 99 44 61 32 103 21 99 32 42Z"/></g>'+coords.map((p,i)=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="20" fill="url(#risk5'+i+')"><title>'+names[i]+' '+fmt(risks?.[i])+'</title></circle>').join('')+'</svg>'}
 window.u5Train=(d,s,v)=>{scheduleChoice[d+'-'+s]=v;render()};
-function training5(){let h=data.hero_sys||{},plan=sample(data.ui_v4?.training_schedule,Array.from({length:7},(_,d)=>d<5?[trainingKinds[d],trainingKinds[d+3],null]:[d===5?'match':'rest',null,null]));let coaches=sample(data.ui_v4?.coaches,arr(data.relationships).filter(r=>data.people_info?.[r.id]?.category==='구단').slice(0,5).map(r=>({id:r.id,name:r.name,role:data.people_info[r.id]?.title,advice:'훈련 성과와 컨디션을 확인하세요.'})));return '<div class="u5-training">'+panel5('선수 상태 '+tag5(),row5('컨디션',h.condition)+row5('피로도',sample(h.fatigue,24))+row5('부상 위험',sample(h.injury_risk,32))+body5()+'<div class="u5-risklegend">안전 <i></i> 위험</div>')+panel5('주간 훈련 '+tag5(),'<div class="u5-week"><b></b>'+['월','화','수','목','금','토','일'].map(d=>'<b>'+d+'</b>').join('')+['오전','오후','추가'].map((n,s)=>'<b>'+n+'</b>'+Array.from({length:7},(_,d)=>{let v=scheduleChoice[d+'-'+s]??plan?.[d]?.[s];return '<div class="u5-session '+esc(v||'empty')+'">'+(s===2?'<select onchange="u5Train('+d+','+s+',this.value)"><option value="">추가</option>'+trainingKinds.map(k=>'<option '+(k===v?'selected':'')+' value="'+k+'">'+esc(sessionNames[k]||k)+'</option>').join('')+'</select>':'<span>'+({match:'⚽ 경기',rest:'휴식',recovery:'＋ 회복',technique:'◎ 기술',tactics:'▦ 전술',speed:'↗ 스피드',strength:'◆ 근력'}[v]||sessionNames[v]||'—')+'</span>')+'</div>'}).join('')).join('')+'</div><div class="u5-two"><div><h3>지난주 성과</h3>'+row5('AXP',sample(data.ui_v4?.training_result?.axp,32))+row5('전술 숙련',sample(data.ui_v4?.training_result?.familiarity,'+2%'))+'</div><div><h3>다음주 예상</h3>'+row5('AXP',sample(data.ui_v4?.training_forecast?.axp,38))+row5('피로 변화',sample(data.ui_v4?.training_forecast?.fatigue,'−5'))+'</div></div><small class="muted">추가 칸에서 고른 개인 훈련은 저장되고 다음 주 예상에 바로 반영됩니다</small>')+panel5('코칭스태프',arr(coaches).map(c=>person5(c.id,c.name)+'<p>'+esc(c.role||'코치')+' · '+esc(c.advice||'')+'</p>').join('')||no5)+'</div>'}
+const trainingLabels={...sessionNames,prevention:'부상 예방',analysis:'영상 분석',rest:'휴식',match:'경기',empty:'추가'};
+const trainingArt={
+  match:'<circle cx="12" cy="12" r="9"/><path d="m12 7 4 3-1.5 5h-5L8 10zM12 7V3M16 10l5-2M14.5 15l3 4M9.5 15l-3 4M8 10 3 8"/>',
+  technique:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',
+  tactics:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h4m10 0h4"/><circle cx="12" cy="12" r="3"/><path d="m7 8 3-2m7 10-3 2"/>',
+  speed:'<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>',
+  strength:'<path d="M3 9v6m3-9v12m3-6h6m3-6v12m3-9v6"/>',
+  recovery:'<path d="M12 20S3 15 3 9a5 5 0 0 1 9-2 5 5 0 0 1 9 2c0 6-9 11-9 11z"/><path d="M8 12h8m-4-4v8"/>',
+  position:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18m-18 6h18"/><circle cx="12" cy="6" r="2" fill="currentColor"/>',
+  finishing:'<path d="M3 18V5h18v13M3 5l5 4h8l5-4M8 9v9m8-9v9M3 18h18"/><circle cx="12" cy="19" r="3" fill="#14202e"/>',
+  defending:'<path d="M12 3 4 6v7c0 5 8 8 8 8s8-3 8-8V6z"/><path d="m8 12 3 3 5-6"/>',
+  team:'<circle cx="12" cy="7" r="3"/><circle cx="5" cy="10" r="2"/><circle cx="19" cy="10" r="2"/><path d="M7 20v-3a5 5 0 0 1 10 0v3M2 18v-2a3 3 0 0 1 4-3m16 5v-2a3 3 0 0 0-4-3"/>',
+  prevention:'<path d="M12 3 4 6v7c0 5 8 8 8 8s8-3 8-8V6z"/><path d="M8 12h8m-4-4v8"/>',
+  analysis:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4m-2-13 5 3-5 3z"/>',
+  rest:'<path d="M4 18V8m0 7h16v3m-16-6h5V9H6m4 3V8h7a3 3 0 0 1 3 3v4"/>',
+  empty:'<path d="M12 5v14M5 12h14"/>'
+};
+function trainingIcon(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(trainingArt[k]||trainingArt.empty)+'</svg>'}
+function training5(){
+  const h=data.hero_sys||{},u=data.ui_v4||{},plan=u.training_schedule,coaches=arr(u.coaches),history=arr(u.injury_history);
+  const kinds=[...trainingKinds,'prevention','analysis'];
+  const meter=(label,v,cls)=>'<div class="train-meter '+cls+'">'+row5(label,v)+'<i><em style="width:'+Math.max(0,Math.min(100,Number(v)||0))+'%"></em></i></div>';
+  const injured=data.body?.current;
+  const status=meter('컨디션',h.condition,'condition')+meter('피로도',h.fatigue,'fatigue')+row5('부상 위험',h.injury_risk)+body5()+'<div class="u5-risklegend">안전 <i></i> 위험</div>'+row5('고정 위험',h.fixed_injury_risk)+row5('유동 위험',h.dynamic_injury_risk)+(injured?'<p class="bad">'+esc(injured.detail)+' · '+fmt(injured.remaining)+'일</p>':'')+(history.length?'<details class="train-history"><summary>부상 이력 ('+history.length+')</summary>'+history.map(x=>'<p>'+esc(x.date||'')+' · '+esc(x.diagnosis||x.region||'')+' · '+fmt(x.days)+'일</p>').join('')+'</details>':'');
+  const schedule=plan?'<div class="u5-week"><b></b>'+['월','화','수','목','금','토','일'].map(d=>'<b>'+d+'</b>').join('')+['오전','오후','추가'].map((n,s)=>'<b>'+n+'</b>'+Array.from({length:7},(_,d)=>{
+    const match=plan[d]?.[0]==='match',v=plan[d]?.[s], key=v||'empty',select=s===2&&!match;
+    const label=v?trainingLabels[v]||v:select?'추가':'';
+    return '<div class="u5-session '+esc(key)+(select?' train-select':'')+'" title="'+esc(label||'일정 없음')+'">'+(v||select?trainingIcon(key)+'<small>'+esc(label)+'</small>':'<span class="muted">—</span>')+(select?'<select aria-label="'+['월','화','수','목','금','토','일'][d]+' 추가 훈련" onchange="u5Train('+d+','+s+',this.value)"><option value="">추가 없음</option>'+kinds.map(k=>'<option '+(k===v?'selected':'')+' value="'+k+'">'+esc(trainingLabels[k])+'</option>').join('')+'</select>':'')+'</div>';
+  }).join('')).join('')+'</div>':'<p>훈련 일정 정보 없음</p>';
+  const result='<div class="u5-two"><div><h3>지난 주 성과</h3>'+row5('AXP',u.training_result?.axp)+row5('전술 숙련',u.training_result?.familiarity)+'</div><div><h3>이번 주 예상</h3>'+row5('AXP',u.training_forecast?.axp)+row5('피로 변화',u.training_forecast?.fatigue)+'</div></div>';
+  const staff=coaches.map(c=>'<article class="train-coach">'+portrait(c.id,'train-coach-face',c.name)+'<div><small>'+esc(c.role||'코치')+'</small>'+link5(c.id,c.name)+'<p>'+esc(c.advice||'')+'</p></div></article>').join('')||no5;
+  return '<div class="u5-training">'+panel5('선수 상태',status)+panel5('주간 훈련',schedule+result)+panel5('코칭스태프',staff)+'</div>';
+}
 SCREENS.축구.훈련=training5;
 const oldAgent=SCREENS.선수.에이전트;SCREENS.선수.에이전트=()=>{let m=data.career_market||{},p=arr(data.relationships).find(r=>/에이전트/.test(data.people_info?.[r.id]?.title||r.job||''));return '<div class="u5-agent">'+panel5('에이전트',p?person5(p.id,p.name)+row5('친밀도',p.intimacy)+row5('신뢰도',p.trust):'<p>현재 에이전트 정보 없음</p>')+panel5('인맥 · 소개 요청 '+tag5(),arr(sample(data.ui_v4?.agent_contacts,arr(m.agents))).map(a=>person5(a.id,a.name)+row5('전문 분야',a.specialty||'—')+'<button disabled>소개 요청 · 엔진 연동</button>').join('')||no5)+panel5('계약 및 업무',oldAgent())+'</div>'};
 const previousMatch=SCREENS.축구.경기;
