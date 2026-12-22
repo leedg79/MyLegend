@@ -42,7 +42,7 @@ function training5(){
   const kinds=[...trainingKinds,'prevention','analysis'];
   const meter=(label,v,cls)=>'<div class="train-meter '+cls+'">'+row5(label,v)+'<i><em style="width:'+Math.max(0,Math.min(100,Number(v)||0))+'%"></em></i></div>';
   const injured=data.body?.current;
-  const status=meter('컨디션',h.condition,'condition')+meter('피로도',h.fatigue,'fatigue')+row5('부상 위험',h.injury_risk)+body5()+'<div class="u5-risklegend">안전 <i></i> 위험</div>'+row5('고정 위험',h.fixed_injury_risk)+row5('유동 위험',h.dynamic_injury_risk)+(injured?'<p class="bad">'+esc(injured.detail)+' · '+fmt(injured.remaining)+'일</p>':'')+(history.length?'<details class="train-history"><summary>부상 이력 ('+history.length+')</summary>'+history.map(x=>'<p>'+esc(x.date||'')+' · '+esc(x.diagnosis||x.region||'')+' · '+fmt(x.days)+'일</p>').join('')+'</details>':'');
+  const status=meter('컨디션',h.condition,'condition')+meter('피로도',h.fatigue,'fatigue')+row5('부상 위험',h.injury_risk)+body5()+'<div class="u5-risklegend">안전 <i></i> 위험</div>'+'<div class="u7-risk">'+row5('고정 위험',h.fixed_injury_risk)+row5('유동 위험',h.dynamic_injury_risk)+'</div>'+(injured?'<p class="bad">'+esc(injured.detail)+' · '+fmt(injured.remaining)+'일</p>':'')+(history.length?'<details class="train-history"><summary>부상 이력 ('+history.length+')</summary>'+history.map(x=>'<p>'+esc(x.date||'')+' · '+esc(x.diagnosis||x.region||'')+' · '+fmt(x.days)+'일</p>').join('')+'</details>':'');
   const schedule=plan?'<div class="u5-week"><b></b>'+['월','화','수','목','금','토','일'].map(d=>'<b>'+d+'</b>').join('')+['오전','오후','추가'].map((n,s)=>'<b>'+n+'</b>'+Array.from({length:7},(_,d)=>{
     const match=plan[d]?.[0]==='match',v=plan[d]?.[s], key=v||'empty',select=s===2&&!match;
     const label=v?trainingLabels[v]||v:select?'추가':'';

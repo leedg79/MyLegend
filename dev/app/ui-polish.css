@@ -25,8 +25,8 @@
 .u5-training{grid-template-columns:minmax(0,20fr) minmax(0,55fr) minmax(0,25fr)}
 .u5-training .u5-panel{padding:7px}.u5-training>.panel:nth-child(2) .u5-scroll{display:flex;flex-direction:column;gap:4px}
 .u5-training .u5-week{grid-template-columns:clamp(25px,3.5vw,38px) repeat(7,minmax(0,1fr));gap:3px;flex:none}
-.u5-training .u5-session{position:relative;min-height:0;height:clamp(33px,11dvh,64px);flex-direction:column;gap:0;padding:2px}
-.u5-training .u5-session svg{width:clamp(17px,5.8dvh,34px);height:clamp(17px,5.8dvh,34px);color:#e4edf6;flex:none}
+.u5-training .u5-session{position:relative;min-height:0;height:clamp(28px,7.5dvh,42px);flex-direction:column;gap:0;padding:2px}
+.u5-training .u5-session svg{width:clamp(15px,4.7dvh,24px);height:clamp(15px,4.7dvh,24px);color:#e4edf6;flex:none}
 .u5-training .u5-session small{font-size:clamp(8px,1.2vw,11px);line-height:1.1;white-space:nowrap}
 .u5-training .u5-session.train-select select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .u5-training .u5-session.train-select:focus-within{outline:2px solid #a9d4ff;outline-offset:-2px}
@@ -40,3 +40,32 @@
 .train-coach-face{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:4px}.train-coach small{display:block;color:#9fb5cb;font-size:10px}.train-coach .u4-link{font-size:clamp(10px,1.6vw,14px);padding:0;text-align:left;white-space:normal}.train-coach p{font-size:clamp(10px,1.25vw,13px);line-height:1.35;margin:3px 0}
 .train-history summary{cursor:pointer;color:#b9d4ef;font-size:11px}.train-history p{font-size:10px}
 @media(max-width:650px) and (orientation:portrait){.ir-grid,.co-layout{grid-template-columns:1fr}.ir-person,.co-agent{display:flex;align-items:center;gap:8px;text-align:left}.ir-portrait,.co-portrait{width:70px;height:90px;flex:none}.co-options{grid-template-columns:1fr}.u5-training{grid-template-columns:1fr;height:auto;overflow:auto}.u5-training .u5-panel{overflow:visible}.u5-training .u5-scroll{overflow:visible}}
+
+/* Fit the schedule, last/next-week totals and the entire 12-month chart
+   into the middle panel. Use its actual available height, not just 100vh. */
+@media(orientation:landscape){
+ .u5-training>.panel:nth-child(2) .u5-scroll{
+  display:grid;grid-template-rows:minmax(0,min(144px,42%)) auto minmax(0,1fr);gap:4px;align-items:stretch;overflow:auto
+ }
+ .u5-training .u5-week{min-height:0;grid-template-rows:max-content repeat(3,minmax(0,1fr));gap:3px}
+ .u5-training .u5-week>b{line-height:1.15;padding:1px 0}
+ .u5-training .u5-session{height:auto;min-height:0;min-width:0;padding:1px;justify-content:center;gap:1px}
+ .u5-training .u5-session svg{height:min(55%,24px);width:auto;max-width:100%;min-height:0;flex:0 1 auto;aspect-ratio:1}
+ .u5-training .u5-session small{font-size:clamp(8px,1.15vw,10px);line-height:1.1;flex:none}
+ .u5-training .u5-two{margin:0;min-height:0;gap:4px}
+ .u5-training .u5-two>div{padding:3px 5px;min-width:0}
+ .u5-training .u5-two h3{line-height:1.15;margin:0 0 2px;font-size:clamp(10px,1.3vw,13px)}
+ #main .u5-training>.panel:nth-child(2) .u5-two .kv{font-size:clamp(10px,1.2vw,12px);line-height:1.15;min-height:0;margin:0;padding:1px 0}
+ .u5-training .u8-grow{height:auto;min-height:0;margin:0;display:flex;flex-direction:column;padding:3px 5px}
+ .u5-training .u8-growtitle{flex:none;line-height:1.2;font-size:clamp(9px,1.15vw,11px);gap:5px}
+ .u5-training .u8-grow svg{flex:1 1 0;min-height:0;height:0;width:100%}
+}
+/* Very short landscape displays: keep label and symbol together rather
+   than growing the rows and forcing the chart below the panel. */
+@media(orientation:landscape) and (max-height:360px){
+ .u5-training .u5-week{gap:2px}
+ .u5-training .u5-session{flex-direction:row;gap:2px;padding:1px 2px}
+ .u5-training .u5-session svg{height:min(90%,17px);width:auto}
+ .u5-training .u5-session small{font-size:8px;max-width:100%;white-space:nowrap}
+ .u5-training .u5-two>div{padding:2px 4px}
+}
