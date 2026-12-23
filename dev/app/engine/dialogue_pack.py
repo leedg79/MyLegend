@@ -259,7 +259,7 @@ def prepare_editorial(s,p,r,m,week,channel,meeting_topic=None,appointment=None,p
     clear()
     import editorial_dialogue
     ctx=context(s,p,r,m,week,channel,meeting_topic,appointment)
-    token=hashlib.sha256(json.dumps([ctx,player_name,'stage4e-preview2'],ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:24]
+    token=hashlib.sha256(json.dumps([ctx,player_name,'stage4e-preview3'],ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:24]
     result=editorial_dialogue.prepare(s,p,r,m,ctx,token,player_name,encounter)
     if result:
         _preview,public=result

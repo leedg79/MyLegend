@@ -122,7 +122,7 @@
     } else if (!hadRequests || !canRecover) hooks.fatal(message);
   }
   function startWorker() {
-    const current = worker = new Worker('app/worker.mjs?v=stage6-preview2', {type:'module'});
+    const current = worker = new Worker('app/worker.mjs?v=stage6-preview3', {type:'module'});
     worker.onmessage = ev => {
       if (worker !== current) return;
       const m = ev.data;

@@ -3,6 +3,7 @@ One atomic commit, no fabricated speech, no automatic relationship effects."""
 from hashlib import sha256
 from random import Random
 from editorial_data import DATA
+from editorial_reactions import continuation
 from social_progress import remember,evaluate
 from npc_catalogue import source_id
 
@@ -122,14 +123,16 @@ def prepare(s,p,r,m,ctx,token,name,encounter=False):
         try:lines=clean(x['beats'],npc,'npc')
         except ValueError:continue
         matching=[v for v in DATA['observations'] if v['topic']==x['topic'] and v['register']==npc and eligible(v['source_meta'],ctx) and not cooled(v.get('cooldown_group',v['id']),8)]
-        choices=[]
+        choices,follow_nodes=continuation(x,hero,npc)
+        observation=None
         if matching:
             v=rng.choice(matching)
             try:
                 response=clean(v['beats'],npc,'npc')
-                choices.append(dict(id='more',label='그 얘기 좀 더 해 줘.' if hero=='casual' else '그 얘기 좀 더 듣고 싶어요.',response=response,next='topic_or_soft_end'))
+                choices.append(dict(id='more',label='계속 듣기',silent=True,response=response,next='topic_or_soft_end'))
+                observation=v.get('cooldown_group',v['id'])
             except ValueError:pass
-        pool.append(dict(id=x['id'],topic=x['topic'],entry='start',nodes=[dict(id='start',lines=lines,choices=choices)],group=x.get('cooldown_group',x['id']),special=False,cooldown=8,observation=v.get('cooldown_group',v['id']) if choices else None))
+        pool.append(dict(id=x['id'],topic=x['topic'],entry='start',nodes=[dict(id='start',lines=lines,choices=choices)]+follow_nodes,group=x.get('cooldown_group',x['id']),special=False,cooldown=8,observation=observation))
     # Select distinct topics; bias special NPCs and hobbies but allow everyday subjects.
     rng.shuffle(pool);rng.shuffle(special)
     hobbies=p.get('hobbies') or []
@@ -153,9 +156,19 @@ def prepare(s,p,r,m,ctx,token,name,encounter=False):
     if ctx['channel']=='call':
         end=dict(npc='응, 또 연락해.' if npc=='casual' else '네, 또 연락해요.',player='나 이제 끊어야겠다. 다음에 얘기하자.' if hero=='casual' else '저 이제 끊어야겠어요. 다음에 또 얘기해요.')
     opens=['그냥 안부가 궁금해서.' if hero=='casual' else '그냥 안부가 궁금해서요.','잠깐 얘기할까?' if hero=='casual' else '잠깐 얘기할까요?']
-    if encounter:opens=['어, 안녕!' if hero=='casual' else '어, 안녕하세요!']
+    replies=['아, 그냥 전화한 거구나. 반갑네.' if npc=='casual' else '아, 반갑네요. 전화해 주셔서 고마워요.','응, 무슨 얘기 할까?' if npc=='casual' else '네. 무슨 얘기 할까요?']
+    if ctx['channel']!='call':
+        opens=['잘 지냈어?' if hero=='casual' else '잘 지내셨어요?','잠깐 얘기할까?' if hero=='casual' else '잠깐 얘기할까요?']
+        replies=['응. 너는?' if npc=='casual' else '네. 요즘 어떠세요?','좋아. 무슨 얘기 할까?' if npc=='casual' else '네. 무슨 얘기 할까요?']
+        if encounter:
+            opens=['어, 안녕! 여기서 보네.' if hero=='casual' else '어, 안녕하세요! 여기서 뵙네요.']
+            replies=['그러게! 잠깐 얘기하다 갈래?' if npc=='casual' else '그러게요! 잠깐 이야기하고 가실래요?']
+    # Opening replies lead into a topic selection without automatically speaking for the player.
+    if ctx['channel']!='call' and not encounter:
+        replies[0]='응, 별일 없었어. 만나서 좋다.' if npc=='casual' else '네, 별일 없었어요. 만나서 반가워요.'
+    if encounter:replies=['그러게! 반갑다.' if npc=='casual' else '그러게요! 반가워요.']
     incoming=dict(greeting='여보세요? 지금 통화 괜찮아?' if npc=='casual' else '여보세요? 지금 통화 괜찮으세요?',openings=['응, 무슨 일이야?' if hero=='casual' else '네, 무슨 일이세요?'],reply='그냥 잘 지내나 궁금해서 전화했어.' if npc=='casual' else '그냥 잘 지내시는지 궁금해서 전화했어요.')
-    public=dict(scene='pack',editorial=True,pack_token=token,greeting=greeting,openings=opens,incoming=incoming,ack='그렇구나.' if hero=='casual' else '그렇군요.',opening_reply='응, 그래.' if npc=='casual' else '네, 좋아요.',topics=candidates,closing=end,max_topics=3)
+    public=dict(scene='pack',editorial=True,pack_token=token,greeting=greeting,openings=opens,incoming=incoming,opening_replies=replies,topics=candidates,closing=end,max_topics=3)
     return dict(ctx=ctx,token=token,editorial=public,player_name=name,relation_snapshot={k:r.get(k) for k in ('intimacy','trust','conflict','status','romance_interest','active')}),public
 def resolve(s,p,r,m,x,body,ctx):
     if any(r.get(k)!=val for k,val in x.get('relation_snapshot',{}).items()):raise ValueError('관계가 변경되어 대화를 다시 열어 주세요.')
@@ -185,4 +198,4 @@ def resolve(s,p,r,m,x,body,ctx):
     m['editorial_topics']=recent[-24:]
     # No answer-specific scoring: existing engine's neutral contact baseline, once per session.
     delta=evaluate(p,r,meeting=ctx['channel']=='meeting') if records else {}
-    return v['closing']['npc'],delta,dict(scene='pack',matched=True,pack_version='stage4e-preview2',dialogue_ids=[t['id'] for t in records],editorial_result=True)
+    return v['closing']['npc'],delta,dict(scene='pack',matched=True,pack_version='stage4e-preview3',dialogue_ids=[t['id'] for t in records],editorial_result=True)

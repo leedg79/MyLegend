@@ -29,7 +29,6 @@ for(const [width,height] of [[852,393],[667,375],[1024,768]]){
  await page.evaluate(()=>window.branchDialog('ST_ARIANA','commitFixture','전화'));
  const modal=page.locator('#modal'), footer=modal.locator('.talk-footer'), log=modal.locator('.talk-transcript');
  await footer.getByRole('button').first().tap();
- await footer.getByRole('button',{name:'계속',exact:true}).tap();
  await footer.locator('.editorial-topics').waitFor();
  const geom=await page.evaluate(()=>{
   const rect=e=>e.getBoundingClientRect();
@@ -50,6 +49,7 @@ for(const [width,height] of [[852,393],[667,375],[1024,768]]){
  assert.equal(await log.locator('.talk-message.npc').count(),npcBefore);
  // Follow current graph, then soft end, commit exactly once.
  await footer.getByRole('button',{name:'오늘은 여기까지',exact:true}).tap();
+ await footer.getByRole('button',{name:'계속',exact:true}).tap();
  const final=await footer.getByRole('button',{name:'대화 마치기',exact:true}).getAttribute('onclick');
  await footer.getByRole('button',{name:'대화 마치기',exact:true}).tap();
  await page.evaluate(action=>{Function(action)()},final);

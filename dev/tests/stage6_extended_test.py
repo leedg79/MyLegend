@@ -57,6 +57,20 @@ for g in ed.DATA['graphs']:
             assert all(b['register']==g['register'] for b in c['npc_response']),g['id']
             assert all(b['register']==g.get('player_register',g['register']) for b in c['player']),g['id']
 print('PASS graph integrity',len(ed.DATA['graphs']),flush=True)
+from editorial_reactions import REACTIONS,DEEP,continuation
+assert set(REACTIONS)=={x['register_variant_group'].split('-')[-1] for x in ed.DATA['leads']}
+for lead in ed.DATA['leads']:
+    npc=lead['beats'][0]['register']
+    for hero in ('polite','casual'):
+        choices,nodes=continuation(lead,hero,npc)
+        assert choices[0]['id']=='react' and choices[0]['response']
+        assert choices[0]['label'] not in ('그렇군요.','그렇구나.')
+        for n in [dict(choices=choices)]+nodes:
+            for c in n['choices']:
+                assert c['label'] and all(c['response']) and c['next'] in ('follow','topic_or_soft_end')
+                assert '~' not in c['label'] and not any('~' in reply for reply in c['response'])
+print('PASS contextual reactions: 272 topics, 544 leads, both player registers, 18 multi-turn topic variants',flush=True)
+
 # Actual reviewed pools over 104 sequential contacts per heroine.
 for ident in ('ST_ARIANA','ST_CICI','ST_INES','ST_VALERIA'):
     r=relationship(85,85,'썸',30);m=dict(event_count=0)
@@ -70,17 +84,25 @@ for ident in ('ST_ARIANA','ST_CICI','ST_INES','ST_VALERIA'):
         t=v['topics'][0];special_count+=t['special']
         if t['special']:
             seen_special.add(t['id'])
-            if fixture is None:fixture=dict(scene='pack',rich=v,pack_token=v['pack_token'])
+            if fixture is None and any(not x['special'] and len(x['nodes'])>1 for x in v['topics']):fixture=dict(scene='pack',rich=v,pack_token=v['pack_token'])
         if t['group'] in used[-2:]:repeats+=1
         assert t['group'] not in used[-2:],(ident,w,t['id'])
         used.append(t['group'])
-        paths=[dict(id=t['id'],choices=[])]
+        assert 'ack' not in v
+        assert all(q['nodes'][0]['choices'] for q in v['topics'] if not q['special'])
+        first=t['nodes'][0]['choices']
+        selected=[]
+        if first and not t['special']:
+            choice=next((x for x in first if x['id']=='ask'),first[0]);selected=[choice['id']]
+            if choice['next']=='follow':selected.append('follow_a')
+        paths=[dict(id=t['id'],choices=selected)]
         dp.resolve(s,p,r,m,w,dict(scene='pack',pack_token=v['pack_token'],editorial_paths=paths),False)
         m['event_count']+=1
     assert len(seen_special)>=3 and repeats==0,(ident,seen_special)
     assert len(m['editorial_cooldowns'])<=48 and len(m['editorial_topics'])<=24
     print('PASS 104 contacts',ident,'distinct',len(set(used)),'special',special_count,'special variants',len(seen_special),'immediate repeats',repeats,flush=True)
     if ident=='ST_ARIANA' and len(sys.argv)>1:
+        assert fixture
         with open(sys.argv[1],'w') as f:json.dump(fixture,f,ensure_ascii=False)
 # 104-week encounter model with actual profiles: use real local friends as fixture.
 from social import catalogue

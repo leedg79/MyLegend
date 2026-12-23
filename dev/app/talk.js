@@ -122,26 +122,42 @@
     }
     function beats(lines,next){
       if(!lines.length)return next();
-      append('npc',lines[0]);controls([['계속',()=>beats(lines.slice(1),next)],['오늘은 여기까지',end]]);
+      append('npc',lines[0]);
+      if(lines.length===1)return next();
+      controls([['계속',()=>beats(lines.slice(1),next)],['오늘은 여기까지',end]]);
+    }
+    function finish(){
+      controls([['대화 마치기',async()=>{if(sent)return;sent=true;window._talkBefore=data.social_world.last?.id;show(id,'<p>대화 마무리 중…</p>');await send('pack',null,v.pack_token,null,{editorial_paths:paths});}]]);
     }
     function end(){
-      if(sent)return;append('me',v.closing.player);append('npc',v.closing.npc);
-      controls([['대화 마치기',async()=>{if(sent)return;sent=true;window._talkBefore=data.social_world.last?.id;show(id,'<p>대화 마무리 중…</p>');await send('pack',null,v.pack_token,null,{editorial_paths:paths});}]]);
+      if(sent)return;append('me',v.closing.player);
+      controls([['계속',()=>{append('npc',v.closing.npc);finish();}]]);
     }
     function menu(){
       current=null;
-      if(paths.length>=v.max_topics)return end();
+      if(paths.length>=v.max_topics)return controls([['대화 마무리',end]]);
       const items=v.topics.filter(t=>!used.has(t.id)).map(t=>[t.topic,()=>{used.add(t.id);current={id:t.id,choices:[]};paths.push(current);node(t,t.entry);}]);
       controls([...items,['오늘은 여기까지',end]],'editorial-topics');
     }
+    function transition(){
+      controls([...(paths.length<v.max_topics?[['다른 이야기',menu]]:[]),['오늘은 여기까지',end]]);
+    }
     function node(t,key){
       const n=t.nodes.find(x=>x.id===key);
-      if(!n)return key==='close'?end():menu();
-      beats(n.lines,()=>controls([...n.choices.map(c=>[c.label,()=>{current.choices.push(c.id);append('me',c.label);beats(c.response,()=>node(t,c.next));}]),[v.ack,()=>{append('me',v.ack);menu();}],['그냥 듣기',menu],['오늘은 여기까지',end]]));
+      if(!n)return key==='close'?finish():transition();
+      beats(n.lines,()=>controls([
+        ...n.choices.map(c=>[c.label,()=>{
+          current.choices.push(c.id);
+          if(!c.silent)append('me',c.label);
+          beats(c.response,()=>node(t,c.next));
+        }]),
+        ...(paths.length<v.max_topics?[['다른 이야기',menu]]:[]),
+        ['오늘은 여기까지',end]
+      ]));
     }
     const incoming=talkTitle.includes('받은 전화')?v.incoming:null;
     append('npc',incoming?.greeting||v.greeting);
-    controls([...(incoming?.openings||v.openings).map(line=>[line,()=>{append('me',line);beats([incoming?.reply||v.opening_reply],menu);}]),['오늘은 여기까지',end]]);
+    controls([...(incoming?.openings||v.openings).map((line,i)=>[line,()=>{append('me',line);beats([incoming?.reply||v.opening_replies[i]],menu);}]),['오늘은 여기까지',end]]);
   }
 
   // Conversation revision 2: automatic alternating dialogue; pause only for a meaningful decision.
