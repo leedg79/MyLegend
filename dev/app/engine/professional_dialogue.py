@@ -28,7 +28,30 @@ def preview(d,c,source,ident,kind):
     if kind=='meeting':
         rating,count=staff_world._recent_form(c)
         text=(f'최근 {count}경기 평균 평점은 {rating}입니다. ' if count else '아직 실전 기록이 충분하지 않습니다. ')+text
-    return dict(token=token,source=source,person=ident,kind=kind,label=label,text=text,choices=options)
+    beats=[]
+    if kind!='invite':
+        p=s.profile(ident)
+        from editorial_dialogue import identity
+        from editorial_data import DATA
+        graph=None
+        if source=='people' and p.get('group')=='AGT' and s.contracts.get('agent')==ident:
+            if kind=='market_probe':
+                beats=['어떤 팀이든 이름만 보고 결정할 필요는 없어요.','가서 어떤 역할을 맡을 수 있는지부터 볼게요.']
+                options=[dict(id='execute',label='네, 시장 상황부터 알아봐 주세요.'),dict(id='cancel',label='아직은 이적 생각이 없어요.')]
+                if identity(p)=='ST_WERNER':graph='SPN.werner.offers'
+            elif kind=='renewal_talk':
+                beats=['연봉만 보고 결정할 수는 없어요.','계약 기간과 출전 기회도 같이 확인할게요.']
+                options=[dict(id='execute',label='네, 세부 조건은 잘 조율해 주세요.'),dict(id='cancel',label='지금은 계약 얘기 안 할게요.')]
+                if identity(p)=='ST_WERNER':graph='SPN.werner.contract'
+        elif source=='staff':
+            role=menu.get('role')
+            if role=='manager' and kind=='meeting' and identity(p)=='ST_JAVIER' and (p.get('age') or 0)>s.age:graph='SPN.guillermo.growth'
+            elif role=='director' and kind=='renewal' and identity(p)=='ST_DIRECTOR':graph='SPN.herrera.contract'
+            elif role=='owner' and kind=='renewal' and identity(p)=='ST_OWNER':graph='SPN.owner.future'
+        if graph and not s.story_restricted and isinstance(p.get('age'),int):
+            g=next((g for g in DATA['graphs'] if g['id']==graph),None)
+            if g:beats=[b['text'].replace('{{player_name}}',c.name) for b in g['nodes'][0]['npc']]
+    return dict(token=token,source=source,person=ident,kind=kind,label=label,text=text,beats=beats,choices=options)
 
 
 def execute(d,c,body,scouting):

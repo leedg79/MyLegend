@@ -119,11 +119,14 @@ async function boot() {
   // Report the version attached to the archive loaded by this worker.
   postMessage({ type: 'version', version: ver });
   // Install the DEV source modules before the first Python import.
-  await Promise.all(['server','social_world','save_compact','web_bridge','social_progress','dialogue_pack','professional_dialogue','adult_relationships','talk_variety','query_v35','people_world','unified_inbox','match_session'].map(async name => {
+  await Promise.all(['life_world','encounter_world','editorial_dialogue','editorial_data','ui_adapter','server','social_world','save_compact','web_bridge','social_progress','dialogue_pack','professional_dialogue','adult_relationships','talk_variety','query_v35','people_world','unified_inbox','match_session'].map(async name => {
     const response = await fetch('engine/' + name + '.py?v=' + encodeURIComponent(ver));
     if (!response.ok) throw new Error('엔진 모듈을 불러오지 못했습니다 · ' + name);
     py.FS.writeFile('/app/' + name + '.py', new Uint8Array(await response.arrayBuffer()));
   }));
+  const editorial = await fetch('engine/editorial_data.json?v=' + encodeURIComponent(ver));
+  if (!editorial.ok) throw new Error('교열 대화 데이터를 불러오지 못했습니다');
+  py.FS.writeFile('/app/editorial_data.json', new Uint8Array(await editorial.arrayBuffer()));
   const matchEngine = await fetch('engine/possession_engine.py?v=' + encodeURIComponent(ver));
   if (!matchEngine.ok) throw new Error('경기 엔진을 불러오지 못했습니다');
   py.FS.writeFile('/app/v44/engine/engine.py', new Uint8Array(await matchEngine.arrayBuffer()));
@@ -179,7 +182,7 @@ const handlers = {
     if(path.startsWith('work/')){
       const res=unpack(wb.get(path));
       if(res[0]===200)try{
-        const q=JSON.parse(res[1]);const authored=q.kind==='invite'?null:await workScript(q.kind,idb);
+        const q=JSON.parse(res[1]);const authored=q.kind==='invite'||q.beats?.length?null:await workScript(q.kind,idb);
         if(authored)q.text=authored+' '+q.text;res[1]=JSON.stringify(q);
       }catch(e){console.warn('기본 업무 대사 사용:',e.message);}
       return res;

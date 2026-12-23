@@ -21,7 +21,7 @@ def context(s,p,r,m,week,channel,meeting_topic=None,appointment=None):
     # The DB's raw specialty is not always a profession (e.g. agent "스페인 시장").
     job={'AGT':'에이전트','TUT':'교사','MOD':'모델','ACT':'배우','SNG':'가수','BIZ':'사업가','WFC':'축구선수'}.get(group,p.get('job'))
     if group=='PLY':job='유스선수' if '-youth-' in p['id'] else '축구선수'
-    return dict(person=p['id'],week=week,day=s.day,channel=channel,meeting_topic=meeting_topic,appointment=appointment,age=s.age,npc_age=p.get('age'),group=p.get('group'),job=job,intimacy=r.get('intimacy',0),trust=r.get('trust',0),respect=r.get('respect',0),status=r.get('status'),romantic=romance_allowed(s,p) and not s.story_restricted,story=bool(s.story_restricted),recent=[x['id'] for x in m.get('dialogue_used',[]) if 'id' in x],hobbies=p.get('hobbies') or [],count=m.get('event_count',len(m.get('events',[]))),flags=['player_athlete']+(['player_employed'] if getattr(s,'current_club','') else []),verified_facts=[])
+    return dict(person=p['id'],week=week,day=s.day,channel=channel,meeting_topic=meeting_topic,appointment=appointment,age=s.age,npc_age=p.get('age'),group=p.get('group'),job=job,intimacy=r.get('intimacy',0),trust=r.get('trust',0),respect=r.get('respect',0),status=r.get('status'),romantic=romance_allowed(s,p) and not s.story_restricted,story=bool(s.story_restricted),recent=[x['id'] for x in m.get('dialogue_used',[]) if 'id' in x],hobbies=p.get('hobbies') or [],count=m.get('event_count',len(m.get('events',[]))),flags=['player_athlete']+(['player_employed'] if getattr(s,'current_club','') else []),verified_facts=[],emotion={k:(m.get('emotion') or {}).get(k,0) for k in ('anger','hurt','positive')})
 
 
 def eligible(meta,ctx):
@@ -254,6 +254,18 @@ def _flow(s,p,r,ctx,bundle,token):
     return private,visible
 
 
+def prepare_editorial(s,p,r,m,week,channel,meeting_topic=None,appointment=None,player_name='',encounter=False):
+    global _preview
+    clear()
+    import editorial_dialogue
+    ctx=context(s,p,r,m,week,channel,meeting_topic,appointment)
+    token=hashlib.sha256(json.dumps([ctx,player_name,'stage4e-preview2'],ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:24]
+    result=editorial_dialogue.prepare(s,p,r,m,ctx,token,player_name,encounter)
+    if result:
+        _preview,public=result
+        return public
+    return None
+
 def prepare(s,p,r,m,week,channel,raw,meeting_topic=None,appointment=None):
     global _preview
     clear()
@@ -321,6 +333,10 @@ def resolve(s,p,r,m,week,body,meeting,channel=None,meeting_topic=None,appointmen
     ctx=context(s,p,r,m,week,channel,meeting_topic,appointment)
     if not x or body.get('pack_token')!=x['token'] or any(ctx[k]!=x['ctx'][k] for k in ('person','week','count','channel','meeting_topic','appointment')):
         raise ValueError('대화가 변경되었습니다. 다시 열어 주세요.')
+    if 'editorial' in x:
+        if any(ctx.get(k)!=x['ctx'].get(k) for k in ('day','age','npc_age','group','job','romantic','story','emotion')):raise ValueError('대화 조건이 변경되었습니다. 다시 열어 주세요.')
+        import editorial_dialogue
+        return editorial_dialogue.resolve(s,p,r,m,x,body,ctx)
     if 'items' in x:return _resolve_flow(s,p,r,m,x,body,meeting,ctx)
     if not eligible(x['meta'],ctx):raise ValueError('현재 허용되지 않는 대화입니다')
     selected=next((a for a in x['answers'] if a['id']==body.get('choice')),None)

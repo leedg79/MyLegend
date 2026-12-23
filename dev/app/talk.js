@@ -40,6 +40,7 @@
         transcript.append(row);
       }
       cast.querySelector('.talk-footer').innerHTML = html;
+      cast.querySelector('.talk-footer').scrollTop=0;
       cast.firstElementChild.classList.toggle('speaking',active === 'me');
       cast.lastElementChild.classList.toggle('speaking',active === 'npc');
     } else {
@@ -73,6 +74,7 @@
       show(id,btn('안부 답장','smsReply()')+btn('나중에',"$('modal').close()"));return;
     }
     const rich = p.rich;
+    if(p.scene==='pack'&&rich?.editorial)return startEditorial(id,run,send,p);
     if(p.scene==='pack'&&rich?.flow&&rich.conversation_revision===2)return startChat2(id,run,send,p);
     if(p.scene==='pack'&&rich?.flow)return startFlow(id,run,send,p);
     const choices = rich ? rich.choices : p.choices;
@@ -107,6 +109,40 @@
       show(id,'<div class="talk-choices">'+opening.choices.map(g=>btn(esc(g.label),`packGreeting('${g.id}')`)).join('')+'</div>'+btn('나중에',"$('modal').close()",'ghost'));
     }else topic();
   };
+
+  // Reviewed graph dialogue: click per NPC beat, never auto-speak as player.
+  function startEditorial(id,run,send,p){
+    const v=p.rich, paths=[], used=new Set();let nonce=0,sent=false,current=null;
+    const valid=n=>!sent&&!busy&&run===generation&&$('modal').open&&n===nonce;
+    const append=(who,text)=>{if(text)log.push({who,text});};
+    function controls(items,kind=''){
+      const n=++nonce;
+      window.edPick=(i,t)=>{if(!valid(t)||!items[i])return;nonce++;items[i][1]();};
+      show(id,'<div class="talk-choices '+kind+'">'+items.map((a,i)=>btn(esc(a[0]),'edPick('+i+','+n+')')).join('')+'</div>');
+    }
+    function beats(lines,next){
+      if(!lines.length)return next();
+      append('npc',lines[0]);controls([['계속',()=>beats(lines.slice(1),next)],['오늘은 여기까지',end]]);
+    }
+    function end(){
+      if(sent)return;append('me',v.closing.player);append('npc',v.closing.npc);
+      controls([['대화 마치기',async()=>{if(sent)return;sent=true;window._talkBefore=data.social_world.last?.id;show(id,'<p>대화 마무리 중…</p>');await send('pack',null,v.pack_token,null,{editorial_paths:paths});}]]);
+    }
+    function menu(){
+      current=null;
+      if(paths.length>=v.max_topics)return end();
+      const items=v.topics.filter(t=>!used.has(t.id)).map(t=>[t.topic,()=>{used.add(t.id);current={id:t.id,choices:[]};paths.push(current);node(t,t.entry);}]);
+      controls([...items,['오늘은 여기까지',end]],'editorial-topics');
+    }
+    function node(t,key){
+      const n=t.nodes.find(x=>x.id===key);
+      if(!n)return key==='close'?end():menu();
+      beats(n.lines,()=>controls([...n.choices.map(c=>[c.label,()=>{current.choices.push(c.id);append('me',c.label);beats(c.response,()=>node(t,c.next));}]),[v.ack,()=>{append('me',v.ack);menu();}],['그냥 듣기',menu],['오늘은 여기까지',end]]));
+    }
+    const incoming=talkTitle.includes('받은 전화')?v.incoming:null;
+    append('npc',incoming?.greeting||v.greeting);
+    controls([...(incoming?.openings||v.openings).map(line=>[line,()=>{append('me',line);beats([incoming?.reply||v.opening_reply],menu);}]),['오늘은 여기까지',end]]);
+  }
 
   // Conversation revision 2: automatic alternating dialogue; pause only for a meaningful decision.
   // A sequence token guards delayed rendering, dismissals and double clicks. Never save per message.
@@ -233,7 +269,7 @@
     const t = data.talk;
     if (!t || t.person !== id) {
       const last = data.social_world.last;
-      if (last?.person === id && last.id !== window._talkBefore) { log.push({ who: 'npc', text: last.text });
+      if (last?.person === id && last.id !== window._talkBefore) { if(!last.editorial_result)log.push({ who: 'npc', text: last.text });
         const footer=resultFooter(id,last);
         const closing=window._packClosing;window._packClosing=null;
         if(last.flow_outcome){
@@ -294,6 +330,8 @@
     const e = data.social_world.last;
     if (e && e.id !== previous && e.person === person) {generation++;talkTitle='연락';log=[{who:'npc',text:e.text}];show(person,resultFooter(person,e));}
   };
+  window.chanceCapture=(id)=>{capture(id);window._talkBefore=data.social_world.last?.id;};
+  window.chanceTalkFinished=(id)=>continueTalk(id);
   window.finishMeeting = async function (aid, scene, choice, pack_token, pack_follow, flow) {
     if (busy) return;
     const person = data.social_world.appointments.find(a => a.id === aid)?.person;
@@ -311,7 +349,7 @@
     let p;
     try {p=await api(`work/${source}/${id}/${kind}`);} catch(e){if(run===generation){closeTalk();alert(e.message);}return;}
     if(run!==generation||!$('modal').open)return;
-    talkTitle=p.label;log=[{who:kind==='invite'?'me':'npc',text:p.text}];
+    talkTitle=p.label;log=[];
     let sent=false;
     window.confirmWork=async decision=>{
       if(sent||busy||run!==generation||!$('modal').open)return;
@@ -327,7 +365,14 @@
       const footer=resultFooter(id,last);
       show(id,footer);
     };
-    show(id,`<div class="talk-choices">${p.choices.map(x=>btn(esc(x.label),`confirmWork('${x.id}')`)).join('')}</div>`);
+    const workLines=p.beats?.length?p.beats:[p.text];let wi=0,step=0;
+    function workBeat(){
+      if(run!==generation||!$('modal').open||sent)return;
+      log.push({who:kind==='invite'?'me':'npc',text:workLines[wi++]});
+      if(wi<workLines.length){const n=++step;window.nextWorkBeat=t=>{if(t===step){step++;workBeat();}};show(id,btn('계속','nextWorkBeat('+n+')')+btn('나중에','confirmWork(\'cancel\')','ghost'));}
+      else show(id,'<div class="talk-choices">'+p.choices.map(x=>btn(esc(x.label),"confirmWork('"+x.id+"')")).join('')+'</div>');
+    }
+    workBeat();
   };
   window.peopleAction=(id,kind)=>window.workDialog(id,kind,'people');
   window.staffAction=(id,kind)=>window.workDialog(id,kind,'staff');

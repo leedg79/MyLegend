@@ -155,3 +155,15 @@ dialog#modal { box-sizing:border-box; max-width:min(92vw,760px); max-height:88vh
 .meeting-preview img{display:block;width:100%;height:clamp(110px,54dvh,340px);object-fit:cover;border-radius:6px;background:#253345}
 .meeting-preview h2,.meeting-preview p{margin:5px 0}
 .meeting-preview button{width:100%;min-height:34px;margin-top:6px}
+
+
+/* Editorial dialogue: compact topic menu keeps the latest NPC beat on screen.
+   Long authored answers retain a vertically scrollable footer. */
+@media (orientation:landscape) and (max-height:460px) {
+  #modal:has(.talk-three){height:96dvh;max-height:96dvh;width:min(97vw,1100px);max-width:97vw}
+  .talk-three{grid-template-columns:minmax(0,19fr) minmax(0,62fr) minmax(0,19fr);gap:5px}
+  .talk-three .talk-footer{max-height:57%}
+  .talk-three .talk-footer button{min-height:40px;font-size:14px;line-height:1.25}
+  .talk-three .editorial-topics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .talk-three .editorial-topics button:last-child:nth-child(odd){grid-column:1/-1}
+}

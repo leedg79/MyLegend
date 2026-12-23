@@ -186,7 +186,7 @@ def act(d,s,week,action,b):
             else:
                 if m['text_week']!=week:change(r,intimacy=.5);m['text_week']=week
                 record(w,s,i,'text','안부 문자에 답장했다.')
-        else:act(d,s,week,'social_call',dict(id=i,choice=b.get('choice','0'),scene=b.get('scene') or de.prompt(s.profile(i),r,m,f'{s.seed}:{week}:{i}')['scene'],pack_token=b.get('pack_token'),pack_follow=b.get('pack_follow'),pack_answers=b.get('pack_answers'),pack_end=b.get('pack_end')))
+        else:act(d,s,week,'social_call',dict(id=i,choice=b.get('choice','0'),scene=b.get('scene') or de.prompt(s.profile(i),r,m,f'{s.seed}:{week}:{i}')['scene'],pack_token=b.get('pack_token'),pack_follow=b.get('pack_follow'),pack_answers=b.get('pack_answers'),pack_end=b.get('pack_end'),editorial_paths=b.get('editorial_paths')))
         e['status']='accepted';return
     if action=='social_bond':
         e=sp.state(d)['pending']

@@ -218,6 +218,11 @@ def _view(d, light=False):
 def _meeting_context(d,i,week,channel,appointment):
     if channel!='meeting':return None,None
     if not appointment:return None,None
+    if appointment.startswith('encounter-'):
+        import encounter_world
+        e=encounter_world.pending(d,WeeklyCareer(**d['career']))
+        if not e or e['id']!=appointment or e['person']!=i:raise ValueError('유효한 우연한 만남이 아닙니다')
+        return e['activity'],e['id']
     a=next((a for a in _sw.state(d)['appointments'] if a['id']==appointment and a['person']==i and a['week']==week and a['status']=='booked'),None)
     if not a:raise ValueError('이번 주 진행 가능한 약속이 아닙니다')
     return a['topic'],a['id']
@@ -229,6 +234,9 @@ def _dialogue(d, i, channel='call', record=None,appointment=None):
     r, m = _sw.person(_sw.state(d), s, i)
     p = s.profile(i)
     meeting_topic,appointment=_meeting_context(d,i,c.week,channel,appointment)
+    # Prefer the reviewed graph engine for supported contexts; old installed packs remain fallback.
+    rich=dialogue_pack.prepare_editorial(s,p,r,m,c.week,channel,meeting_topic,appointment,c.name,bool(appointment and appointment.startswith('encounter-')))
+    if rich:return dict(scene='pack',rich=rich,pack_token=rich['pack_token'])
     if record:
         try:
             rich=dialogue_pack.prepare(s,p,r,m,c.week,channel,record,meeting_topic,appointment)
