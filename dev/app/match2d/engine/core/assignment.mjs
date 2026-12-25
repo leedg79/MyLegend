@@ -1,0 +1,2 @@
+// Exact minimum-cost assignment for ten outfield players, via subset DP.
+export function assign(players,slots,cost){const n=players.length;if(n!==slots.length||n>15)throw Error('assignment size');const dp=new Float64Array(1<<n).fill(Infinity),prev=new Int16Array(1<<n);dp[0]=0;for(let m=0;m<dp.length;m++){let k=0;for(let x=m;x;x&=x-1)k++;if(k===n)continue;for(let j=0;j<n;j++)if(!(m&(1<<j))){let z=m|(1<<j),v=dp[m]+cost(players[j],slots[k]);if(v<dp[z]){dp[z]=v;prev[z]=j;}}}let m=dp.length-1,out=[];for(let k=n-1;k>=0;k--){let j=prev[m];out[k]=players[j];m^=1<<j;}return out;}

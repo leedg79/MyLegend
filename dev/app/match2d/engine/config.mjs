@@ -1,0 +1,305 @@
+import "./core/fastmath.mjs";
+// LEGEND 49 config: every experiment knob lives here. Edit a value here, never inside the engine files.
+// Domains: body(신체·정신) | physics(물리) | tactics(전술) | decision(판단·결정) | execution(실행) | rules(규칙)
+export const P={
+ body:{},
+ physics:{},
+ tactics:{
+  lineTacRange:14,            // defence line = table + (tactic line slider - .5) * this (m)
+  trigBonus:4, trigPressureMax:3.5, // press-trigger raises the line (m) while opponent pressure time < trigPressureMax
+  safeStepBonus:5, safeStepPressure:1.2, safeStepGap:8, // owner calm & far ahead of the line: line steps up
+  lineStepDown:2.5, lineStepUp:2, // F46 sync: max line move per plan (m)
+  speedRule:{base:.8,perM:.28,min:1.2,max:4.6}, // block-task speed cap = base+perM*dist
+  retreat:{gap:3,vmax:6.8,a:2.5,b:.6}, // dsp: back players more than gap behind their target retreat at min(vmax,a+b*dist)
+  zone:{boxX:88.5,boxHalfY:20,wingerBase:3,wingerWidthSlope:14,stFloorMargin:2,stFloorBallX:30}, // winger half-pitch limit, ST floor above midfield mean
+  stMark:{cbRange:14,handoffGap:3,maxStep:12,midRoles:['DM','DLP','CM'],dmBonus:4}, // stmark: CB follows the striker up to cbRange ahead of the line (max step out of the line = maxStep), beyond that a DM/CM takes over (hysteresis handoffGap)
+  compact:{k:.3,centerHalf:16,depth:14,full:2}, // compact: back-line width x (1-k*min(1,forwards in the central channel/full)); full-backs keep the gap to the CBs
+  sep:{d:4,flee:5.5,hard:3,nudge:.15}, // sep: team-mates (not GK, not the ball holder) closer than d metres push their targets away from each other and from the holder
+ spread:{minBall:7,flee:5.5}, // spread: attackers keep at least minBall metres from the ball holder when choosing a position (real nearest team-mate at pass: mean 8.5 m, <5 m in 15%)
+ psup:{k:2,minD:6,maxD:28,dists:[10,16,22],angs:[-150,-120,-90,-60,-30,0,30,60,90,120,150],space:2.8,minFree:3,minLane:2.5,maxMove:14,speed:6.8,cbMaxCos:.1}, // psup: designated pass options move to playable spots
+  lane2:{laneWidth:13.6,maxPerLane:2,maxSameHeight:3,heightWindow:5}, // forward players: max per lane / per height band
+ },
+ decision:{
+  fwvK:.6,                    // forward-pass value damping (1 = off)
+  shotWeight:{ST:1.35,W:1.25,AM:1.3,CM:1,DLP:.85,DM:.85,CB:.85,FB:.85}, // role bias on shot value
+  scC0:.35,                   // sc: share of pass value kept when no open shot lane at the receiver
+  clearThreshold:{box:.56,third:.47,boxOld:.8,thirdOld:.7}, // clr: minimum pass success before a clearance is allowed
+  CROSS_CAL:1,LOFT_CAL:1,SHOT_GAIN:1,SECOND_BALL:.014,
+  passLen:{min:3,max:65},
+  gkBack:{pressure:1.6,bonus:.012,maxX:45}, // gkb: pass-back to the keeper bonus when the holder (CB/FB/DM) is pressed (nearest opponent arrives within `pressure` s) in his own half
+  carryInertia:{k:.03,v:6}, // cinr: carry cost for turning away from the running direction (k*(angle/pi)^2 at full speed v)
+  recvWeight:{ST:.6,W:.75}, // rpref: preference for passing to these roles (1 = neutral)
+  contact:{radius:2.8,range:3.5,loss:.35}, // contact: a defender within radius of the receiving spot contests after the reception instead of cutting the ball; reception success falls by loss*(range-nearest)/range
+  combo:{s1Min:.65,minLen:5,maxLen:28,oneTouch:.9,gagoAhead:9,thirdAhead:6,slack:.6,margin:.0008,cost:.001,bonus:.006,window:2}, // combo: pass via B (wall/give-and-go/third man)
+  nav:{weight:1,floor:.35,shift:.3,k:3}, // nav: pass value x (1-weight+weight*readiness); readiness=floor+(1-floor)*sig((pressure time - turn time - shift)*k) // candidate pass length window (m)
+ },
+ execution:{
+  heelSigma:.30,
+  turn:{base:.42,exp:1.3,refAgility:75,free:.2}, // turn time = base*(angle/pi)^exp*refAgility/agility; <= free: kick without turning
+  shotFree:{gain:.75,from:2,to:3}, // shfree: shot angular error x gain when no opponent within `to` m (blends to 1 at `from` m)
+  kick:{sigma:.022,skillOff:1.45,lenDiv:40,pressure:1.1,loft:[1.8,50,1.6],weakFoot:.8}, // pass/shot-less kick angular noise
+
+  kdir:{frontAngle:.52,sideAngle:1.57,loftMaxAngle:1.05,heelAngle:2.09,heelMaxLen:18,maxLen:65,sideMaxLen:36,sideSigmaGain:.35},
+  shotPressure:{range:3.2,near:.8,probability:.8,errorGain:2.2,speedLoss:.28}, // shp
+ },
+ rules:{},
+};
+
+// ================= PARAMETER: global knobs (한 번에 전체 양상 조절) =================
+// 1 = 기본(동작 동일). 아래 값만 바꾸면 해당 양상이 전체적으로 이동. 개별 세부값은 위 P에서.
+// 환경변수로도 가능: G="shotTendency=1.2,kickNoise=.9"
+
+// ---- tactical settings (core/settings.mjs, decision/settings48.mjs): sliders 0..100 in m.tactics[team][key]; neutral = 50 (passLength .45) -> no effect
+// gain = effect size at slider 0/100 (s=+-1); q = geometry thresholds. roleTraits: {RoleName:{key:+-s}} added to the team setting (empty = none).
+// Linked: shot carry takeOn cross crossHeight crossTiming passLength forward passRisk spacePass switch side halfspace behind (decision),
+//         tackle (match42), defWidth buildWidth compactness (tactical48). Already linked before: width line pressStart intensity tempo mentality philosophy.
+// Linked in tactical48 (attacker target value): side halfspace overlap underlap boxRun. Not linked yet: marking, lure, counter.
+// zones (flag `zones`): candidate position penalty = k*(1 - min(1, fit(q)/max(fit(anchor), minRef))), fit from the real activity heat map of the role (data/zones.mjs, core/zones.mjs)
+P.zones={k:.004,minRef:.25};
+// dyn (flag `dyn`): zone fit is read relative to the team block (shifted by block centre minus reference centre); anchor pull per metre for non-CB, non-forward players
+// clr2 (flag `clr2`): in the own box/third under pressure never keep holding: take the best safe pass, else clear; in the box under heavy pressure a risky pass (success < hiThr) becomes a clearance
+P.lane0={R:2,defX:52.5,attSucc:.75}; // lane0: a ground pass whose line passes within R m of any opponent is dropped in the own half (x < defX); in the attacking half it is kept only if success >= attSucc
+P.safe3={thr:.9,carryPress:1.5,pass:1.6}; // safe3: own third (non-GK): a pass with success < thr, or a carry under pressure < carryPress, is replaced by the best pass with success >= thr (not into the own box, not >6 m backwards), else a clearance
+P.clr2={box:1.6,third:1.1,hiPress:.8,hiThr:.7,hiPress3:1.0,hiThr3:.75,touchPress:.6,touchX:30};
+// gk2 (flag `gk2`): keeper dive reach r0 + rg*time (m), cap +capAdd, catch radius/speed, smother and dive-claim range/chance bonus
+P.gk2={r0:1.5,rg:5.2,capAdd:.5,catchD:1.4,catchV:24,smotherR:2.4,smotherAdd:.2,diveR:3,diveAdd:.15};
+// drop (flag `drop`): threat = ball ahead of the back line within range m running at our goal (speed >= vmin*vref) or ball behind the line; line drops min..max m (scaled by threat), step limit per plan `step`, retreat speed `cap`
+P.drop={range:22,vref:6,vmin:.25,min:5,max:10,step:9,cap:9};
+// defr (flag `defr`): the defending side reacts faster than the attacking side (acceleration x acc, ball-observation delay x obsMul, team plan interval plan s; the attacking side keeps the reflex plan interval)
+P.defr={acc:1.2,obsMul:.6,plan:.15};
+// trans (flag `trans`): after losing the ball (counter phase, first `window` s) the nearest defender presses at once and every defender level with/ahead of the ball runs back at `cap` m/s to depth below the ball
+P.trans={window:6,cap:9,pressEta:3,depth:5,step:1.5,compress:.6};
+// tfoul (flag `tfoul`): tactical foul in a counter: carrier running at goal, defender within `range` m, attackers (carrier + mates ahead) vs goal-side defenders; one roll per counter phase: chance pOut when outnumbered, pEq when level (checked every `cool` s while a defender is within range), never inside the own box
+P.tfoul={window:8,range:2.0,pOut:.25,pEq:.08,cool:.3,vmin:3,maxX:70,mateAhead:4};
+// gk3 (flag `gk3`): keeper path interception: samples the ball path every .1 s up to `horizon` s, points in the box (depth m from the goal line, half-width m, height <= maxZ), reaction `react` s; a fast ball (>= lungeSpeed m/s) that cannot be reached still sends him to the nearest point (lunge)
+P.gk3={horizon:2.6,depth:17.5,half:21.5,maxZ:3.1,react:.18,minSpeed:5,lungeSpeed:14};
+// fcalm (flag `fcalm`): referee whistles less: tackle foul probability x k, tactical foul chance x t
+P.fcalm={k:.6,t:.5};
+// fref (flag `fref`): referee calibration: tackle foul probability x k, x box more when the defender is inside his own box (so penalties are rarer), tactical foul chance x t
+// cdef (flag `cdef`): a defender's unsecured touch near his own end line (tackle/interception of a cross, clearance he cannot turn for) is pushed out over the end line beside the goal when he faces away from the pitch (> turn rad off) or an opponent is within press m; chance prob; speed minSpeed..maxSpeed
+// gkpunch (flag `gkpunch`): keeper parry that is not a catch: to an open teammate (no opponent within openR of him, within mateR of the keeper) with chance pMate; else wide (pSide) at sideSpeed; else behind over the end line beside the post
+P.gkpunch={mateR:22,openR:5,pMate:.6,pSide:.5,sideFwd:1.5,sideSpeed:7,speedMin:6,speedMax:9};
+// lanes (flag `lanes`): ST leans stShift m toward the ball side and stays within +-stHalf of that line; CM behind-ball depth `behind` when sharing the ball lane; vacated front-line lanes are filled from the second line when ball x >= fillFrom (candidate must be within fillMax m of the lane centre; behind the front line by fillBehind (CM) / fbBehind (FB))
+P.lanes5={stShift:8,stHalf:6.8,behind:6,fillFrom:35,fillMax:16,fillBehind:3,fbBehind:8};
+// fbret (flag `fbret`): defending full-backs go back to the CB line (+ahead m) at full speed unless the ball is within r m and no non-FB team-mate is closer to it by `closer` m; y = home + k * (ball - home)
+P.fbret={r:5,ahead:2,k:.35,closer:1};
+// dmcap (flag `dmcap`): DM/DLP target x <= mean CM x + ahead m (second line), no cap during restarts
+P.dmcap={ahead:0};
+// rdelay (flag `rdelay`): seconds until a dead ball may be restarted, per kind (real play: ~58 of 90 min in play)
+P.rdelay={throw:20,goalKick:25,corner:28,freeKick:24,penalty:35,kickoff:50};
+// pat (flag `pat`): preset pass patterns (2:1 wall, ㄴ forward-then-inside, ㄱ side-then-forward). prob = chance to start when the conditions hold; s1Min first-pass success; minLen/maxLen pass lengths; pressR passer pressed by an opponent within; wideY/sideMin/sideMax lane geometry; fwdMin/latMax first-leg direction; alongX/nAhead/gAhead/gAdd/wallAhead run targets; oneTouch/s2Min second pass; force = B plays the planned ball as soon as the route is open (success >= this; no one-touch needed, otherwise he plays his normal best option), window = seconds the plan stays valid after the first pass
+P.attrBase=50; // neutral point (0 effect) of the newly wired attributes: creativity, interception, marking, pressing, positioning
+P.fin={base:.8,acc:.3,spd:.12,gk:.15}; // fin: shots by converted-attribute players: angle/height error x base*(1-acc*d), shot speed x(1+spd*d), d=(finishing-GK level)/50; keeper reach x(1+gk*(GK-finishing)/50)
+P.cal={gamma:2,defSig:.8,defJ:8,recv:.12,defRecv:.03,temp:.5}; // cal: gamma = kick sigma skill-sensitivity (sigma x ((off-skill)/(off-.5))^(gamma-1)); defSig/defJ = CB/FB kick sigma x and +judgment pts; recv = reception +recv*(skill-.5); defRecv = CB/FB reception +; temp = control-to-action wait x(1-temp*((touch+judg)/2-50)/50)
+P.xcross={k:.006,min:.6,max:1.5}; // xcross: cross kick sigma x clamp(1-(crossing-base)*k)
+P.patn={thr:.7,k:.03}; // patn: risky pass/carry (success<thr) value -= (patience-base)/50*k*(thr-success)
+P.lead={r:15,fat:.4,def:6}; // lead: a leader (leadership>base) within r m gives teammates (w=(lead-base)/50): fatigue effect x(1-w*fat); while defending +w*def points on pressing/marking/positioning/interception
+P.dpress={cap:.25,eta:.25}; // dpress: pressing<75 lowers press speedCap by up to cap*(75-p)/75 (min .7x); trigger eta threshold +/- eta s per 25 points
+P.dmark={lag:.3,lead:.15}; // dmark: marker target uses opponent position lagged (low marking) or led (high) by (75-m)/25*lag s
+P.dpos={amp:.6,lowK:2.4,pull:.25}; // dpos: low positioning = wandering target error (amp m per 25 pts); high = pulls y toward ball-goal line
+P.dabs={ref:75,gain:1,posGain:2.5,markGain:2,reactK:2}; // dabs: defence attributes use an absolute reference (75) instead of the opponent's, differences x gain; positioning x posGain, marking x markGain, ball-observation delay deviation from 75 x reactK (applies to dint/dmark/dpress/dpos)
+P.acc={k:.6,min:.3,max:1.6,paceK:1.2}; // acc: tau = .9*(1-k*(acceleration-75)/25) (75 = unchanged .9 s, 100 -> x.4, 50 -> x1.6); pace deviation from 75 x paceK
+P.gkabs={k:.6}; // gkabs: keeper reach x clamp(1+k*(mean(reflexes,diving,gkPositioning)-75)/50,.6,1.4), absolute (no opponent comparison)
+P.wshot={k:1,min:.25}; // wshot: shot-attempt xG threshold x max(min,1-k*(75-shooter shooting skill)/50) (weaker shooters attempt lower-probability shots)
+P.dint={k:.005}; // dint: interception scales the defender ball-touch range (reach 1.15 m and foot-action reach) by 1+(int-75)*k (min .6x)
+P.crea={thr:.7,div:500};
+P.pat={prob:.6,xMin:30,s1Min:.7,minLen:5,maxLen:26,minLen2:5,pressR:4.5,wideY:12,sideMin:6,sideMax:18,fwdMin:.8,latMax:.5,alongX:8,nAhead:3,gAhead:8,gAdd:4,wallAhead:10,slack:.6,oneTouch:1,s2Min:.45,force:.65,window:3};
+// gkk (flag `gkk`): keeper goal kick redirect thresholds: recvR short-kick receiver / landR long-kick landing point opponent distance, lineR opponent distance to the pass line, minLen..maxLen candidate range, vMin..vMax speed, wide fallback (wideX from own goal line, wideY from touchline)
+P.gkk={recvR:3.5,landR:5.5,lineR:2.5,minLen:8,maxLen:45,vMin:12,vMax:30,wideX:45,wideY:6};
+P.cdef={zone:22,width:24,turn:1.75,press:2.5,prob:.85,minSpeed:7,maxSpeed:13};
+P.fref={k:.8,box:.4,t:.8};
+// gk4 (flag `gk4`, use with gk2/gk3): bolder keeper: longer lateral stretch reach, slide/dive claims on loose balls up to diveR m at speed < diveSp, smother at attacker's feet within smotherR m; keeper slides to the ball (no foul called)
+P.gk4={smotherR:3.2,smotherAdd:.2,diveR:4.8,diveAdd:.2,diveSp:22,reach:{r0:1.8,rg:7.5,capAdd:1.1,catchD:1.6,catchV:28}};
+// cbs (flag `cbs`): beyond the halfway line a centre-back never stands ahead of an opponent (no opponent behind the CB line): CB cap = max(half, deepest opponent x + margin)
+P.cbs={half:52.5,margin:1.0};
+// gk5 (flag `gk5`, with gk4): the keeper only comes out / dives / smothers when success is >= minP (.9); rush only close to the ball
+P.gk5={minP:.95,diveBoost:.25,rushD:7,rushBall:3.5,safeMargin:.6,maxOut:4,smotherDelay:.1};
+// drive (flag `drive`): free lane -> carry at full speed; opponent within `near` m and no free lane -> pass (success>=passMin) or shoot
+P.drive={len:14,stop:6,margin:3,half:3.5,etaK:1,near:7,passMin:.65};
+// snap (flag `snap`): instant movement (acceleration, braking, sideways) x k
+P.snap={k:1.5};
+// setp (flag `setp`): set-piece positions. holders = the kicking team's defensive cover (CB,DLP,DM; +FB at corners) stand on `hold` lines (high block: halfway, mid: midLow, low: own line) when the ball is in the attacking third; defending side: free kick in own half beyond `deep` m -> back line on the box edge line `boxLine`, ball nearer than `deep` -> everyone not in the wall marks one attacker 1:1 goal-side
+P.setp={attackThird:70,highCB:36,midLine:33,half:52.5,boxLine:22,deep:30,markGap:1.2,holders:3};
+// gk6 (flag `gk6`, with gk3): the keeper does not leave for a ball an opponent can reach (trap/redirect/shoot) on the path before him: opponent eta to a path point <= ball time + safe -> contested -> stay (unless the point is within `near` m or the ball is on target within the posts)
+P.gk6={safe:.5,reach:.9,zMax:2.4,near:3};
+// nd (flag `nd` and its sub flags ndg/ndm/ndr/ndl): new decision engine, rules agreed on 2026-12-24 (docs: claude/legend-51-new-decision-rules.md)
+P.nd={view:{front:50,side:30,back:20,accF:1,accS:.7,accB:.4,posErr:5,velErr:2.4},
+ press:{r:2.0,free:2.0},pass:{min:4,base:20,long:30,longMax:42,sureOpp:20,openMin:.6,safeMin:.4,gain:.04},longRoles:['DLP','Regista','BPD'],
+ zone:{box:1,half:.75,side:.5,center:.45,lowX:35,sideBand:5,goodSide:1,goodMid:.5,goodCenter:.2,half52:52.5,centerHalf:15,centerPen:.4,weak:.5,depth:5,beyond:1.15},
+ shot:{boxX:88.5,boxHalf:20.16,outR:25,outRoles:['CM','ST','W','AM'],minXgOut:.02,minXgBox:.03,instep:30,react:.25,blockReach:1.0},
+ carry:{freeLen:9,freeHalf:3,near:7,passMin:.6},
+ take:{attBehind:4.5,centralAtt:.85,restHalf:3,ownHalf:52.5,ahead:5,behind:15,side:10,weight:{W:1,AM:.3,CM:.3,ST:.4,DLP:.15,DM:.15,FB:.08,CB:.0},sideBonus:.4,min:.52},
+ run:{r:12,dur:1.8,n:12},
+ gk:{boot:5,hold:15,fbBand:20,speedDiff:1,half:52.5,aerialTie:5,short:25},
+ cb:{cap:10,backExtra:5},zoneHard:{band:10},arrive:{near:2.5,mid:5.5,long:8},touch:{collideT:.7,dist:1.5,fwdCone:.75,fwdFree:5,oneMinSucc:.6,pressR:2.0},wait:{own:.6,mid:.45,att:.3,pressed:.15},penalty:.2,mateLane:{r0:1.0,r1:2.5,floor:.3},spaceMargin:.2,through:{margin:.2,minFwd:8,minV:3,minSuccess:.5,maxLen:40},gkSure:.95,atk:{shot:.5,outR:.3,open:.3,safe:.3,gain:.6,take:.25}};
+P.rec={gap:1.5,cap:9};
+P.dyn={refA:62,refD:42,pull:.0015,gap:{DLP:3,CM:6,W:12,ST:12},limitMargin:1.5};
+// lift (flag): attacking team shape is raised by m metres once the ball passes `from` (full effect after `ramp` more metres; real slot profile is 5-9 m higher than the engine); role caps = real 90th percentile of touches (x, attack direction); wingers stay level with the midfielders when the ball is beyond wFrom
+P.lift={lead:.6,leadMax:8,stepK:8,catchGap:2,catchSpeed:7,m:10,from:35,ramp:25,cap:{FB:80,DLP:77,DM:77,CM:88},wFrom:55,wMargin:0};
+// sprint (flag): ball holder with an open corridor (width +-half, length len, nobody able to intercept) runs at top speed towards goal until stop metres from goal centre
+P.sprint={scanFree:.15,len:18,half:7,margin:4,stop:14,etaK:.9,etaPlus:.5};
+// reflex: multipliers for physical, immediate reactions only (ball-observation delay, trap/control settle time, body-turn time, team plan interval s); shot/pass/dribble deliberation (scan) is unchanged
+P.reflex={obs:.5,ctrl:.6,turn:.6,plan:.3};
+// space: free-space position search (clearance from defenders saturates at sat m, less needed when the defender faces away; 6-8 m from the holder and team-mates; threat value weight wOpt outside the final third)
+P.space={sat:8,back:.35,k:.006,holderMin:6,runAhead:8,kh:.008,laneSat:3,kl:.002,mateMin:6,km:.004,thirdX:70,wOpt:.5};
+export const SETTINGS={
+ neutral:{passLength:.45},
+ gain:{shot:.5,carry:.4,takeOn:.5,cross:.5,crossHeight:.5,crossTiming:.4,passLength:.3,forward:.3,passRisk:.5,spacePass:.4,switch:.6,side:.4,halfspace:.4,behind:.4,tackle:.2,defWidth:.25,buildWidth:.2,compactness:.6},
+ q:{earlyX:92,longLen:25,shortLen:12,spaceLead:3,switchDy:25,laneHalf:6.8,laneWide:20.4,takeOnDist:4,laneK:.004,atkK:.004,holdK:.0004,defK:.6,pressK:.8},
+ // roleTraits (flag `rtr`): base tendency per position (-1..+1, 0 = engine default), agreed table. attack = willingness to advance (forward candidate positions), carry = dribble keenness, shot, passLength, passRisk, defWork = share in defending (cover of threats), press = pressing readiness, hold = positional discipline (pull to the anchor).
+ // roleDelta: named roles add to the position base (attack keys by attackRole, defWork/press/hold by defenseRole). WB = FB base + delta (agreed WB row minus FB row).
+ roleTraits:{CB:{drop:-.5,behind:-.8,forward:-.2,attack:-.8,carry:-.6,shot:-.7,passLength:.2,passRisk:-.5,defWork:.8,press:-.2,hold:.8},FB:{drop:-.2,behind:-.2,forward:0,attack:-.2,carry:-.5,shot:-.3,passLength:0,passRisk:-.2,defWork:.5,press:0,hold:.4},DLP:{drop:.7,behind:-.3,forward:.1,attack:-.6,carry:-.4,shot:-.3,passLength:.5,passRisk:.4,defWork:.6,press:-.2,hold:.5},CM:{drop:.2,behind:.1,forward:.1,attack:.2,carry:0,shot:0,passLength:0,passRisk:.1,defWork:.2,press:.4,hold:0},W:{takeOn:.7,drop:-.3,behind:.6,forward:.3,attack:.6,carry:.6,shot:.3,passLength:-.2,passRisk:.3,defWork:-.2,press:.45,hold:-.3},ST:{takeOn:.3,drop:-.1,behind:.8,forward:.3,attack:.8,carry:.2,shot:.6,passLength:-.3,passRisk:.1,defWork:-.6,press:.4,hold:-.4}},
+ roleDelta:{WB:{attack:.3,carry:.65,shot:.3,passRisk:.2,defWork:-.45,press:.1,hold:-.35}},
+ // roleMul (flag `roles`): per-role multipliers of the action value, from the real/engine ratio of per-role action mix (StatsBomb 360, 850 team-matches; tools rolemix_real.py / rolemix_eng.mjs).
+ // keys: shot cross (open-play crosses wide->box) fwd (pass >5 m forward) back (pass >5 m backward) long (pass >=28 m). Role key = attackRole||role (DLP = deep-lying playmaker, IF = inside forward, W = winger).
+ roleMul:{
+  GK:{fwd: 1.19, long: 1.23},
+  FB:{cross: 4.8, fwd: 0.99, back: 1.01, shot: 0.96},
+  DLP:{shot: 0.8, long: 1.12, fwd: 1.04, back: 0.96},
+  CM:{shot: 1.84, cross: 2.54, fwd: 0.93, back: 1.07, long: 1.25},
+  W:{shot: 2.42, cross: 3.4, fwd: 0.98, back: 1.02, long: 1.1},
+  ST:{shot: 0.67, cross: 2.0, fwd: 1.0, back: 1.0},
+  IF:{shot: 3.39, cross: 1.53, fwd: 0.98, back: 1.02, long: 1.1}
+ },
+ // presets: attack-direction bundles of sliders (TACT="0.preset=side"). side: wide lanes valued, wingers/full-backs run in behind and overlap; halfspace: half-space lanes valued, inside runs (underlap)
+ // attackLane axis: s added to the sliders at attackLane=50 (mid) and =100 (high); 0 adds nothing. mid = the side preset measured on 2026-12-23 (side/overlap .7, boxRun .3, halfspace -.4, buildWidth .4)
+ atk:{overlap:.8,boxRun:.8,underlap:.5,side:.2,shot:.5,passRisk:.5,forward:.5,behind:.5,takeOn:.3,carry:.2}, // 공격성향 (m.tactics[t].attack 0..100, 50 = no effect): added to these sliders; decision51 also uses P.nd.atk
+ axis:{mid:{side:.7,overlap:.7,boxRun:.3,halfspace:-.4,buildWidth:.4},high:{side:1,overlap:1,boxRun:.6,halfspace:-.6,buildWidth:.8}},
+ presets:{central:{attackLane:0},balanced:{attackLane:50},side:{attackLane:100},halfspace:{attackLane:0,halfspace:85,underlap:85,boxRun:65,side:30,buildWidth:35}}
+};
+P.settings=SETTINGS;
+export const GLOBAL={
+ shotTendency:1,        // 슛 선택 경향 (decision.SHOT_GAIN 배율; >1 슛 더 자주)
+ crossTendency:1,       // 크로스 선택 경향 (CROSS_CAL 배율)
+ loftTendency:1,        // 로빙/롱볼 선택 경향 (LOFT_CAL 배율)
+ forwardPassDamping:1,  // 전진패스 가치 감쇠 K 배율 (<1 전진 억제, >1 전진 선호; 상한 1)
+ kickNoise:1,           // 킥 오차 전반 (패스 sigma 배율; >1 부정확)
+ shotPressureEffect:1,  // 압박 시 슛 오차·속도 손실 배율 (0 = 압박 무영향)
+ pressLineBonus:1,      // 압박트리거·안전스텝에 의한 라인 상승폭 배율 (0 = 보너스 없음)
+ blockSpeed:1,          // 수비 블록 이동 속도 상한 배율
+ retreatSpeed:1,        // dsp 후퇴 속도 배율
+ nextActionWeight:1,    // nav: 받은 뒤 할 수 있는 행동(준비도) 비중 (0 = 무시, 1 = 기본)
+};
+{const e=process.env.RW;if(e)for(const kv of e.split(',')){const[k,v]=kv.split('=');P.decision.recvWeight[k]=+v;}}
+{const e=process.env.G;if(e)for(const kv of e.split(',')){const[k,v]=kv.split('=');if(k in GLOBAL)GLOBAL[k]=+v;}}
+{const G=GLOBAL,D=P.decision,T=P.tactics,X=P.execution;
+ D.SHOT_GAIN*=G.shotTendency;D.CROSS_CAL*=G.crossTendency;D.LOFT_CAL*=G.loftTendency;
+ D.fwvK=Math.min(1,D.fwvK*G.forwardPassDamping);
+ X.kick.sigma*=G.kickNoise;
+ X.shotPressure.errorGain*=G.shotPressureEffect;X.shotPressure.speedLoss*=G.shotPressureEffect;
+ T.trigBonus*=G.pressLineBonus;T.safeStepBonus*=G.pressLineBonus;
+ T.speedRule.base*=G.blockSpeed;T.speedRule.perM*=G.blockSpeed;T.speedRule.min*=G.blockSpeed;T.speedRule.max*=G.blockSpeed;
+ D.nav.weight*=G.nextActionWeight;T.retreat.vmax*=G.retreatSpeed;T.retreat.a*=G.retreatSpeed;T.retreat.b*=G.retreatSpeed;}
+
+// ---- flag registry (F48 env: 'all' = defaults below, 'none' = all off, 'name' adds, '-name' removes, e.g. F48=all,-shp,dln)
+export const FLAGS={
+ // physics/rules
+ bnd:{on:true,domain:'physics',desc:'ball leaves play only outside the real lines; interceptor aims at a reachable point'},
+ offr:{on:true,domain:'rules',desc:'offside handling fixes'},
+ fat:{on:true,domain:'body',desc:'fatigue separated from decision quality'},
+ // tactics
+ rel:{on:true,domain:'tactics',desc:'relative positioning fixes'},
+ trk:{on:true,domain:'tactics',desc:'mark tracking floor'},
+ run:{on:true,domain:'tactics',desc:'attackers behind support target may sprint'},
+ fwd:{on:true,domain:'tactics',desc:'forward-lane placement'},
+ free:{on:true,domain:'tactics',desc:'free-space bonus for support targets'},
+ bkx:{on:true,domain:'tactics',desc:'attacking CB depth bounds'},
+ zone:{on:true,domain:'tactics',desc:'winger own-half limit + striker floor above midfield'},
+ lane2:{on:true,domain:'tactics',desc:'forward six: max 2 per lane, max 3 per height'},
+ dln:{on:false,domain:'tactics',desc:'no +4/+5 m press/safe-step line bonus (lowers line; raises shots/goals)'},
+ dsp:{on:false,domain:'tactics',desc:'faster retreat of block defenders'},
+ // decision
+ lane:{on:true,domain:'decision',desc:'decelerating-ball lane model'},
+ xcon:{on:true,domain:'decision',desc:'first-touch contest on crosses'},
+ xbox:{on:true,domain:'decision',desc:'first-touch contest on passes entering the box'},
+ clr:{on:true,domain:'decision',desc:'clearance threshold on real completion scale'},
+ fwv:{on:true,domain:'decision',desc:'forward-pass gain damped (K in config)'},
+ shw:{on:true,domain:'decision',desc:'role weights on shot value'},
+ norisk:{on:false,domain:'decision',desc:'disable counter-risk line drop'},
+ nomove:{on:false,domain:'decision',desc:'no movement cost for back players'},
+ route:{on:false,domain:'decision',desc:'absolute route-table value (rejected: shots collapse)'},
+ rrel:{on:false,domain:'decision',desc:'relative route factor (rejected: shots collapse)'},
+ xin:{on:false,domain:'decision',desc:'contest for in-box to in-box passes (no effect)'},
+ x3:{on:false,domain:'decision',desc:'contest for final-third entries (no effect)'},
+ sc:{on:false,domain:'decision',desc:'pass value scaled by receiver shot lane (more in-box shots, none outside)'},
+ // execution
+ combo:{on:false,domain:'decision',desc:'pass via a team-mate (wall, give-and-go, third man) planned and shared through m.combo48'},
+ contact:{on:false,domain:'decision',desc:'tightly marking defenders no longer cut the pass; reception success falls with the nearest defender distance'},
+ rpref:{on:false,domain:'decision',desc:'pass value scaled by receiver role weight (recvWeight)'},
+ gkb:{on:false,domain:'decision',desc:'pressed defender gets a bonus for the pass back to the keeper'},
+ gk2:{on:false,domain:'execution',desc:'keeper: longer dive reach, wider catch radius/speed, higher smother and dive-claim chance'},
+ clr2:{on:false,domain:'decision',desc:'own box/third under pressure: no holding; safe pass else clearance; risky pass under heavy pressure in the box becomes a clearance'},
+ drop:{on:false,domain:'tactics',desc:'back line drops 5-10 m at full speed when the ball runs at it or is behind it (engaging defender delays, the rest turn and sprint back)'},
+ defr:{on:false,domain:'execution',desc:'defending side reacts faster than attackers (acceleration, ball observation delay, team plan interval)'},
+ trans:{on:false,domain:'tactics',desc:'transition: nearest defender presses at once, others sprint back to goal-side depth after losing the ball'},
+ tfoul:{on:false,domain:'rules',desc:'tactical foul to stop a counter when outnumbered'},
+ gk3:{on:false,domain:'execution',desc:'keeper follows the predicted ball path into the box (claim/intercept point), catch check no longer needs the ball to move towards goal'},
+ lanes:{on:true,domain:'tactics',desc:'5-lane shifting: ST mostly lane 3, CMs shift with the ball (lanes 2+3 / 2+4 / 3+4), vacated lanes filled from the second line'},
+ fbret:{on:true,domain:'tactics',desc:'defending full-backs recover to the centre-back line unless the ball is within 5 m; a pressing full-back returns when a team-mate gets closer'},
+ dmcap:{on:true,domain:'tactics',desc:'DM/DLP never beyond the second line (centre-midfielders), except at set pieces'},
+ rdelay:{on:true,domain:'rules',desc:'realistic dead-ball waiting times (throw-in 20 s, goal kick 25 s, corner 28 s, free kick 24 s, penalty 35 s, kick-off 50 s)'},
+ fin:{on:false,domain:'execution',desc:'shot conversion: finishing vs goalkeeper level (accuracy, shot speed, keeper reach)'},
+ cal:{on:false,domain:'execution',desc:'calibration: pass execution/reception skill sensitivity, tempo by touch+judgment, CB/FB stability (only players with converted attributes)'},
+ xcross:{on:false,domain:'execution',desc:'crossing: cross kick accuracy'},
+ patn:{on:false,domain:'decision',desc:'patience: risk aversion on risky passes/carries'},
+ lead:{on:false,domain:'tactics',desc:'leadership: nearby teammates get less fatigue decline and better defensive attributes'},
+ dabs:{on:false,domain:'defence',desc:'defence attributes: absolute reference 75, range-type defence x P.dabs.gain, positioning x P.dabs.posGain (replaces opponent-relative)'},
+ acc:{on:false,domain:'physics',desc:'acceleration time-constant range (75->x1, 100->x.4, 50->x1.6) and pace deviation x P.acc.paceK'},
+ gkabs:{on:false,domain:'finishing',desc:'keeper reach absolute-level scaling (75 = unchanged)'},
+ wshot:{on:false,domain:'decision',desc:'weaker shooters attempt shots at lower xG thresholds'},
+ dint:{on:false,domain:'defence',desc:'interception: defender ball-touch range scaled by 1+(int-75)*P.dint.k'},
+ dmark:{on:false,domain:'defence',desc:'marking: marker target lag/lead'},
+ dpress:{on:false,domain:'defence',desc:'pressing: press speed cap and trigger eta'},
+ dpos:{on:false,domain:'defence',desc:'positioning: defensive target error / ball-goal line pull'},
+ crea:{on:false,domain:'decision',desc:'creativity: passes with estimated success < P.crea.thr get +(creativity-75)/P.crea.div on the physical reception/intercept quality only (pass choice unchanged)'},
+ pat:{on:false,domain:'decision',desc:'preset pass patterns: 2:1 wall, ㄴ (forward then inside), ㄱ (side then forward), shared through m.combo48'},
+ gkk:{on:true,domain:'decision',desc:'goal kick that would land on an opponent is redirected to the safest open team-mate'},
+ gkpunch:{on:false,domain:'execution',desc:'keeper parry: to an open teammate, else wide, else over the end line (no forward punch into the pitch)'},
+ cdef:{on:true,domain:'rules',desc:'defender touches near his own end line that he cannot turn for go over the end line (corners from tackled crosses and rushed clearances)'},
+ fref:{on:true,domain:'rules',desc:'referee calibration: slightly fewer fouls, much rarer fouls (penalties) inside the box'},
+ fcalm:{on:false,domain:'rules',desc:'fewer fouls whistled: tackle foul probability x k, tactical foul chance x t'},
+ gk4:{on:false,domain:'execution',desc:'bolder keeper: longer lateral stretch, slide/dive claims and feet-smothers, higher success, no foul'},
+ cbs:{on:false,domain:'tactics',desc:'beyond halfway a CB never stands ahead of an opponent'},
+ gk5:{on:false,domain:'execution',desc:'keeper leaves the line/dives/smothers only at >=90% success'},
+ drive:{on:false,domain:'decision',desc:'free lane: carry at full speed; opponent closing: pass or shoot'},
+ snap:{on:false,domain:'physics',desc:'instant movement acceleration x1.5'},
+ setp:{on:false,domain:'tactics',desc:'set-piece positions: cover holders on block-dependent lines, defenders mark 1:1 when kick is deep'},
+ nd:{on:false,domain:'decision',desc:'new decision engine (ball holder): directional view with accuracy, pass/shot/carry rules of 2026-12-24, passer run into space'},
+ ndg:{on:true,domain:'decision',desc:'new decision engine: keeper with the ball (full-back throw, long kick into space, hold up to 15 s, aerial long kick)'},
+ ndm:{on:false,domain:'tactics',desc:'new decision engine: man-marking assignment, marking distance, press from the inside, far-side release and one-slot shift'},
+ ndr:{on:false,domain:'tactics',desc:'new decision engine: transition (counter-press, tactical foul, retreat 30 m, box-line back line), defending runs, winger support'},
+ ndl:{on:true,domain:'tactics',desc:'new decision engine: three-man back line spacing, line-to-line limits, centre-back advance cap'},
+ gk6:{on:false,domain:'execution',desc:'keeper does not leave the line for a ball an opponent can trap or redirect first'},
+ rec:{on:false,domain:'tactics',desc:'back line recovers at full speed whenever the ball (loose, in flight or carried) is behind the defender, not only when an owner exists'},
+ dyn:{on:false,domain:'tactics',desc:'activity zones and anchor pull follow the team block (relative zones, stronger anchor pull)'},
+ zones:{on:false,domain:'tactics',desc:'role activity zones from real heat maps (attack touches / defensive events, 4- and 3-back): candidates outside the role zone lose value'},
+ gpf:{on:true,domain:'decision',desc:'no pass into the goal mouth, no pass to a keeper on his goal line (own goals by back pass / pass rolling in)'},
+ roles:{on:false,domain:'decision',desc:'per-role action multipliers (P.settings.roleMul) calibrated on the real per-role action mix'},
+ set:{on:true,domain:'decision',desc:'tactical-setting channels (sliders 0..100, neutral 50 = no effect): shot carry cross passRisk switch side halfspace behind tackle defWidth compactness ...; per-player traits/roleTraits add on top'},
+ nav:{on:false,domain:'decision',desc:'pass value scaled by what the receiver can do next (pressure time vs turn time to goal)'},
+ stmark:{on:false,domain:'tactics',desc:'opposing striker always marked: nearest CB within reach, DM/CM takes over when he drops'},
+ compact:{on:false,domain:'tactics',desc:'back line narrows when opposing forwards stand in the central channel'},
+ reflex:{on:false,domain:'execution',desc:'faster physical reactions: ball observation, trap/control settle, body turn, team plan interval (shot/pass/dribble deliberation unchanged)'},
+ space:{on:false,domain:'tactics',desc:'free-space based position search for attackers (clearance from defenders, spacing from holder and team-mates)'},
+ lift:{on:false,domain:'tactics',desc:'attacking team shape raised to the real depth profile, role depth caps, wingers level with midfielders'},
+ sprint:{on:false,domain:'decision',desc:'ball holder with free corridor ahead dribbles at top speed towards goal'},
+ rtr:{on:true,domain:'decision',desc:'full-back vs wing-back role traits (P.settings.roleTraits): full-back stays in the side lane, dribbles less; wing-back overlaps, dribbles and crosses more'},
+ sep:{on:false,domain:'tactics',desc:'minimum 4 m separation between team-mates (magnet-like personal space) incl. the ball holder'},
+ spread:{on:false,domain:'tactics',desc:'attack support targets keep a minimum distance from the ball holder (anti-crowding)'},
+ psup:{on:false,domain:'tactics',desc:'designated pass options (back/central) move to playable spots'},
+ cinr:{on:false,domain:'decision',desc:'carry inertia: turning away from the running direction costs'},
+ ndp:{on:false,domain:'decision',desc:'new decision engine: every estimated pass/take-on success is multiplied by 1-penalty (0.2)'},
+ shfree:{on:true,domain:'execution',desc:'shot error x P.execution.shotFree.gain when no opponent is within 3 m (free shot)'},
+ lane0:{on:true,domain:'decision',desc:'ground passes through an opponent\'s tackle range (line within P.lane0.R m) are dropped in the own half; in the attacking half kept only when success is high'},
+ safe3:{on:true,domain:'decision',desc:'own third: only safe passes (success >= P.safe3.thr) or clearance; no carrying under pressure'},
+ ndt:{on:false,domain:'decision',desc:'first touch: one-touch pass if an open pass exists, otherwise the touch moves the player 1-2 m (forward / away from the nearest opponent) and the pass is decided again there; replaces the receive wait'},
+ ndk:{on:true,domain:'tactics',desc:'goalkeeper holds the ball: both teams are sent back to their neutral (home) positions at top speed'},
+ ndz:{on:true,domain:'decision',desc:'hard activity zone: targets below role heat-map fit floor are pulled back toward home'},
+ kdir:{on:true,domain:'execution',desc:'kick range/loft/accuracy by body-to-kick angle, heel pass'},
+ shp:{on:true,domain:'execution',desc:'shot error/speed worse under pressure'},
+};
+export const FLAG_KEYS=Object.keys(FLAGS);
+export function resolveFlags(spec){const v=(spec??'all').trim(),toks=v.split(',').map(x=>x.trim()).filter(Boolean),none=v==='none';const f={};
+ for(const k of FLAG_KEYS)f[k]=none?false:(toks.includes('all')||toks.length===0)?FLAGS[k].on:false;
+ for(const t of toks){if(t==='all'||t==='none')continue;if(t[0]==='-'){if(t.slice(1) in f)f[t.slice(1)]=false;}else if(t in f)f[t]=true;}
+ return f;}

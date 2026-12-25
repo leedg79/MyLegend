@@ -1,0 +1,2 @@
+// Soft preferences, never eligibility constraints. Prototype role subset.
+export function preference(p,r,len,forward,wide){const role=p.attackRole??p.role;const targets={GK:['CB','FB','DLP'],CB:['DLP','CM','FB'],DLP:['CM','W','ST'],DM:['DLP','CM'],CM:['DLP','AM','W','ST'],WB:['W','CM','ST'],W:['ST','AM','CM'],ST:['W','CM','AM']};const rank=(targets[role]??[]).indexOf(r.role);return (rank<0?0:.003*(3-Math.min(3,rank))/3)+(role==='DLP'&&wide>.55?.002:0)+(role==='DM'&&len<15?.002:0);}
