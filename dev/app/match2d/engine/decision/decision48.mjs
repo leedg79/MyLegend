@@ -71,7 +71,14 @@ export class Decision48{
   if(m.combo48&&m.t>m.combo48.until)m.combo48=null;
   if(p.turn41&&m.t>=p.turn41.until-1e-9){p.face=p.turn41.face;p.turn41=null;p.turned41=true;}
   const t=p.team,b=m.ball,vis=18+.48*(p.vision??75);
-  const es=m.p.filter(e=>e.team!==t&&d(p,e)<vis),mates=m.p.filter(e=>e.team===t&&e!==p&&d(p,e)<vis),all=m.p.filter(e=>e.team!==t),dir=t?-1:1,actions=[];
+  // dview: directional view. mates: range x1 in front (<a0), x side at 90deg, x back at 180deg; opponents within `sense` m are always known, farther ones only if not behind
+  const DV=!!m.f48?.dview&&p.role!=='GK',DP=P.dview,fc=Math.hypot(p.vx,p.vy)>1.5?Math.atan2(p.vy,p.vx):(p.face??(t?Math.PI:0));
+  const vf=a=>a<=DP.a0?1:a<=Math.PI/2?1-(1-DP.side)*(a-DP.a0)/(Math.PI/2-DP.a0):DP.side-(DP.side-DP.back)*(a-Math.PI/2)/(Math.PI/2);
+  const seeM=e=>{if(!DV)return true;const dd=d(p,e);return dd<DP.near||dd<vis*vf(angDiff(fc,Math.atan2(e.y-p.y,e.x-p.x)));};
+  const seeE=e=>{if(!DV)return true;return d(p,e)<=DP.sense||angDiff(fc,Math.atan2(e.y-p.y,e.x-p.x))<=DP.behind;};
+  if(DV&&p.turnCtl!==p.controlAt){p.turnCtl=p.controlAt;p.turnN=0;}
+  const hid=DV?m.p.filter(e=>e.team===t&&e!==p&&e.role!=='GK'&&d(p,e)<vis&&!seeM(e)):[];
+  const es=m.p.filter(e=>e.team!==t&&d(p,e)<vis&&seeE(e)),mates=m.p.filter(e=>e.team===t&&e!==p&&d(p,e)<vis&&seeM(e)),all=m.p.filter(e=>e.team!==t),dir=t?-1:1,actions=[];
   const add=(a,s,v,c)=>{const ls=loss(a.q,t);actions.push({...a,success:s,value:s*v-(1-s)*ls-c,cost0:c,sv:v,ls});};
   const KD=!!m.f48?.kdir;
   const CR=m.f48?.contact?P.decision.contact.radius:0;
@@ -156,7 +163,13 @@ export class Decision48{
   if((m.f48?.combo||m.f48?.pat)&&m.combo48&&m.combo48.via===p.id&&m.combo48.team===t&&m.t<m.combo48.until)for(const a of actions)if(a.type==='pass'&&a.r&&a.r.id===m.combo48.runner){{const pt=m.combo48.pat;a.value+=P.decision.combo.bonus+(pt&&a.success>=P.pat.force?1:0);if(!pt)a.tau=0;}}
   // gpf: no pass whose target is the goal mouth (the ball would roll into a net), no pass to a keeper standing on his goal line (back pass slipping in)
   if(m.f48?.gpf){for(let i=actions.length-1;i>=0;i--){const a=actions[i];if(a.type!=='pass'||!a.q)continue;if((Math.abs(a.q.y-34)<4.7&&(a.q.x<2.5||a.q.x>102.5))||(a.r?.role==='GK'&&local(a.q,t).x<4.5))actions.splice(i,1);}}
+  if(DV&&(p.turnN??0)>0)for(const a of actions){if(a.type!=='pass'||!(a.success>1e-6))continue;const w=1+DP.pref*p.turnN,s0=a.success,l=loss(a.q,t),c0=a.cost0??0,V=(a.value+(1-s0)*l+c0)/s0;a.value=s0*(V>=0?V*w:V/w)-(1-s0)*l-c0;}
   actions.sort((a,b)=>b.value-a.value);if(m.debug41)m.lastActions41=actions;let best=actions.filter(a=>a.type!=='clear')[0];if(!best)return;
+  // dview: nothing playable in view and teammates out of view -> turn the body towards the most open one (each turn raises the pass preference)
+  if(DV&&hid.length&&(p.turnN??0)<DP.maxTurn&&pressure>DP.minPressure&&!actions.some(a=>(a.type==='pass'||a.type==='shot')&&a.success>=DP.okSucc&&a.value>0)){
+   const tg=hid.map(e=>({e,o:Math.min(9,...es.map(z=>d(z,e)))})).sort((x,y)=>y.o-x.o)[0].e,tt=turnTime(p,tg)*(m.f48?.reflex?P.reflex.turn:1)+.05;
+   p.turn41={until:m.t+tt,face:Math.atan2(tg.y-p.y,tg.x-p.x)};p.turned41=false;p.target={x:p.x,y:p.y,task:'turn'};m.next=m.t+tt;p.turnN=(p.turnN??0)+1;
+   m.audit35.push({t:m.t,id:p.id,type:'turn',value:0,success:1,for:'look',tau:tt});return;}
   // sprint: with nobody in front (keeper excluded) the ball holder runs at top speed towards goal, unless a shot is the best action
   if(m.f48?.sprint&&p.role!=='GK'&&best.type!=='shot'&&best.type!=='clear'){const SP=P.sprint,gx=g.x-p.x,gy=g.y-p.y,gl=Math.hypot(gx,gy)||1,L=Math.min(SP.len,gl-SP.stop);
    if(L>5){const ux=gx/gl,uy=gy/gl,q=point(p.x+ux*L,p.y+uy*L),vt=p.vmax43??7.2;let free=true;for(const e of es){if(e.role==='GK')continue;const rx=e.x-p.x,ry=e.y-p.y,pr=rx*ux+ry*uy,pp=Math.abs(-rx*uy+ry*ux);if(pr>-2&&pr<L+SP.margin&&pp<SP.half){free=false;break;}if(eta(e,q)<L/(vt*.9)*SP.etaK+SP.etaPlus){free=false;break;}}

@@ -141,6 +141,7 @@ P.lift={lead:.6,leadMax:8,stepK:8,catchGap:2,catchSpeed:7,m:10,from:35,ramp:25,c
 P.sprint={scanFree:.15,len:18,half:7,margin:4,stop:14,etaK:.9,etaPlus:.5};
 // reflex: multipliers for physical, immediate reactions only (ball-observation delay, trap/control settle time, body-turn time, team plan interval s); shot/pass/dribble deliberation (scan) is unchanged
 P.reflex={obs:.8,ctrl:.85,turn:.8,plan:1}; // 2D game: mild (obs/ctrl/turn x.8-.85, plan interval unchanged)
+P.dview={a0:Math.PI/3,side:.7,back:.3,near:4,sense:8,behind:2.09,pref:.25,maxTurn:3,minPressure:.7,okSucc:.55}; // dview: view range factor front/side/back, always-known radius, opponents behind (>120deg) beyond `sense` unknown, pass preference +pref per body turn (max maxTurn turns), no look-turn under pressure < minPressure s
 P.swr={dy:25,sure:.97}; // swr: cross-field switch pass (|dy|>dy, not a cross) only for playmaker roles (p.pm); everyone else only when success >= sure
 P.gkup={x:46}; // gkup: while the keeper holds the ball the whole team shapes itself as if the ball were at this local x (pushes up)
 P.bdir={k:7}; // bdir: ball-in-front direction of the carrier follows the running direction with a low-pass (rate k/s), no snapping
@@ -291,6 +292,7 @@ export const FLAGS={
  sep:{on:false,domain:'tactics',desc:'minimum 4 m separation between team-mates (magnet-like personal space) incl. the ball holder'},
  spread:{on:false,domain:'tactics',desc:'attack support targets keep a minimum distance from the ball holder (anti-crowding)'},
  psup:{on:false,domain:'tactics',desc:'designated pass options (back/central) move to playable spots'},
+ dview:{on:false,domain:'decision',desc:'directional view for the ball holder; body turns raise the pass preference'},
  swr:{on:false,domain:'decision',desc:'switch of play only by playmaker roles; others only when certain'},
  gkup:{on:false,domain:'tactics',desc:'keeper holds the ball: team pushes up (shape computed from a forward reference point)'},
  bdir:{on:false,domain:'execution',desc:'smooth ball position in front of the carrier (no jitter on direction changes)'},
