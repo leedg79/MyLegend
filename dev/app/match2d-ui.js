@@ -45,10 +45,13 @@
   // ---- 명단(콜네임) ----
   const peopleMeta = [];
   [0, 1].forEach(s => team(s).players.forEach((p, i) => peopleMeta.push({ team: s, slot: i, id: s + '-' + i, call: p.callName, hero: !!p.hero })));
-  [0, 1].forEach(s => {
+  const usedBench = new Set();
+  function renderSides() { [0, 1].forEach(s => {
    $(`[data-side="${s}"]`).innerHTML = `<h4>${esc(team(s).name)}</h4>` + peopleMeta.filter(p => p.team === s)
-    .map(p => `<div class="m2d-p${p.hero ? ' hero' : ''}" data-id="${p.id}"><i>${i2code(s, p.slot)}</i>${esc(p.call)}</div>`).join('');
-  });
+    .map(p => `<div class="m2d-p${p.hero ? ' hero' : ''}" data-id="${p.id}"><i>${i2code(s, p.slot)}</i>${esc(p.call)}</div>`).join('')
+    + '<h4 class="b">교체 명단</h4>' + (team(s).bench ?? []).map(b => `<div class="m2d-p bn${usedBench.has(b.id) ? ' used' : ''}"><i>${esc(b.pos || '')}</i>${esc(b.callName)}</div>`).join('');
+  }); }
+  renderSides();
   function i2code(s, slot) {
    const f = payload.formation;
    const a = { 433: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'CM', 'CM', 'LW', 'ST', 'RW'], 4231: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'LW', 'AM', 'RW', 'ST'], 442: ['GK', 'LB', 'CB', 'CB', 'RB', 'LM', 'CM', 'CM', 'RM', 'ST', 'ST'] }[f] ?? [];
@@ -73,7 +76,7 @@
 
   // ---- 재생 ----
   const minuteAt = t => S.h2t != null && t >= S.h2t ? 45 + (t - S.h2t) / 60 : t / 60;
-  const level = e => e.type === 'goal' ? 4 : e.type === 'halftime' || e.type === 'fulltime' ? 4 : e.type === 'shot' ? (e.onTarget ? 3 : 2) : e.type === 'foul' ? 2 : 1;
+  const level = e => e.type === 'goal' ? 4 : e.type === 'halftime' || e.type === 'fulltime' ? 4 : e.type === 'shot' ? (e.onTarget ? 3 : 2) : e.type === 'foul' || e.type === 'sub' || e.type === 'tactic' ? 2 : 1;
   const thr = () => ({ text: 4, vimp: 3, main: 2, all: 0 }[S.mode]);
   const head = () => S.frames.length ? S.frames[S.frames.length - 1][0] : 0;
   const leadFor = () => (S.mode === 'all' ? 20 : 1e9);
@@ -84,6 +87,8 @@
    if (e.type === 'goal') return ['⚽ 골! ' + (e.own ? '자책골 ' : '') + nameOf(e.id) + ' (' + tm + ')' + (e.assist ? ' · 도움 ' + nameOf(e.assist) : '') + '  ' + e.score.join(' : '), 'goal'];
    if (e.type === 'shot') return [nameOf(e.id) + '의 슈팅' + (e.onTarget ? ' — 유효슈팅' : ' — 빗나감'), e.onTarget ? 'on' : ''];
    if (e.type === 'foul') return [nameOf(e.id) + '의 파울', ''];
+   if (e.type === 'sub') return ['🔁 교체 · ' + tm + ' · OUT ' + e.out + ' → IN ' + e.in + ' (' + e.why + ')', e.hero ? 'goal' : 'on'];
+   if (e.type === 'tactic') return ['📋 ' + tm + ' 전술 변경: ' + (e.level > 0 ? '공격 강화 +' + e.level : e.level < 0 ? '수비 강화 ' + e.level : '기본 전술로 복귀'), ''];
    if (e.type === 'halftime') return ['전반 종료 ' + e.score.join(' : '), 'goal'];
    if (e.type === 'fulltime') return ['경기 종료 ' + e.score.join(' : '), 'goal'];
    return null;
@@ -91,6 +96,10 @@
   function pushComm() {
    while (S.emitted < S.ev.length && S.ev[S.emitted].t <= S.playT + 0.01) {
     const e = S.ev[S.emitted++];
+    if (e.type === 'sub') {
+     const pm = peopleMeta.find(p => p.id === e.id), b = team(e.team).bench.find(x => x.id === e.inId);
+     if (pm && b) { pm.call = b.callName; pm.hero = !!b.hero; usedBench.add(b.id); renderSides(); }
+    }
     if (level(e) < (S.mode === 'text' ? 2 : 1)) continue;
     const c = comm(e); if (!c) continue;
     S.lines.push([fmt(e.minute ?? 0), c[0], c[1]]);
@@ -266,12 +275,12 @@
   function finish() {
    S.final = true;
    const sm = S.summary, f = $('.m2d-final'); f.classList.remove('hidden');
-   const t = sm.teams, hero = peopleMeta.find(p => p.hero), hs = sm.stats[hero.id] ?? {};
+   const t = sm.teams, hero = { call: peopleMeta.find(p => p.hero)?.call ?? payload.teams[0].players[heroSlot].callName }, hs = (sm.occupants.find(o => o.person === 'hero') ?? {}).stats ?? {};
    f.innerHTML = `<h2>경기 종료</h2><div class="m2d-fs">${esc(team(0).name)} <b>${sm.score[0]} : ${sm.score[1]}</b> ${esc(team(1).name)}</div>
     <div class="m2d-fgrid"><div><h4>팀 기록</h4><p>슈팅 ${t[0].shots} : ${t[1].shots}</p><p>유효슈팅 ${t[0].shotsOn} : ${t[1].shotsOn}</p><p>패스 ${t[0].passes} : ${t[1].passes}</p><p>점유 ${Math.round(100 * t[0].poss / Math.max(1, t[0].poss + t[1].poss))}% : ${Math.round(100 * t[1].poss / Math.max(1, t[0].poss + t[1].poss))}%</p></div>
     <div><h4>${esc(hero.call)}</h4><p>골 ${hs.goals ?? 0} · 도움 ${hs.assists ?? 0}</p><p>슈팅 ${hs.shots ?? 0} (유효 ${hs.shotsOn ?? 0})</p><p>패스 ${hs.passesOk ?? 0}/${hs.passes ?? 0} · 키패스 ${hs.keyPasses ?? 0}</p><p>태클 ${hs.tackles ?? 0} · 이동 ${Math.round((hs.distance ?? 0) / 100) / 10}km</p></div></div>
     <button data-an2>경기 분석</button> <button data-next>다음으로</button>`;
-   f.querySelector('[data-next]').onclick = () => { const out = { score: sm.score, stats: sm.stats, teams: sm.teams, timeline: sm.timeline.filter(e => e.type === 'goal') }; cleanup(); resolve(out); };
+   f.querySelector('[data-next]').onclick = () => { const out = { score: sm.score, stats: sm.stats, occupants: sm.occupants.map(o => ({ side: o.side, idx: o.idx, person: o.person, from: o.from, to: o.to, stats: o.stats })), teams: sm.teams, timeline: sm.timeline.filter(e => e.type === 'goal') }; cleanup(); resolve(out); };
    f.querySelector('[data-an2]').onclick = () => { f.classList.add('hidden'); S.analysis = true; $('.m2d-an').classList.remove('hidden'); drawAnalysis(); $('.m2d-an [data-close]').onclick = () => { S.analysis = false; $('.m2d-an').classList.add('hidden'); f.classList.remove('hidden'); }; };
   }
   function cleanup() { worker.terminate(); el.remove(); removeEventListener('resize', resize); }

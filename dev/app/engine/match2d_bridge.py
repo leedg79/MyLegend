@@ -87,7 +87,58 @@ def call_names(names):
     return out
 
 
-def team_payload(rows, formation, club_name, hero=None, hero_attrs=None, hero_slot=None, hero_call=None):
+GROUPS = {'att': ('ST', 'LW', 'RW', 'W', 'LST', 'RST', 'CF', 'SS'), 'mid': ('DM', 'LDM', 'RDM', 'CM', 'LCM', 'RCM', 'AM', 'LM', 'RM', 'DLP'),
+          'def': ('CB', 'LCB', 'RCB', 'LB', 'RB', 'FB', 'WB'), 'gk': ('GK',)}
+# 교체 명단 규칙: 선발 11명을 뺀 나머지에서 공격 2(ST 1+윙 1), 미드 2(DM 1+그 외 1), 수비 2(CB 1+풀백 1), GK 1.
+# 칸에 맞는 선수가 없으면 같은 줄의 다른 선수, 그래도 없으면 가까운 줄(GK는 GK만)에서 채운다. 선정 점수는 능력치 평균.
+SLOTS = [('att', ('ST', 'LST', 'RST', 'CF', 'SS')), ('att', ('LW', 'RW', 'W')), ('mid', ('DM', 'LDM', 'RDM')),
+         ('mid', ('CM', 'LCM', 'RCM', 'AM', 'LM', 'RM', 'DLP')), ('def', ('CB', 'LCB', 'RCB')), ('def', ('LB', 'RB', 'FB', 'WB')), ('gk', ('GK',))]
+NEAR = {'att': ('mid', 'def'), 'mid': ('att', 'def'), 'def': ('mid', 'att'), 'gk': ()}
+
+
+def _group(pos):
+    for g, ps in GROUPS.items():
+        if any(p in ps for p in pos):
+            return g
+    return 'mid'
+
+
+def pick_bench(pool, starter_ids, injured=()):
+    """pool = [(id, positions(list), attrs20, name)]. 반환: [(id, positions, attrs20, name, group)] 최대 7명."""
+    used = set(starter_ids) | set(injured)
+    score = lambda r: sum(r[2].values()) / max(1, len(r[2]))
+    avail = sorted([r for r in pool if r[0] not in used], key=lambda r: -score(r))
+    out = []
+    for grp, codes in SLOTS:
+        pick = next((r for r in avail if r[0] not in {o[0] for o in out} and _group(r[1]) == grp and any(c in codes for c in r[1])), None)
+        if pick is None:
+            pick = next((r for r in avail if r[0] not in {o[0] for o in out} and _group(r[1]) == grp), None)
+        if pick is None:
+            for ng in NEAR[grp]:
+                pick = next((r for r in avail if r[0] not in {o[0] for o in out} and _group(r[1]) == ng), None)
+                if pick:
+                    break
+        if pick:
+            out.append(pick + (grp,))
+    return out
+
+
+def bench_payload(bench):
+    db = db_attrs([b[0] for b in bench])
+    calls = call_names([b[3] for b in bench])
+    res = []
+    for b, call in zip(bench, calls):
+        gk = b[4] == 'gk'
+        got = db.get(b[0])
+        if got and set(got[0]) >= set(AGK if gk else A32):
+            attrs, foot, mass = {k: float(got[0][k]) for k in (AGK if gk else A32)}, got[1], got[2]
+        else:
+            attrs, foot, mass = from20(b[2], gk), 'right', 75
+        res.append(dict(id=b[0], name=b[3], callName=call, foot=foot, mass=mass, attrs=attrs, group=b[4], pos=b[1][0] if b[1] else ''))
+    return res
+
+
+def team_payload(rows, formation, club_name, hero=None, hero_attrs=None, hero_slot=None, hero_call=None, bench=()):
     """rows = [(id, positions, attrs20, name)] 레이아웃 순서 11명."""
     db = db_attrs([r[0] for r in rows])
     roles = ENGINE_ROLE[formation]
@@ -111,7 +162,7 @@ def team_payload(rows, formation, club_name, hero=None, hero_attrs=None, hero_sl
         else:
             attrs, foot, mass = from20(a20, gk), 'right', 75
         players.append(dict(id=pid, name=name, callName=calls[i], foot=foot, mass=mass, attrs=attrs))
-    return dict(name=club_name, formation=formation, players=players)
+    return dict(name=club_name, formation=formation, players=players, bench=bench_payload(bench))
 
 
 class _P:
@@ -129,27 +180,31 @@ def rating(s, result, clean, role):
     return round(max(4.5, min(9.8, r)), 2)
 
 
-def convert(data, attrs, formation, hero_slot):
-    """화면이 돌려준 결과 → (totals, players). attrs = [[20능력치 dict]*11]*2"""
+def convert(data, a20, formation):
+    """화면이 돌려준 결과 → (totals, players, ids). a20 = {선수 id: 20능력치}. 교체로 뛴 선수도 각자 한 줄."""
     score = [int(data['score'][0]), int(data['score'][1])]
     roles = ENGINE_ROLE[formation]
-    players = [[], []]
+    players, ids = [[], []], [[], []]
+    occ = data.get('occupants') or []
     for side in (0, 1):
         res = (score[side] > score[1 - side]) - (score[side] < score[1 - side])
-        for slot in range(11):
-            raw = data['stats'].get(f'{side}-{slot}', {})
+        mine = sorted([o for o in occ if o['side'] == side and o['to'] - o['from'] >= 0.5], key=lambda o: (o['from'] > 0, o['idx'], o['from']))
+        for o in mine:
+            raw = o['stats']
             s = Counter({k: int(v) for k, v in raw.items() if isinstance(v, (int, float))})
             for k in ('goals', 'assists', 'shots', 'shotsOn', 'passes', 'passesOk', 'keyPasses', 'tackles', 'tackleFails',
                       'interceptions', 'fouls', 'saves', 'ownGoals'):
                 s[k] += 0
+            mins = max(1, int(round(o['to'] - o['from'])))
+            clean = score[1 - side] == 0 and mins >= 60
             st = Counter(
-                appearances=1, minutes=90, starts=1, goals=s['goals'], assists=s['assists'], shots=s['shots'],
+                appearances=1, minutes=mins, starts=int(o['from'] == 0), goals=s['goals'], assists=s['assists'], shots=s['shots'],
                 on_target=s['shotsOn'], passes=s['passes'], completed=s['passesOk'], key_passes=s['keyPasses'],
                 tackles=s['tackles'] + s['tackleFails'], tackle_success=s['tackles'], interceptions=s['interceptions'],
-                fouls=s['fouls'], saves=s['saves'], distance=int(raw.get('distance', 0)),
-                clean_sheets=int(score[1 - side] == 0))
-            st['rating_sum'] = rating(s, .35 * res, score[1 - side] == 0, roles[slot])
-            players[side].append(_P(side, slot, attrs[side][slot], st))
+                fouls=s['fouls'], saves=s['saves'], distance=int(raw.get('distance', 0)), clean_sheets=int(clean))
+            st['rating_sum'] = rating(s, .35 * res, clean, roles[o['idx']])
+            players[side].append(_P(side, o['idx'], a20.get(o['person'], {}), st))
+            ids[side].append(o['person'])
     totals = []
     for side in (0, 1):
         t = data.get('teams', [{}, {}])[side]
@@ -157,13 +212,13 @@ def convert(data, attrs, formation, hero_slot):
                     passes=int(t.get('passes', 0)), completed=int(t.get('passesOk', 0)), tackles=int(t.get('tackles', 0)),
                     fouls=int(t.get('fouls', 0)), corners=0, possession_seconds=int(t.get('poss', 0)))
         totals.append(c)
-    return totals, players
+    return totals, players, ids
 
 
-def run(session, fixture, payload, attrs, formation, hero_slot):
+def run(session, fixture, payload, a20, formation):
     """화면에 2D 경기를 요청하고 결과를 기록 구조로 변환한다. 다시 재생돼도 같은 응답이면 같은 결과."""
     session.ask('match2d', fixture, payload)
     data = session.last_answer.get('data')
     if not isinstance(data, dict) or 'score' not in data or 'stats' not in data:
         raise ValueError('invalid match response')
-    return convert(data, attrs, formation, hero_slot)
+    return convert(data, a20, formation)

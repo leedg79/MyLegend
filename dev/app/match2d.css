@@ -52,3 +52,5 @@ html,body{touch-action:none;-webkit-user-select:none;user-select:none;overscroll
 .m2d-fs{font-size:20px}.m2d-fgrid{display:flex;gap:40px;text-align:left}.m2d-fgrid p{margin:2px 0}
 .m2d button{white-space:nowrap}
 .m2d-modes,.m2d-speeds{display:flex;gap:4px}
+.m2d-side h4.b{margin-top:6px;color:#6f8399}.m2d-p.bn{color:#8fa2b6;font-size:11px}.m2d-p.bn.used{text-decoration:line-through;opacity:.5}
+.m2d-side{line-height:1.28;font-size:11px}.m2d-side h4{margin:0 0 1px}

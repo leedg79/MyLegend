@@ -230,16 +230,24 @@ def simulate_fixture(f,c=None,tier=2,item_effects=None):
         import match2d_bridge as b2
         opp=h if side else a
         hero_attrs={k:v+(item_effects or {}).get(k,0) for k,v in c.attributes.items()}
-        pl=[b2.team_payload(lineup_details(c.social_club_id,tier,formation),formation,name(c.social_club_id),hero=c.name,hero_attrs=hero_attrs,hero_slot=c.slot),
-            b2.team_payload(lineup_details(opp,tier,formation),formation,name(opp))]
+        def _bench(club,rows):
+            pool=[(ident,positions.split(','),dict(zip(FIELDS,attrs)),player_name) for ident,player_name,_,_,t,positions,attrs in roster(club) if t==('youth','reserve','first')[tier]]
+            return b2.pick_bench(pool,[r[0] for r in rows])
+        own_rows=lineup_details(c.social_club_id,tier,formation);opp_rows=lineup_details(opp,tier,formation)
+        pl=[b2.team_payload(own_rows,formation,name(c.social_club_id),hero=c.name,hero_attrs=hero_attrs,hero_slot=c.slot,bench=_bench(c.social_club_id,own_rows)),
+            b2.team_payload(opp_rows,formation,name(opp),bench=_bench(opp,opp_rows))]
         payload=dict(teams=pl,formation=formation,hero_slot=c.slot,seed=key,opponent=name(opp),opponent_id=opp,team=name(c.social_club_id),team_id=c.social_club_id,home=not bool(side),date=f['date'],competition=f['competition'],minute=0,score=[0,0])
-        totals,players=b2.run(session,f['id'],payload,[list(actual[0]),list(actual[1])],formation,c.slot)
+        a20={r[0]:r[2] for r in own_rows+opp_rows}
+        for rows_,club_ in ((own_rows,c.social_club_id),(opp_rows,opp)):
+            for r_ in roster(club_):a20.setdefault(r_[0],dict(zip(FIELDS,r_[-1])))
+        totals,players,m2ids=b2.run(session,f['id'],payload,a20,formation)
+        f['m2d_ids']=m2ids
         ps._last['r']=(totals,players)
     else:
       totals,players=simulate(**extra,coach=coach,seed=key,quality=q,hero=c.slot,hero_profile={k:v+(item_effects or {}).get(k,0) for k,v in c.attributes.items()},tactics=tactics,fixed_rosters=actual if all(actual) else None)
     f['roster_source']='initial_db' if all(actual) else 'generated_fallback'
     score=[t['goals'] for t in totals];f['score']=score[::-1] if side else score
-    hero_stats=lc.records.get('hero',{}) if lc else players[0][c.slot].stats
+    hero_stats=lc.records.get('hero',{}) if lc else (next((p.stats for p,i in zip(players[0],f['m2d_ids'][0]) if i=='hero'),None) if use2d else players[0][c.slot].stats)
     if lc:ps.ctx['rotation_lifecycle']=lc
     report=coach.report(hero_stats)
     if interactive and not use2d: session.ask('result',f['id'],dict(score=score,report=report,opponent=coach.opponent,lineup=coach.lineup,formation=formation,stats=dict(hero_stats),minute=90, date=f["date"], competition=f["competition"], team=name(c.social_club_id), team_id=c.social_club_id, opponent_id=h if side else a, **getattr(coach, "live_stats", {})))

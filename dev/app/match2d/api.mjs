@@ -7,6 +7,8 @@ import { lineup } from './engine/tactics.mjs';
 import { applyAttrs } from './engine/core/attr.mjs';
 import { setTactic } from './engine/core/settings.mjs';
 import { ROLES, roleFor } from './roles.mjs';
+import { physique43 } from './engine/match/match43.mjs';
+import { AICoach } from './coach.mjs';
 
 export const FLAGS = 'all,dabs,acc,dint,dmark,dpress,dpos,lead,gkabs,wshot';
 export const DT = 0.05;
@@ -67,9 +69,13 @@ export class Match2D {
     this.pendingPass = null;
     this.lastPass = [null, null];  // 팀별 마지막 패스(도움 판정)
     this.poss = [0, 0];
+    this.bench = [0, 1].map(t => [...(cfg.teams[t].bench ?? [])]);
+    this.occ = all.map(z => ({ slot: z.id, side: z.team, idx: +z.id.split('-')[1], person: z.person.id, name: z.person.name, call: z.callName, from: 0, to: null, stats: null }));
+    this.archive = [];
     this.over = false;
     this.ended = false;
     this._cursor = 0;
+    this.coach = new AICoach(this);
     this._dist = Object.fromEntries(all.map(z => [z.id, 0]));
     this._last = Object.fromEntries(all.map(z => [z.id, [z.x, z.y]]));
   }
@@ -127,11 +133,26 @@ export class Match2D {
       this._dist[z.id] += Math.hypot(z.x - l[0], z.y - l[1]);
       l[0] = z.x; l[1] = z.y;
     }
+    this.coach.tick();
     if (m.events.length > 3000) m.events.splice(0, m.events.length - 300);
     if (m.frames.length > 40) m.frames.length = 0;
     const el = m.t - this.halfStart;
     if (el >= HALF && (m.restart || el >= HALF + STOP_MAX) && !this.over) this._endHalf();
     return !this.ended;
+  }
+
+  // 교체: 같은 칸(선수 객체)에 새 선수의 능력치·역할을 입히고 체력을 채운다
+  substitute(slotId, b) {
+    const z = this.byId[slotId], oc = this.occ.find(o => o.slot === slotId && o.to == null);
+    const min = Math.min(90, this.minute);
+    oc.to = min; oc.stats = this.stats[slotId]; oc.dist = this._dist[slotId];
+    this.archive.push(oc);
+    this.stats[slotId] = newStats(); this._dist[slotId] = 0;
+    this._wear(z, b);
+    physique43(z);
+    z.stam43 = 100; z.fat43 = 0; z.isHero = !!b.hero;
+    this.occ.push({ slot: slotId, side: z.team, idx: oc.idx, person: b.id, name: b.name, call: b.callName, from: min, to: null, stats: null });
+    if (this.hero === z && !b.hero) this.hero = null;
   }
 
   _endHalf() {
@@ -245,7 +266,9 @@ export class Match2D {
   distance(id) { return this._dist[id] ?? 0; }
 
   summary() {
-    const out = { score: [...this.m.score], minutes: Math.round(this.minute), stats: {}, timeline: this.timeline, teams: [{}, {}] };
+    const occupants = [...this.archive.map(o => ({ ...o, stats: { ...o.stats, distance: Math.round(o.dist ?? 0) } })),
+      ...this.occ.filter(o => o.to == null).map(o => ({ ...o, to: Math.min(90, this.minute), stats: { ...this.stats[o.slot], distance: Math.round(this._dist[o.slot]) } }))];
+    const out = { occupants, score: [...this.m.score], minutes: Math.round(this.minute), stats: {}, timeline: this.timeline, teams: [{}, {}] };
     for (const z of this.p) {
       const s = { ...this.stats[z.id], distance: Math.round(this._dist[z.id]) };
       out.stats[z.id] = s;

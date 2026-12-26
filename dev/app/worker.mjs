@@ -119,7 +119,7 @@ async function boot() {
   // Report the version attached to the archive loaded by this worker.
   postMessage({ type: 'version', version: ver });
   // Install the DEV source modules before the first Python import.
-  await Promise.all(['life_world','encounter_world','editorial_dialogue','editorial_reactions','editorial_data','ui_adapter','server','social_world','save_compact','web_bridge','social_progress','dialogue_pack','professional_dialogue','adult_relationships','talk_variety','query_v35','people_world','unified_inbox','match_session','competitions','match2d_bridge'].map(async name => {
+  await Promise.all(['life_world','encounter_world','editorial_dialogue','editorial_reactions','editorial_data','ui_adapter','server','social_world','save_compact','web_bridge','social_progress','dialogue_pack','professional_dialogue','adult_relationships','talk_variety','query_v35','people_world','unified_inbox','match_session','competitions','match2d_bridge','player_stats'].map(async name => {
     const response = await fetch('engine/' + name + '.py?v=' + encodeURIComponent(ver));
     if (!response.ok) throw new Error('엔진 모듈을 불러오지 못했습니다 · ' + name);
     py.FS.writeFile('/app/' + name + '.py', new Uint8Array(await response.arrayBuffer()));
