@@ -232,9 +232,11 @@
   }
   // 분석 화면은 지금 재생 시각 기준의 누적 기록을 보여 준다(계산이 앞서 있어도 시각이 맞도록 스냅샷을 고른다)
   function snapNow() {
-   let r = S.snaps[0];
-   for (const sn of S.snaps) { if (sn.t <= S.playT + 0.5) r = sn; else break; }
-   return r ?? { stats: {}, teams: [{}, {}], occ: [] };
+   let r = S.snaps[0], occ = null;
+   for (const sn of S.snaps) { if (sn.t > S.playT + 0.05) break; r = sn; if (sn.occ) occ = sn.occ; }
+   if (!r) return { stats: {}, teams: [{}, {}], occ: [] };
+   // 나간 선수의 기록은 확정값, 뛰고 있는 선수는 이 시각의 누적값
+   return { ...r, occ: (occ ?? []).map(o => o.to == null ? { ...o, cur: true, stats: r.stats[o.slot] } : o) };
   }
   function drawAnalysis() {
    const a = $('.m2d-an'), T = S.fteam;

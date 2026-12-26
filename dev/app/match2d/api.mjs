@@ -170,8 +170,16 @@ export class Match2D {
 
   // 분석 화면용: 지금까지의 누적 기록(시간 동기화에 쓰는 스냅샷)
   snapshot() {
-    const sm = this.summary();
-    return { t: +this.m.t.toFixed(1), stats: sm.stats, teams: sm.teams, occ: sm.occupants.map(o => ({ side: o.side, idx: o.idx, slot: o.slot, person: o.person, name: o.name, call: o.call, from: o.from, to: o.to, cur: !!o.cur, stats: o.stats })) };
+    const K = ['goals', 'assists', 'shots', 'shotsOn', 'passes', 'passesOk', 'keyPasses', 'tackles', 'interceptions', 'fouls', 'yellows', 'reds', 'saves'];
+    const sm = this.summary(), stats = {};
+    for (const [id, st] of Object.entries(sm.stats)) { const o = {}; for (const k of K) o[k] = st[k] ?? 0; o.distance = st.distance ?? 0; stats[id] = o; }
+    const sig = this.archive.length + ':' + this.occ.length;
+    let occ = null;
+    if (sig !== this._occSig) {   // 선수 구성이 바뀐 때만 명단을 같이 보낸다
+      this._occSig = sig;
+      occ = sm.occupants.map(o => ({ side: o.side, idx: o.idx, slot: o.slot, person: o.person, name: o.name, call: o.call, from: o.from, to: o.cur ? null : o.to, stats: o.cur ? null : Object.fromEntries(K.concat('distance').map(k => [k, o.stats?.[k] ?? 0])) }));
+    }
+    return { t: +this.m.t.toFixed(1), stats, teams: sm.teams, occ };
   }
 
   _rand() { this._rs = (Math.imul(this._rs, 1664525) + 1013904223) >>> 0; return this._rs / 4294967296; }

@@ -32,7 +32,7 @@ function loop() {
   while (!finished && g.t - playT < lead && performance.now() - t0 < 60) {
     for (let i = 0; i < 20 && !finished; i++) {
       if (!g.step()) finished = true;
-      if (g.m.t - snapT >= 60 || finished) { snapT = g.m.t; snaps.push(g.snapshot()); }
+      if (g.m.t - snapT >= 10 || finished) { snapT = g.m.t; snaps.push(g.snapshot()); }
       if (++k % EVERY === 0) buf.push(frame());
     }
   }
