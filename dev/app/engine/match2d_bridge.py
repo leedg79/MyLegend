@@ -165,6 +165,9 @@ def team_payload(rows, formation, club_name, hero=None, hero_attrs=None, hero_sl
     return dict(name=club_name, formation=formation, players=players, bench=bench_payload(bench))
 
 
+LAST_HURT = False   # 직전 2D 경기에서 주인공이 경기 중 다쳤는지(게임의 부상 시스템이 이어받는다)
+
+
 class _P:
     """simulate()가 돌려주던 Player와 같은 최소 모양(기록 저장 코드가 읽는 부분만)."""
     def __init__(self, side, slot, attrs, stats):
@@ -176,7 +179,7 @@ def rating(s, result, clean, role):
         + .02 * s['interceptions'] + .06 * s['saves'] + result + (.35 if clean and role in ('GK', 'CB', 'FB') else 0)
     if s['passes'] >= 10:
         r += (s['passesOk'] / s['passes'] - .78) * 1.2
-    r -= .15 * s['ownGoals'] + .03 * s['tackleFails'] + .04 * s['fouls']
+    r -= .15 * s['ownGoals'] + .03 * s['tackleFails'] + .04 * s['fouls'] + .2 * s['yellows'] + 1.3 * s['reds']
     return round(max(4.5, min(9.8, r)), 2)
 
 
@@ -201,10 +204,12 @@ def convert(data, a20, formation):
                 appearances=1, minutes=mins, starts=int(o['from'] == 0), goals=s['goals'], assists=s['assists'], shots=s['shots'],
                 on_target=s['shotsOn'], passes=s['passes'], completed=s['passesOk'], key_passes=s['keyPasses'],
                 tackles=s['tackles'] + s['tackleFails'], tackle_success=s['tackles'], interceptions=s['interceptions'],
-                fouls=s['fouls'], saves=s['saves'], distance=int(raw.get('distance', 0)), clean_sheets=int(clean))
+                fouls=s['fouls'], yellow_cards=s['yellows'], red_cards=s['reds'], saves=s['saves'], distance=int(raw.get('distance', 0)), clean_sheets=int(clean))
             st['rating_sum'] = rating(s, .35 * res, clean, roles[o['idx']])
             players[side].append(_P(side, o['idx'], a20.get(o['person'], {}), st))
             ids[side].append(o['person'])
+    global LAST_HURT
+    LAST_HURT = bool(data.get('heroInjury'))
     totals = []
     for side in (0, 1):
         t = data.get('teams', [{}, {}])[side]

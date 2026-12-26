@@ -48,7 +48,7 @@
   const usedBench = new Set();
   function renderSides() { [0, 1].forEach(s => {
    $(`[data-side="${s}"]`).innerHTML = `<h4>${esc(team(s).name)}${S.presets ? ` <small>${esc(S.presets[s])}</small>` : ''}</h4>` + peopleMeta.filter(p => p.team === s)
-    .map(p => `<div class="m2d-p${p.hero ? ' hero' : ''}" data-id="${p.id}"><i>${i2code(s, p.slot)}</i>${esc(p.call)}</div>`).join('')
+    .map(p => `<div class="m2d-p${p.hero ? ' hero' : ''}${p.off ? ' off' : ''}" data-id="${p.id}"><i>${i2code(s, p.slot)}</i>${esc(p.call)}${p.off ? (p.offKind === 'red' ? ' 🟥' : ' 🚑') : p.yel ? ' 🟨' : ''}</div>`).join('')
     + '<h4 class="b">교체 명단</h4>' + (team(s).bench ?? []).map(b => `<div class="m2d-p bn${usedBench.has(b.id) ? ' used' : ''}"><i>${esc(b.pos || '')}</i>${esc(b.callName)}</div>`).join('');
   }); }
   renderSides();
@@ -77,7 +77,7 @@
 
   // ---- 재생 ----
   const minuteAt = t => S.h2t != null && t >= S.h2t ? 45 + (t - S.h2t) / 60 : t / 60;
-  const level = e => e.type === 'goal' ? 4 : e.type === 'halftime' || e.type === 'fulltime' ? 4 : e.type === 'shot' ? (e.onTarget ? 3 : 2) : e.type === 'foul' || e.type === 'sub' || e.type === 'tactic' ? 2 : 1;
+  const level = e => e.type === 'goal' ? 4 : e.type === 'halftime' || e.type === 'fulltime' ? 4 : e.type === 'shot' ? (e.onTarget ? 3 : 2) : e.type === 'card' || e.type === 'injury' ? 3 : e.type === 'foul' || e.type === 'sub' || e.type === 'tactic' ? 2 : 1;
   const thr = () => ({ text: 4, vimp: 3, main: 2, all: 0 }[S.mode]);
   const head = () => S.frames.length ? S.frames[S.frames.length - 1][0] : 0;
   const leadFor = () => (S.mode === 'all' ? 20 : 1e9);
@@ -89,6 +89,8 @@
    if (e.type === 'shot') return [nameOf(e.id) + '의 슈팅' + (e.onTarget ? ' — 유효슈팅' : ' — 빗나감'), e.onTarget ? 'on' : ''];
    if (e.type === 'foul') return [nameOf(e.id) + '의 파울', ''];
    if (e.type === 'sub') return ['🔁 교체 · ' + tm + ' · OUT ' + e.out + ' → IN ' + e.in + ' (' + e.why + ')', e.hero ? 'goal' : 'on'];
+   if (e.type === 'card') return [(e.kind === 'red' ? '🟥 퇴장 · ' : '🟨 경고 · ') + tm + ' · ' + e.call + (e.second ? ' (경고 2회 누적)' : '') + (e.kind === 'red' ? ' — 10명으로 경기' : ''), e.hero ? 'goal' : 'on'];
+   if (e.type === 'injury') return ['🚑 부상 · ' + tm + ' · ' + e.call + (e.sub ? ' — 교체 투입' : ' — 교체 불가, 남은 선수로 경기'), e.hero ? 'goal' : 'on'];
    if (e.type === 'tactic') return ['📋 ' + tm + ' 전술 변경: ' + (e.level > 0 ? '공격 강화 +' + e.level : e.level < 0 ? '수비 강화 ' + e.level : '기본 전술로 복귀'), ''];
    if (e.type === 'halftime') return ['전반 종료 ' + e.score.join(' : '), 'goal'];
    if (e.type === 'fulltime') return ['경기 종료 ' + e.score.join(' : '), 'goal'];
@@ -101,6 +103,10 @@
      const pm = peopleMeta.find(p => p.id === e.id), b = team(e.team).bench.find(x => x.id === e.inId);
      if (pm && b) { pm.call = b.callName; pm.hero = !!b.hero; usedBench.add(b.id); renderSides(); }
     }
+    if ((e.type === 'card' && e.kind === 'red') || (e.type === 'injury' && !e.sub)) {
+     const pm = peopleMeta.find(p => p.id === e.id); if (pm) { pm.off = true; pm.offT = e.t; pm.offKind = e.type === 'card' ? 'red' : 'inj'; renderSides(); }
+    }
+    if (e.type === 'card' && e.kind === 'yellow') { const pm = peopleMeta.find(p => p.id === e.id); if (pm) { pm.yel = true; renderSides(); } }
     if (level(e) < (S.mode === 'text' ? 2 : 1)) continue;
     const c = comm(e); if (!c) continue;
     S.lines.push([fmt(e.minute ?? 0), c[0], c[1]]);
@@ -151,6 +157,7 @@
    const w = b[0] > a[0] ? Math.max(0, Math.min(1, (S.playT - a[0]) / (b[0] - a[0]))) : 0;
    const L = (i) => a[i] + (b[i] - a[i]) * w;
    for (let i = 0; i < NP; i++) {
+    if (peopleMeta[i].off && S.playT >= peopleMeta[i].offT) continue;
     const px = L(5 + i * 2) * sx, py = L(6 + i * 2) * sy, t = i < 11 ? 0 : 1, hero = peopleMeta[i].hero;
     c.beginPath(); c.arc(px, py, (hero ? 7 : 5.5) * (H / 400 + .6), 0, 7);
     c.fillStyle = t ? '#e24b4b' : '#3b82f6'; if (i % 11 === 0) c.fillStyle = t ? '#f1c27a' : '#8fd0ff';

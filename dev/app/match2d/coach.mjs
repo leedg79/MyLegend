@@ -26,6 +26,9 @@ export class AICoach {
     else if (diff === 1) L = minute >= 80 ? -2 : minute >= 70 ? -1 : 0;
     else if (diff >= 2) L = minute >= 65 ? -1 : 0;
     else if (diff === 0 && minute >= 75 && this.strength[t] > this.strength[1 - t] + 1) L = 1;
+    const men = g.men[t] - g.men[1 - t];          // 한 명 적으면 내려 서고, 많으면 밀어붙인다
+    if (men < 0) L = Math.max(-2, Math.min(L, 0) - 1);
+    else if (men > 0) L = Math.min(2, Math.max(L, 0) + 1);
     return L;
   }
 
@@ -84,6 +87,18 @@ export class AICoach {
         if (out) { const b = take('def'); if (b) { this.doSub(out, b, '지키기'); done++; } }
       }
     }
+  }
+
+  // 부상 등으로 바로 교체해야 할 때. 같은 포지션군 우선. 교체할 수 없으면 false.
+  forceSub(z, why) {
+    const t = z.team, bench = this.g.bench[t];
+    if (!bench.length || this.subs[t] >= MAX_SUBS) return false;
+    const grp = this.groupOf(z);
+    let i = bench.findIndex(b => b.group === grp);
+    if (i < 0 && grp !== 'gk') i = bench.findIndex(b => b.group !== 'gk');
+    if (i < 0) return false;
+    this.doSub(z, bench.splice(i, 1)[0], why);
+    return true;
   }
 
   doSub(z, b, why) {

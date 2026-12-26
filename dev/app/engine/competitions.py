@@ -250,7 +250,7 @@ def simulate_fixture(f,c=None,tier=2,item_effects=None):
         for rows_,club_ in ((own_rows,c.social_club_id),(opp_rows,opp)):
             for r_ in roster(club_):a20.setdefault(r_[0],dict(zip(FIELDS,r_[-1])))
         totals,players,m2ids=b2.run(session,f['id'],payload,a20,formation)
-        f['m2d_ids']=m2ids
+        f['m2d_ids']=m2ids;f['m2d_hurt']=bool(b2.LAST_HURT)
         ps._last['r']=(totals,players)
     else:
       totals,players=simulate(**extra,coach=coach,seed=key,quality=q,hero=c.slot,hero_profile={k:v+(item_effects or {}).get(k,0) for k,v in c.attributes.items()},tactics=tactics,fixed_rosters=actual if all(actual) else None)
@@ -368,6 +368,9 @@ def advance(d,c,tier,selected,end,item_effects=None,body_run=None):
                         flag=ms.watch_fixture.set(bool(eligible_fixture and not hero))
                         try:rec=simulate_fixture(f,c if hero else None,tier,item_effects)
                         finally:ms.watch_fixture.reset(flag)
+                        if 'm2d_hurt' in f:
+                            _h=f.pop('m2d_hurt')
+                            if hero:d.setdefault('_m2d_hurt',{})[f['date']]=_h
                 if body_run is not None and eligible_fixture and body_run['next_index']<len(entries) and entries[body_run['next_index']]['date']==f['date']:
                     entry=entries[body_run['next_index']]
                     if not entry['match']:

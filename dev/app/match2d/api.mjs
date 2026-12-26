@@ -13,6 +13,7 @@ import { choosePreset, PRESETS } from './presets.mjs';
 
 export const FLAGS = 'all,dabs,acc,dint,dmark,dpress,dpos,lead,gkabs,wshot';
 export const DT = 0.05;
+const INJ_FOUL = 0.025;                 // 파울 한 번당 피해 선수의 부상 확률
 export const HALF = 45 * 60;            // 한 하프 = 시계 45분
 export const STOP_MAX = 150;            // 추가시간 최대(초)
 
@@ -56,7 +57,7 @@ export class Match2D {
     }
     this.p = all;
     this.byId = Object.fromEntries(all.map(z => [z.id, z]));
-    this.m = new Match48(all, all[0]);
+    this.m = new Match48([...all], all[0]);   // 엔진은 복사본을 쓴다(퇴장 시 엔진 배열에서만 뺀다)
     this.m.rng = cfg.seed >>> 0;
     this.hero = all.find(z => z.person?.hero) ?? null;
     // 팀 전술: 지정이 없으면 프리셋(스타일×전력 차)을 고른다. cfg.teams[t].preset 으로 직접 지정할 수도 있다.
@@ -83,6 +84,8 @@ export class Match2D {
     this.over = false;
     this.ended = false;
     this._cursor = 0;
+    this._rs = ((cfg.seed >>> 0) ^ 0x9e3779b9) >>> 0;   // 카드·부상 전용 난수(엔진 난수열과 분리)
+    this.cards = {}; this.men = [11, 11]; this.heroOut = null; this._injT = 0;
     this.coach = new AICoach(this);
     this._dist = Object.fromEntries(all.map(z => [z.id, 0]));
     this._last = Object.fromEntries(all.map(z => [z.id, [z.x, z.y]]));
@@ -137,11 +140,13 @@ export class Match2D {
     { const o = m.ball.owner != null ? this.byId[m.ball.owner] : null; if (o) this.poss[o.team] += DT; }
     this._collect(m.events.slice(n));
     if (this._cursor++ % 20 === 0) for (const z of this.p) {   // 이동 거리(초당 1회 표본)
+      if (z.out) continue;
       const l = this._last[z.id];
       this._dist[z.id] += Math.hypot(z.x - l[0], z.y - l[1]);
       l[0] = z.x; l[1] = z.y;
     }
     this.coach.tick();
+    this._hazard();
     if (m.events.length > 3000) m.events.splice(0, m.events.length - 300);
     if (m.frames.length > 40) m.frames.length = 0;
     const el = m.t - this.halfStart;
@@ -161,6 +166,53 @@ export class Match2D {
     z.stam43 = 100; z.fat43 = 0; z.isHero = !!b.hero;
     this.occ.push({ slot: slotId, side: z.team, idx: oc.idx, person: b.id, name: b.name, call: b.callName, from: min, to: null, stats: null });
     if (this.hero === z && !b.hero) this.hero = null;
+  }
+
+  _rand() { this._rs = (Math.imul(this._rs, 1664525) + 1013904223) >>> 0; return this._rs / 4294967296; }
+
+  // 파울 → 경고/퇴장. 골키퍼는 제외. 경고 2장이면 퇴장.
+  _discipline(z, e, min) {
+    if (z.role === 'GK') return;
+    const pen = !!e.penalty, r = this._rand();
+    const pRed = pen ? 0.03 : 0.004, pYel = pen ? 0.5 : 0.10;
+    if (r < pRed) return this._card(z, 'red', min, false);
+    if (r < pRed + pYel) {
+      const n = this.cards[z.id] = (this.cards[z.id] ?? 0) + 1;
+      this.stats[z.id].yellows++;
+      this._card(z, n >= 2 ? 'red' : 'yellow', min, n >= 2);
+    }
+  }
+  _card(z, kind, min, second) {
+    this.timeline.push({ type: 'card', kind, second, minute: min, id: z.id, team: z.team, call: z.callName, hero: !!z.isHero });
+    if (kind === 'red') { this.stats[z.id].reds++; this._leave(z, min, 'red'); }
+  }
+  // 교체 없이 그라운드를 떠난다(퇴장, 교체 불가 부상). 엔진 선수 목록에서 빼면 남은 10명으로 경기가 이어진다.
+  _leave(z, min, why) {
+    const oc = this.occ.find(o => o.slot === z.id && o.to == null);
+    oc.to = Math.min(90, this.minute); oc.stats = this.stats[z.id]; oc.dist = this._dist[z.id];
+    this.archive.push(oc);
+    z.out = true; this.men[z.team]--;
+    const i = this.m.p.indexOf(z); if (i >= 0) this.m.p.splice(i, 1);
+    if (this.m.ball.owner === z.id) this.m.ball.owner = null;
+    Object.assign(z, { x: -200, y: -200, vx: 0, vy: 0 });
+    if (z.isHero || this.hero === z) { this.heroOut = { minute: min, why }; this.hero = null; z.isHero = false; }
+  }
+  _injure(z, min) {
+    if (z.out || this.over) return;
+    const t = z.team, wasHero = !!z.isHero, call = z.callName;
+    if (this.coach.forceSub(z, '부상')) { this.timeline.push({ type: 'injury', minute: min, id: z.id, team: t, call, sub: true, hero: wasHero }); }
+    else if (z.role !== 'GK') { this.timeline.push({ type: 'injury', minute: min, id: z.id, team: t, call, sub: false, hero: wasHero }); this._leave(z, min, 'injury'); }
+    else return;
+    if (wasHero) this.heroInjury = { minute: min };
+  }
+  // 접촉 없는 부상: 1경기시간 분마다 한 번, 선수별 아주 작은 확률(체력이 낮으면 ×3)
+  _hazard() {
+    if (this.m.t - this._injT < 60) return;
+    this._injT = this.m.t;
+    for (const z of [...this.p]) {
+      if (z.out || z.role === 'GK') continue;
+      if (this._rand() < 1e-4 * ((z.stam43 ?? 100) < 35 ? 3 : 1)) this._injure(z, +this.minute.toFixed(1));
+    }
   }
 
   _endHalf() {
@@ -243,7 +295,14 @@ export class Match2D {
         case 'footHit': case 'slideStart': if (S && e.type === 'footHit') S.tackles++; break;
         case 'tackleFail': if (S) S.tackleFails++; break;
         case 'footMiss': case 'slideMiss': if (S) S.tackleFails++; break;
-        case 'foul': if (S) S.fouls++; this.timeline.push({ type: 'foul', minute: min, id: z?.id, team: z?.team }); break;
+        case 'foul': {
+          if (S) S.fouls++;
+          this.timeline.push({ type: 'foul', minute: min, id: z?.id, team: z?.team });
+          if (z && !z.out) this._discipline(z, e, min);
+          const v = e.on ? this.byId[e.on] : null;
+          if (v && !v.out && this._rand() < INJ_FOUL) this._injure(v, min);
+          break;
+        }
         case 'clear': if (S) S.clearances++; break;
         case 'badTouch': if (S) S.badTouches++; break;
         case 'header': if (S && !e.def === false) S.headers++; break;
@@ -283,6 +342,7 @@ export class Match2D {
       const T = out.teams[z.team];
       for (const k of ['shots', 'shotsOn', 'passes', 'passesOk', 'tackles', 'tackleFails', 'fouls', 'goals', 'saves']) T[k] = (T[k] ?? 0) + s[k];
     }
+    out.men = [...this.men]; if (this.heroOut) out.heroOut = this.heroOut; if (this.heroInjury) out.heroInjury = this.heroInjury;
     out.teams[0].preset = this.preset[0].name; out.teams[1].preset = this.preset[1].name;
     out.teams[0].poss = Math.round(this.poss[0]); out.teams[1].poss = Math.round(this.poss[1]);
     return out;
@@ -290,7 +350,7 @@ export class Match2D {
 }
 
 export function newStats() {
-  return { passes: 0, passesOk: 0, keyPasses: 0, touches: 0, shots: 0, shotsOn: 0, goals: 0, assists: 0, ownGoals: 0, tackles: 0, tackleFails: 0, interceptions: 0, fouls: 0, clearances: 0, saves: 0, badTouches: 0, headers: 0 };
+  return { passes: 0, passesOk: 0, keyPasses: 0, touches: 0, shots: 0, shotsOn: 0, goals: 0, assists: 0, ownGoals: 0, tackles: 0, tackleFails: 0, interceptions: 0, fouls: 0, yellows: 0, reds: 0, clearances: 0, saves: 0, badTouches: 0, headers: 0 };
 }
 
 // 슈팅 위치로 본 대략의 기대득점(분석 화면 표시용 근사식)
