@@ -11,7 +11,7 @@ window.legendStart = (function () {
   let engineState = '엔진 불러오는 중…', engineReady = false, needDb = false;
   const UI_VERSION = '2026.12.24-1';
   let engineVersion = '';
-  const versionText = () => 'DEV · v' + UI_VERSION + (engineVersion ? ' / 엔진 ' + engineVersion : ' / 엔진 확인 중…');
+  const versionText = () => 'DEV · v' + UI_VERSION + (engineVersion ? ' / 엔진 ' + engineVersion : ' / 엔진 확인 중…') + (window.LEGEND_BUILD ? ' · 커밋 ' + window.LEGEND_BUILD : '');
   let currentSlot = null, options = null, clubs = null;
   const el = () => document.getElementById('start');
   const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

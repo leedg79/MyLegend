@@ -1,0 +1,1 @@
+window.LEGEND_BUILD='2026-12-26 21:18';
