@@ -13,6 +13,7 @@ class Session:
         self.initial_mode, self.mode, self.answers, self.index = mode, mode, answers, 0
         self.last_checkpoint = 0.0
         self.mode_changed_at, self.mode_revision = 0.0, 0
+        self.last_answer = {}
     def ask(self, kind, fixture, payload, count=1):
         if kind == 'briefing':
             self.mode = self.initial_mode
@@ -29,6 +30,7 @@ class Session:
         if answer.get('key') != key or not valid or next_mode not in LIMITS:
             raise ValueError('invalid match response')
         self.index += 1
+        self.last_answer = answer
         self.last_checkpoint = float(payload.get('minute', self.last_checkpoint))
         if next_mode != self.mode:
             self.mode_changed_at = self.last_checkpoint

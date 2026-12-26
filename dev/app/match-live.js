@@ -258,6 +258,7 @@
     if(!result.match_pending)return result;
     const p=result.match_pending;
     if(answers.some(a=>a.key===p.key))throw new Error('경기 진행 응답이 반복됐습니다. 주간 진행을 다시 시도하세요.');
+    if(p.kind==='match2d'){const data=await window.legendMatch2D(p);answers.push({key:p.key,choice:0,data});continue;}
     const choice=await present(p);
     answers.push({key:p.key,choice,...(!matchInfo.scripted&&p.kind!=='result'?{next_mode:mode}:{})});
    }

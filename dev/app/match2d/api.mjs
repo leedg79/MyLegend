@@ -46,7 +46,7 @@ export class Match2D {
       const slots = FORM_SLOTS[T.formation];
       eng.forEach((z, i) => {
         const code = slots[i];
-        const person = T.players.find(p => p.code === code) ?? T.players[i];
+        const person = T.players[i];
         this._wear(z, person);
         all.push(z);
       });
@@ -66,6 +66,7 @@ export class Match2D {
     this.log = [];            // 분석용 이벤트(패스·슈팅·태클)
     this.pendingPass = null;
     this.lastPass = [null, null];  // 팀별 마지막 패스(도움 판정)
+    this.poss = [0, 0];
     this.over = false;
     this.ended = false;
     this._cursor = 0;
@@ -119,6 +120,7 @@ export class Match2D {
     const m = this.m;
     const n = m.events.length;
     m.step();
+    { const o = m.ball.owner != null ? this.byId[m.ball.owner] : null; if (o) this.poss[o.team] += DT; }
     this._collect(m.events.slice(n));
     if (this._cursor++ % 20 === 0) for (const z of this.p) {   // 이동 거리(초당 1회 표본)
       const l = this._last[z.id];
@@ -150,7 +152,7 @@ export class Match2D {
   }
 
   _collect(events) {
-    const m = this.m, min = +this.minute.toFixed(1);
+    const m = this.m, min = +this.minute.toFixed(1), tl0 = this.timeline.length;
     for (const e of events) {
       const by = e.by ?? e.from ?? e.p;
       const z = by ? this.byId[by] : null;
@@ -158,8 +160,11 @@ export class Match2D {
       switch (e.type) {
         case 'pass': {
           if (!S) break;
+          const pp = this.pendingPass;
+          if (pp && pp.team === z.team) this._passResult(pp, true);       // 상대 터치 없이 이어진 패스
+          else if (pp) this._passResult(pp, false);
           S.passes++;
-          this.pendingPass = { from: z.id, to: e.to, t: e.t, team: z.team, x: e.x, y: e.y, fx: z.x, fy: z.y, loft: e.loft };
+          this.pendingPass = { from: z.id, to: e.to, t: e.t, team: z.team };
           this.log.push({ k: 'pass', t: e.t, m: min, from: z.id, to: e.to, fx: z.x, fy: z.y, tx: e.x, ty: e.y, loft: !!e.loft });
           break;
         }
@@ -167,18 +172,11 @@ export class Match2D {
           if (!S) break;
           S.touches++;
           const pp = this.pendingPass;
-          if (pp && e.source === 'pass') {
-            const ok = z.team === pp.team;
-            if (ok) {
-              this.stats[pp.from].passesOk++;
-              if (z.id !== pp.from) { this.lastPass[z.team] = { from: pp.from, to: z.id, t: e.t }; }
-              const l = this.log.findLast(x => x.k === 'pass' && x.from === pp.from && x.t === pp.t);
-              if (l) { l.ok = true; l.to = z.id; l.tx = z.x; l.ty = z.y; }
-            } else {
-              S.interceptions++;
-              const l = this.log.findLast(x => x.k === 'pass' && x.from === pp.from && x.t === pp.t);
-              if (l) l.ok = false;
-            }
+          if (pp && e.t - pp.t < 8) {
+            if (z.team === pp.team) {
+              if (z.id !== pp.from) this.lastPass[z.team] = { from: pp.from, to: z.id, t: e.t };
+              this._passResult(pp, true, z);
+            } else { this.stats[z.id].interceptions++; this._passResult(pp, false); }
             this.pendingPass = null;
           }
           break;
@@ -186,21 +184,21 @@ export class Match2D {
         case 'shot': {
           if (!S) break;
           S.shots++;
-          const goalX = z.team === 0 ? 105 : 0;
-          const onT = Math.abs((e.y ?? 34) - 34) < 3.66;
-          this._shot = { id: z.id, t: e.t, onTarget: onT, x: z.x, y: z.y, team: z.team, min };
-          if (onT) S.shotsOn++;
+          this._shot = { id: z.id, t: e.t, onTarget: false, x: z.x, y: z.y, team: z.team, min };
           const lp = this.lastPass[z.team];
           this._shot.assist = lp && lp.to === z.id && e.t - lp.t < 8 ? lp.from : null;
           if (this._shot.assist) this.stats[lp.from].keyPasses++;
-          this.log.push({ k: 'shot', t: e.t, m: min, id: z.id, x: z.x, y: z.y, team: z.team, on: onT, xg: xgOf(z.x, z.y, z.team) });
-          this.timeline.push({ type: 'shot', minute: min, id: z.id, team: z.team, onTarget: onT });
+          this._shotLog = { k: 'shot', t: e.t, m: min, id: z.id, x: z.x, y: z.y, team: z.team, on: false, xg: xgOf(z.x, z.y, z.team) };
+          this.log.push(this._shotLog);
+          this._shotTl = { type: 'shot', minute: min, id: z.id, team: z.team, onTarget: false };
+          this.timeline.push(this._shotTl);
           break;
         }
         case 'goal': {
           const gz = this.byId[e.last];
           const scoringTeam = e.own ? 1 - gz.team : gz.team;
           const sh = this._shot;
+          if (sh && e.t - sh.t < 6) this._markOn();
           if (!e.own && gz) {
             this.stats[gz.id].goals++;
             if (sh && sh.id === gz.id && sh.assist) this.stats[sh.assist].assists++;
@@ -210,8 +208,7 @@ export class Match2D {
           break;
         }
         case 'save': {
-          if (S) S.saves++;
-          if (this._shot) { const l = this.log.findLast(x => x.k === 'shot' && x.id === this._shot.id); if (l) l.saved = true; }
+          if (this._shot && e.t - this._shot.t < 4 && !this._shot.onTarget) { this._markOn(); if (S) S.saves++; }
           break;
         }
         case 'footHit': case 'slideStart': if (S && e.type === 'footHit') S.tackles++; break;
@@ -224,6 +221,19 @@ export class Match2D {
         default: break;
       }
     }
+    for (let i = tl0; i < this.timeline.length; i++) this.timeline[i].t ??= +m.t.toFixed(1);
+  }
+
+  _passResult(pp, ok, rz) {
+    if (ok) this.stats[pp.from].passesOk++;
+    const l = this.log.findLast(x => x.k === 'pass' && x.from === pp.from && x.t === pp.t);
+    if (l) { l.ok = ok; if (ok && rz) { l.to = rz.id; l.tx = rz.x; l.ty = rz.y; } }
+  }
+  _markOn() {
+    const sh = this._shot; if (!sh || sh.onTarget) return;
+    sh.onTarget = true; this.stats[sh.id].shotsOn++;
+    if (this._shotLog) this._shotLog.on = true;
+    if (this._shotTl) this._shotTl.onTarget = true;
   }
 
   // 한 장면(프레임) — 화면용. 선수 22명과 공.
@@ -235,11 +245,14 @@ export class Match2D {
   distance(id) { return this._dist[id] ?? 0; }
 
   summary() {
-    const out = { score: [...this.m.score], minutes: Math.round(this.minute), stats: {}, timeline: this.timeline };
+    const out = { score: [...this.m.score], minutes: Math.round(this.minute), stats: {}, timeline: this.timeline, teams: [{}, {}] };
     for (const z of this.p) {
       const s = { ...this.stats[z.id], distance: Math.round(this._dist[z.id]) };
       out.stats[z.id] = s;
+      const T = out.teams[z.team];
+      for (const k of ['shots', 'shotsOn', 'passes', 'passesOk', 'tackles', 'tackleFails', 'fouls', 'goals', 'saves']) T[k] = (T[k] ?? 0) + s[k];
     }
+    out.teams[0].poss = Math.round(this.poss[0]); out.teams[1].poss = Math.round(this.poss[1]);
     return out;
   }
 }

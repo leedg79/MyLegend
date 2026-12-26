@@ -1,0 +1,54 @@
+/* 2D 경기 화면 — 가로 고정, 확대 금지 */
+html,body{touch-action:none;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+#rotate-guard{display:none;position:fixed;inset:0;z-index:99999;background:#0c1520;color:#fff;font-size:20px;align-items:center;justify-content:center;text-align:center}
+@media (orientation:portrait){#rotate-guard{display:flex}}
+.m2d{position:fixed;inset:0;z-index:9000;background:#0c1520;color:#e8eef5;display:grid;grid-template-columns:132px 1fr 132px;grid-template-rows:38px 1fr 76px;font-size:12px;touch-action:none}
+.m2d .hidden{display:none!important}
+.m2d-rotate{display:none}
+.m2d-top{grid-column:1/4;display:flex;align-items:center;gap:10px;padding:0 10px;background:#13202f;border-bottom:1px solid #243449}
+.m2d-top .m2d-score{font-size:20px;min-width:70px;text-align:center}
+.m2d-top .m2d-tn{font-weight:700}
+.m2d-top .m2d-time{margin-left:8px;color:#9fd}
+.m2d-top button{margin-left:auto}
+.m2d button{background:#1d3047;color:#e8eef5;border:1px solid #38506b;border-radius:6px;padding:4px 9px;font-size:12px}
+.m2d button.on{background:#2e6bb0;border-color:#6aa8ee}
+.m2d-side{background:#101a27;overflow:hidden;padding:4px 6px;line-height:1.55}
+.m2d-side h4{margin:0 0 3px;font-size:11px;color:#8fb0d0}
+.m2d-p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:3px;padding:0 3px}
+.m2d-p i{font-style:normal;display:inline-block;width:26px;color:#7f93a8;font-size:10px}
+.m2d-p.hero{color:#ffd24a;font-weight:700}
+.m2d-p.ball{background:#27405c}
+.m2d-mid{position:relative;min-width:0;min-height:0}
+.m2d-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.m2d-text{position:absolute;inset:0;overflow:auto;padding:10px;background:#0f1824;font-size:14px;line-height:1.7}
+.m2d-text small,.m2d-comm small{color:#7fa;margin-right:6px}
+.m2d-buf{position:absolute;right:8px;top:8px;background:#000a;padding:3px 8px;border-radius:5px}
+.m2d-bot{grid-column:1/4;background:#13202f;border-top:1px solid #243449;display:grid;grid-template-rows:1fr auto;padding:3px 10px}
+.m2d-comm{overflow:hidden;line-height:1.4}
+.m2d-comm .goal{color:#ffd24a;font-weight:700}.m2d-comm .on{color:#8fe3ff}
+.m2d-ctl{display:flex;gap:6px;align-items:center;flex-wrap:nowrap;overflow:hidden}
+.m2d-instr{margin-left:auto;color:#8fa6bf;font-size:10px;white-space:nowrap}
+.m2d-an,.m2d-final{position:absolute;inset:0;z-index:5;background:#0c1520f2;display:flex;flex-direction:column;padding:8px 12px;gap:6px;overflow:hidden}
+.m2d-an-head,.m2d-an-filter{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.m2d-an-filter select{background:#1d3047;color:#fff;border:1px solid #38506b;border-radius:6px;padding:3px}
+.m2d-an-filter small{margin-left:auto;color:#8fa6bf}
+.m2d-x{margin-left:auto}
+.m2d-an-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.m2d-psvg{max-height:100%;max-width:100%;aspect-ratio:105/68;border-radius:6px}
+.m2d-an-body small{color:#9ab}
+.m2d-an-instr h5{margin:0 0 3px;font-size:11px;color:#9fc}
+.m2d-an-instr h5 small{color:#789;font-weight:400}
+.m2d-an-instr>div{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.m2d-an-instr label{display:flex;flex-direction:column;font-size:10px;gap:1px}
+.m2d-an-instr input{width:100%}
+.m2d-an-instr b{font-size:10px;color:#ffd24a}
+.m2d-stats{width:min(640px,100%)}
+.m2d-row{display:grid;grid-template-columns:30px 1fr 74px 1fr 30px;align-items:center;gap:6px;margin:5px 0;text-align:center}
+.m2d-bar{height:8px;background:#1b2a3c;border-radius:4px;overflow:hidden;display:flex;justify-content:flex-end}
+.m2d-bar.r{justify-content:flex-start}.m2d-bar i{background:#3b82f6}.m2d-bar.r i{background:#e24b4b}
+.m2d-tbl{border-collapse:collapse;font-size:11px;width:100%}.m2d-tbl th,.m2d-tbl td{padding:2px 5px;text-align:center;border-bottom:1px solid #1f2f42}
+.m2d-tbl td:first-child{text-align:left}.m2d-tbl tr.hero td{color:#ffd24a;font-weight:700}
+.m2d-final{align-items:center;justify-content:center;text-align:center}
+.m2d-fs{font-size:20px}.m2d-fgrid{display:flex;gap:40px;text-align:left}.m2d-fgrid p{margin:2px 0}
+.m2d button{white-space:nowrap}
+.m2d-modes,.m2d-speeds{display:flex;gap:4px}
