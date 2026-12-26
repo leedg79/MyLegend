@@ -1,6 +1,6 @@
 /* 주인공 출전 경기 2D 화면: 워커가 계산한 프레임을 재생한다. window.legendMatch2D(payload) → 결과 data */
 (() => {
- const BASE = 10;                 // 1배속 = 실제 1초에 경기 10초
+ const BASE = 5;                  // 1배속 = 실제 1초에 경기 5초(90분 ≈ 18분), 2배속 10초, 4배속 20초
  const FR = 52, NP = 22;
  const MODES = [['text', '중계만'], ['vimp', '매우 중요'], ['main', '주요'], ['all', '전체']];
  const INSTR = [['shot', '슈팅 빈도'], ['dribble', '드리블 빈도'], ['passRisk', '위험한 패스'], ['cross', '크로스 빈도'], ['tackle', '태클'], ['press', '압박']];
