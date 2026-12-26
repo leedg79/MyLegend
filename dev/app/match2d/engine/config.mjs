@@ -131,7 +131,7 @@ P.nd={view:{front:50,side:30,back:20,accF:1,accS:.7,accB:.4,posErr:5,velErr:2.4}
  carry:{freeLen:9,freeHalf:3,near:7,passMin:.6},
  take:{attBehind:4.5,centralAtt:.85,restHalf:3,ownHalf:52.5,ahead:5,behind:15,side:10,weight:{W:1,AM:.3,CM:.3,ST:.4,DLP:.15,DM:.15,FB:.08,CB:.0},sideBonus:.4,min:.52},
  run:{r:12,dur:1.8,n:12},
- gk:{boot:5,hold:15,fbBand:20,speedDiff:1,half:52.5,aerialTie:5,short:25},
+ gk:{boot:5,hold:8,fbBand:20,speedDiff:1,half:52.5,aerialTie:5,short:25},
  cb:{cap:10,backExtra:5},zoneHard:{band:10},arrive:{near:2.5,mid:5.5,long:8},touch:{collideT:.7,dist:1.5,fwdCone:.75,fwdFree:5,oneMinSucc:.6,pressR:2.0},wait:{own:.6,mid:.45,att:.3,pressed:.15},penalty:.2,mateLane:{r0:1.0,r1:2.5,floor:.3},spaceMargin:.2,through:{margin:.2,minFwd:8,minV:3,minSuccess:.5,maxLen:40},gkSure:.95,atk:{shot:.5,outR:.3,open:.3,safe:.3,gain:.6,take:.25}};
 P.rec={gap:1.5,cap:9};
 P.dyn={refA:62,refD:42,pull:.0015,gap:{DLP:3,CM:6,W:12,ST:12},limitMargin:1.5};

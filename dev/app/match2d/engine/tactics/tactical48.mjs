@@ -17,7 +17,8 @@ export const speedRule=dist=>clamp(P.tactics.speedRule.base+P.tactics.speedRule.
 const behindBall=(p,o,side)=>o&&local(p,side).x>local(o,side).x+3;
 export function keeperSpot(src,side){const u=local(src,side),adv=clamp(3+u.x*.065,3,9),y=34+(u.y-34)*adv/Math.max(u.x,adv);return point(adv,clamp(y,30.3,37.7),side);}
 export class Tactical48{
- plan(m){const F=m.f46??{},F7=m.f47??{};const o=m.owner,b=m.ball,holder=o??m.p.find(p=>p.id===m.intent?.receiver),team=holder?.team??m.p.find(p=>p.id===b.last)?.team??0,source0=o??(holder?m.intent?.q??b:b);const gkUp=!!(m.f48?.gkup&&o&&o.role==='GK'),source=gkUp?point(P.gkup.x,local(o,o.team).y,o.team):source0;
+ plan(m){return this.plan0(m);}
+ plan0(m){const F=m.f46??{},F7=m.f47??{};const o=m.owner,b=m.ball,holder=o??m.p.find(p=>p.id===m.intent?.receiver),team=holder?.team??m.p.find(p=>p.id===b.last)?.team??0,source0=o??(holder?m.intent?.q??b:b);const gkUp=!!(m.f48?.gkup&&o&&o.role==='GK'),source=gkUp?point(P.gkup.x,local(o,o.team).y,o.team):source0;
   const key=o?.id??'-';
   if(m.t<(m.planAt??0)&&m.planTeam===team&&m.planOwner41===key)return;m.planAt=m.t+(m.f48?.defr?P.defr.plan:m.f48?.reflex?P.reflex.plan:.5);m.planTeam=team;m.planOwner41=key;
   if(o&&m.phaseTeam!==team){m.phaseTeam=team;m.phaseStart=m.t;m.phaseX=local(o,team).x;m.counter=true;}
@@ -132,3 +133,6 @@ export class Tactical48{
    const g=m.p.find(p=>p.team===side&&p.role==='GK');if(g&&g!==o&&!busy.has(g.id))g.target={...keeperSpot(source,side),task:'keeper',speedCap:5};
   }}
 }
+
+// gkup: while a keeper holds the ball in open play everybody (both teams) moves to the long goal-kick layout around the halfway line (applied after all overlays)
+export function applyGkUp(m){const o=m.owner;if(!m.f48?.gkup||!o||o.role!=='GK')return;const cl=(v,a,b)=>Math.max(a,Math.min(b,v));for(const p of m.p){if(p.role==='GK')continue;const h=p.team?105-p.home.x:p.home.x,u=cl(52.5+(h-41)*.65,25,77);p.target={x:p.team?105-u:u,y:p.home.y,task:'gkup',speedCap:7.2};}}

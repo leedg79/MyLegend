@@ -14,7 +14,7 @@
 //  run  : (part of 'all' since 2026-12-22 15:xx) attacking-team players whose 'support' target is ahead of them get a speed cap that grows with the gap (2.5+.5*gap, up to 7.2) instead of the distance rule's 4.6 ceiling
 import {applyTactEnv} from '../core/settings.mjs';
 import {Match47} from './match47.mjs';
-import {Tactical48} from '../tactics/tactical48.mjs';
+import {Tactical48,applyGkUp} from '../tactics/tactical48.mjs';
 import {Decision48} from '../decision/decision48.mjs';
 import {Decision51} from '../decision/decision51.mjs';
 import {ndOverlay} from '../tactics/nd51.mjs';
@@ -41,7 +41,7 @@ export class Match48 extends Match47{
     const side=Math.abs(p.y-34)<1?(this.random()<.5?-1:1):Math.sign(p.y-34),gx=T?105:0,fwd=T?-1:1;return super.kick(p,{x:gx+fwd*C.wideX,y:side>0?C.wideY:68-C.wideY},C.vMax,type,null,true);}
   }
   return super.kick(p,q,speed,type,receiver,loft);}
- constructor(...a){super(...a);const t=new Tactical48();const dec=new Decision48(),d51=new Decision51();this.decisionEngine={decide:p=>(this.f48?.nd||(this.f48?.ndg&&p.role==='GK'))?d51.decide(this,p):dec.decide(this,p)};this.tacticalEngine={shape:()=>{const r=t.plan(this);if(this.f48.run)this.run48();if(this.f48.nd)this.nd51();if(this.f48.ndm||this.f48.ndr||this.f48.ndl||this.f48.ndg||this.f48.ndz||this.f48.ndk||this.f48.lanes||this.f48.fbret||this.f48.dmcap)ndOverlay(this);if(this.f48.dpress||this.f48.dmark||this.f48.dpos)defAttr(this);if(this.f48.lead)leadAttr(this);return r;}};this.v48=true;this.f48=flags48();calState.on=!!this.f48.cal;calState.dabs=!!this.f48.dabs;calState.acc=!!this.f48.acc;if(calState.acc)for(const q of this.p)physique43(q);applyTactEnv(this);}
+ constructor(...a){super(...a);const t=new Tactical48();const dec=new Decision48(),d51=new Decision51();this.decisionEngine={decide:p=>(this.f48?.nd||(this.f48?.ndg&&p.role==='GK'))?d51.decide(this,p):dec.decide(this,p)};this.tacticalEngine={shape:()=>{const r=t.plan(this);if(this.f48.run)this.run48();if(this.f48.nd)this.nd51();if(this.f48.ndm||this.f48.ndr||this.f48.ndl||this.f48.ndg||this.f48.ndz||this.f48.ndk||this.f48.lanes||this.f48.fbret||this.f48.dmcap)ndOverlay(this);if(this.f48.dpress||this.f48.dmark||this.f48.dpos)defAttr(this);if(this.f48.lead)leadAttr(this);applyGkUp(this);return r;}};this.v48=true;this.f48=flags48();calState.on=!!this.f48.cal;calState.dabs=!!this.f48.dabs;calState.acc=!!this.f48.acc;if(calState.acc)for(const q of this.p)physique43(q);applyTactEnv(this);}
  // ---- nd: the passer runs into open space for a short time after the pass (set by Decision51)
  nd51(){for(const p of this.p){const r=p.run51;if(!r)continue;if(this.t>r.until||p.air||p.slideState||this.owner===p){p.run51=null;continue;}p.target={x:r.q.x,y:r.q.y,task:'support',speedCap:7.2};}}
  // ---- run: attackers behind their support target may sprint to it (plan speed ceiling 4.6 nominal = 64% of top speed otherwise)
