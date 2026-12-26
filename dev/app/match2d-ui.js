@@ -1,6 +1,9 @@
 /* 주인공 출전 경기 2D 화면: 워커가 계산한 프레임을 재생한다. window.legendMatch2D(payload) → 결과 data */
 (() => {
- const BASE = 5;                  // 1배속 = 실제 1초에 경기 5초(90분 ≈ 18분), 2배속 10초, 4배속 20초
+ const BASE = 3.35;               // 1배속 = 실제 1초에 경기 3.35초(90분 ≈ 27분), 2배속 6.7초, 4배속 13.4초
+ const POS = { '433': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'DM', 'LCM', 'RCM', 'LW', 'ST', 'RW'], '4231': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'LDM', 'RDM', 'LW', 'AM', 'RW', 'ST'], '442': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'LM', 'LCM', 'RCM', 'RM', 'LST', 'RST'] };
+ const POS2 = { LCB: 'CB', RCB: 'CB', LDM: 'DM', RDM: 'DM', LCM: 'CM', RCM: 'CM', LST: 'ST', RST: 'ST' };
+ const KITS = [['#f2d02e', '#2a5bd7'], ['#d93a3a', '#ffffff'], ['#2a5bd7', '#ffffff'], ['#ffffff', '#1f3a8a'], ['#2e9e59', '#ffffff'], ['#7b4fb8', '#ffffff'], ['#f08a24', '#222222'], ['#16a5b8', '#ffffff'], ['#2b2b2b', '#d93a3a'], ['#ec6fa5', '#ffffff']];
  const FR = 52, NP = 22;
  const MODES = [['text', '중계만'], ['vimp', '매우 중요'], ['main', '주요'], ['all', '전체']];
  const INSTR = [['shot', '슈팅 빈도'], ['dribble', '드리블 빈도'], ['passRisk', '위험한 패스'], ['cross', '크로스 빈도'], ['tackle', '태클'], ['press', '압박']];
@@ -9,7 +12,7 @@
  const fmt = m => Math.floor(m) + '′';
 
  window.legendMatch2D = payload => new Promise((resolve, reject) => {
-  const worker = new Worker('app/match2d/worker.mjs?v=m2d1', { type: 'module' });
+  const worker = new Worker('app/match2d/worker.mjs?v=m2d2', { type: 'module' });
   const S = {
    frames: [], t0: null, playT: 0, speed: 1, mode: 'all', paused: false, ended: false, summary: null,
    people: [], ev: [], log: [], snaps: [], emitted: 0, h2t: null, instr: { shot: 3, dribble: 3, passRisk: 3, cross: 3, tackle: 3, press: 3 },
@@ -24,7 +27,7 @@
     <span class="m2d-time">0′</span><span class="m2d-state"></span>
     <button data-an>분석</button></header>
    <aside class="m2d-side" data-side="0"></aside>
-   <main class="m2d-mid"><canvas class="m2d-canvas"></canvas><div class="m2d-text hidden"></div><div class="m2d-buf hidden">계산 중…</div></main>
+   <main class="m2d-mid"><canvas class="m2d-canvas"></canvas><div class="m2d-text hidden"></div><div class="m2d-buf hidden">계산 중…</div><div class="m2d-cap hidden"></div></main>
    <aside class="m2d-side" data-side="1"></aside>
    <footer class="m2d-bot">
     <div class="m2d-comm"></div>
@@ -44,7 +47,7 @@
 
   // ---- 명단(콜네임) ----
   const peopleMeta = [];
-  [0, 1].forEach(s => team(s).players.forEach((p, i) => peopleMeta.push({ team: s, slot: i, id: s + '-' + i, call: p.callName, hero: !!p.hero })));
+  [0, 1].forEach(s => team(s).players.forEach((p, i) => peopleMeta.push({ team: s, slot: i, id: s + '-' + i, call: p.callName, hero: !!p.hero, pos: '' })));
   const usedBench = new Set();
   function renderSides() { [0, 1].forEach(s => {
    $(`[data-side="${s}"]`).innerHTML = `<h4>${esc(team(s).name)}${S.presets ? ` <small>${esc(S.presets[s])}</small>` : ''}</h4>` + peopleMeta.filter(p => p.team === s)
@@ -57,6 +60,14 @@
    const a = { 433: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'CM', 'CM', 'LW', 'ST', 'RW'], 4231: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'LW', 'AM', 'RW', 'ST'], 442: ['GK', 'LB', 'CB', 'CB', 'RB', 'LM', 'CM', 'CM', 'RM', 'ST', 'ST'] }[f] ?? [];
    return a[slot] ?? '';
   }
+  // 유니폼 색: 데이터에 kit({shirt, shorts})가 있으면 사용, 없으면 구단명으로 정한 기본 조합
+  const hashStr = t => { let h = 7; for (const ch of String(t)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+  const kit = [0, 1].map(s => team(s).kit && team(s).kit.shirt ? [team(s).kit.shirt, team(s).kit.shorts || '#ffffff'] : KITS[hashStr(team(s).name) % KITS.length]);
+  if (kit[0][0] === kit[1][0] || (!team(1).kit && kit[0][0] === kit[1][0])) kit[1] = KITS[(KITS.indexOf(kit[1]) + 3) % KITS.length];
+  const gkKit = [['#8fd0ff', '#222222'], ['#f1c27a', '#222222']];
+  const lum = c => { const n = parseInt(c.slice(1), 16); return (.299 * (n >> 16) + .587 * ((n >> 8) & 255) + .114 * (n & 255)) / 255; };
+  const posOf = (s, i) => { const c = (POS[team(s).formation] || POS['433'])[i] || ''; return POS2[c] || c; };
+  peopleMeta.forEach(p => p.pos = posOf(p.team, p.slot));
   const nameOf = id => peopleMeta.find(p => p.id === id)?.call ?? '선수';
   const teamOf = id => +String(id).split('-')[0];
 
@@ -77,7 +88,7 @@
 
   // ---- 재생 ----
   const minuteAt = t => S.h2t != null && t >= S.h2t ? 45 + (t - S.h2t) / 60 : t / 60;
-  const level = e => e.type === 'goal' ? 4 : e.type === 'halftime' || e.type === 'fulltime' ? 4 : e.type === 'shot' ? (e.onTarget ? 3 : 2) : e.type === 'card' || e.type === 'injury' ? 3 : e.type === 'foul' || e.type === 'sub' || e.type === 'tactic' ? 2 : 1;
+  const level = e => e.type === 'goal' ? 4 : e.type === 'halftime' || e.type === 'fulltime' ? 4 : e.type === 'shot' ? (e.onTarget ? 3 : 2) : e.type === 'card' || e.type === 'injury' || e.type === 'save' ? 3 : e.type === 'restart' ? ({ kickoff: 2, corner: 2, freeKick: 2, penalty: 3 }[e.kind] || 1) : e.type === 'foul' || e.type === 'sub' || e.type === 'tactic' ? 2 : 1;
   const thr = () => ({ text: 4, vimp: 3, main: 2, all: 0 }[S.mode]);
   const head = () => S.frames.length ? S.frames[S.frames.length - 1][0] : 0;
   const leadFor = () => (S.mode === 'all' ? 20 : 1e9);
@@ -92,9 +103,32 @@
    if (e.type === 'card') return [(e.kind === 'red' ? '🟥 퇴장 · ' : '🟨 경고 · ') + tm + ' · ' + e.call + (e.second ? ' (경고 2회 누적)' : '') + (e.kind === 'red' ? ' — 10명으로 경기' : ''), e.hero ? 'goal' : 'on'];
    if (e.type === 'injury') return ['🚑 부상 · ' + tm + ' · ' + e.call + (e.sub ? ' — 교체 투입' : ' — 교체 불가, 남은 선수로 경기'), e.hero ? 'goal' : 'on'];
    if (e.type === 'tactic') return ['📋 ' + tm + ' 전술 변경: ' + (e.level > 0 ? '공격 강화 +' + e.level : e.level < 0 ? '수비 강화 ' + e.level : '기본 전술로 복귀'), ''];
+   if (e.type === 'restart') return ({ kickoff: ['킥오프 · ' + tm, ''], corner: ['코너킥 · ' + tm, ''], freeKick: ['프리킥 · ' + tm, ''], penalty: ['🥅 페널티킥 · ' + tm + ' · ' + nameOf(e.id), 'goal'] })[e.kind] || null;
+   if (e.type === 'save') return [nameOf(e.id) + ' 선방', 'on'];
    if (e.type === 'halftime') return ['전반 종료 ' + e.score.join(' : '), 'goal'];
    if (e.type === 'fulltime') return ['경기 종료 ' + e.score.join(' : '), 'goal'];
    return null;
+  }
+  // 화면 가운데 큰 자막: [큰글자, 작은글자, 크기(1~4), 멈춤 ms]
+  function caption(e) {
+   const tm = team(e.team ?? teamOf(e.id)).name;
+   if (e.type === 'goal') return ['골!', (e.own ? '자책골 ' : '') + nameOf(e.id) + ' (' + tm + ')' + (e.assist ? ' · 도움 ' + nameOf(e.assist) : '') + '  ' + e.score.join(' : '), 4, 2400];
+   if (e.type === 'shot') return e.onTarget ? ['유효슈팅', nameOf(e.id) + ' · ' + tm, 3, 1200] : ['슈팅', nameOf(e.id) + ' · ' + tm, 2, 1000];
+   if (e.type === 'save') return ['선방!', nameOf(e.id) + ' · ' + tm, 3, 1100];
+   if (e.type === 'card') return [e.kind === 'red' ? '퇴장' : '경고', e.call + ' · ' + tm, 3, 1400];
+   if (e.type === 'injury') return ['부상', e.call + ' · ' + tm, 2, 1200];
+   if (e.type === 'halftime') return ['전반 종료', e.score.join(' : '), 3, 1600];
+   if (e.type === 'fulltime') return ['경기 종료', e.score.join(' : '), 4, 1600];
+   if (e.type === 'restart') {
+    const k = e.kind, who = tm + ' · ' + nameOf(e.id);
+    return k === 'kickoff' ? ['킥오프', tm, 2, 1000] : k === 'penalty' ? ['페널티킥', who, 3, 1400] : k === 'corner' ? ['코너킥', who, 2, 1000] : k === 'freeKick' ? ['프리킥', who, 2, 1000] : k === 'goalKick' ? ['골킥', who, 1, 800] : ['스로인', who, 1, 800];
+   }
+   return null;
+  }
+  function showCap(c) {
+   const el2 = $('.m2d-cap'); if (!el2) return;
+   el2.className = 'm2d-cap c' + c[2]; el2.innerHTML = `<b>${esc(c[0])}</b><span>${esc(c[1])}</span>`;
+   S.capUntil = performance.now() + c[3]; S.capHide = S.capUntil + 250;
   }
   function pushComm() {
    while (S.emitted < S.ev.length && S.ev[S.emitted].t <= S.playT + 0.01) {
@@ -107,11 +141,13 @@
      const pm = peopleMeta.find(p => p.id === e.id); if (pm) { pm.off = true; pm.offT = e.t; pm.offKind = e.type === 'card' ? 'red' : 'inj'; renderSides(); }
     }
     if (e.type === 'card' && e.kind === 'yellow') { const pm = peopleMeta.find(p => p.id === e.id); if (pm) { pm.yel = true; renderSides(); } }
+    if (S.mode !== 'text' && !S.analysis && level(e) >= thr() && e.t >= S.playT - 3) { const c = caption(e); if (c && (!S.capNew || c[2] >= S.capNew[2])) S.capNew = c; }
     if (level(e) < (S.mode === 'text' ? 2 : 1)) continue;
     const c = comm(e); if (!c) continue;
     S.lines.push([fmt(e.minute ?? 0), c[0], c[1]]);
     if (S.lines.length > 40) S.lines.shift();
    }
+   if (S.capNew) { showCap(S.capNew); S.capNew = null; }
    const box = $('.m2d-comm'), last = S.lines.slice(-3);
    box.innerHTML = last.map(l => `<div class="${l[2]}"><small>${l[0]}</small> ${esc(l[1])}</div>`).join('') || '<div><small>0′</small> 경기 시작</div>';
    const tx = $('.m2d-text');
@@ -125,7 +161,7 @@
    const nxt = S.ev.find(e => e.t > S.playT + 0.5 && level(e) >= th);
    const H = head();
    if (nxt) {
-    if (nxt.t - S.playT > 24) S.playT = Math.min(nxt.t - 12, H - 1);
+    if (nxt.t - S.playT > 72) S.playT = Math.min(nxt.t - 60, H - 1);
    } else if (!S.summary) S.playT = Math.max(S.playT, H - 1);
    else if (S.playT < S.summary.minutes * 60 - 1) S.playT = Math.max(S.playT, H);
   }
@@ -158,12 +194,15 @@
    const L = (i) => a[i] + (b[i] - a[i]) * w;
    for (let i = 0; i < NP; i++) {
     if (peopleMeta[i].off && S.playT >= peopleMeta[i].offT) continue;
-    const px = L(5 + i * 2) * sx, py = L(6 + i * 2) * sy, t = i < 11 ? 0 : 1, hero = peopleMeta[i].hero;
-    c.beginPath(); c.arc(px, py, (hero ? 7 : 5.5) * (H / 400 + .6), 0, 7);
-    c.fillStyle = t ? '#e24b4b' : '#3b82f6'; if (i % 11 === 0) c.fillStyle = t ? '#f1c27a' : '#8fd0ff';
-    c.fill(); if (hero) { c.lineWidth = 2.5; c.strokeStyle = '#ffd24a'; c.stroke(); }
-    c.fillStyle = '#fff'; c.font = Math.max(9, H / 42) + 'px sans-serif'; c.textAlign = 'center';
-    c.fillText(peopleMeta[i].call.slice(0, 7), px, py - 9);
+    const px = L(5 + i * 2) * sx, py = L(6 + i * 2) * sy, t = i < 11 ? 0 : 1, hero = peopleMeta[i].hero, gk = i % 11 === 0;
+    const k = gk ? gkKit[t] : kit[t], r = (hero ? 7.6 : 6.4) * (H / 400 + .6);
+    c.beginPath(); c.arc(px, py, r, 0, 7); c.fillStyle = k[0]; c.fill();
+    c.lineWidth = Math.max(1.6, r * .26); c.strokeStyle = k[1]; c.stroke();
+    if (hero) { c.beginPath(); c.arc(px, py, r + c.lineWidth * .9, 0, 7); c.lineWidth = 2; c.strokeStyle = '#ffd24a'; c.stroke(); }
+    c.fillStyle = lum(k[0]) > .6 ? '#111' : '#fff'; c.font = 'bold ' + Math.max(7, r * .92) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(peopleMeta[i].pos, px, py + .5);
+    c.textBaseline = 'alphabetic'; c.fillStyle = '#fff'; c.font = Math.max(9, H / 42) + 'px sans-serif';
+    c.fillText(peopleMeta[i].call.slice(0, 7), px, py - r - 3);
    }
    c.beginPath(); c.arc(L(1) * sx, L(2) * sy, 3.5 * (H / 400 + .6), 0, 7); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = '#222'; c.lineWidth = 1; c.stroke();
    // 현재 점수·시간
@@ -178,7 +217,9 @@
    if (!el.isConnected) return;
    const H = head();
    S.buffering = false;
-   if (!S.paused && !S.analysis && !S.final) {
+   const capHold = performance.now() < (S.capUntil || 0);
+   const capEl = $('.m2d-cap'); if (capEl) capEl.classList.toggle('hidden', performance.now() > (S.capHide || 0) || S.analysis || S.mode === 'text');
+   if (!S.paused && !S.analysis && !S.final && !capHold) {
     if (S.playT < H - 0.2 || S.summary) {
      if (S.mode === 'text') S.playT = Math.min(Math.max(S.playT, H - 0.1), S.playT + dt * 600);
      else S.playT = Math.min(H, S.playT + dt * BASE * S.speed);

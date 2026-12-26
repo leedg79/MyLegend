@@ -303,7 +303,16 @@ export class Match2D {
           break;
         }
         case 'save': {
-          if (this._shot && e.t - this._shot.t < 4 && !this._shot.onTarget) { this._markOn(); if (S) S.saves++; }
+          if (this._shot && e.t - this._shot.t < 4 && !this._shot.onTarget) { this._markOn(); if (S) S.saves++; if (z) this.timeline.push({ type: 'save', minute: min, id: z.id, team: z.team }); }
+          break;
+        }
+        case 'restart': {
+          const k = e.kind;
+          if (!z || !['kickoff', 'goalKick', 'corner', 'throw', 'freeKick', 'penalty'].includes(k)) break;
+          const lr = this._lastRs;
+          if (lr && lr.kind === k && Math.abs(lr.t - m.t) < 1.5) break;
+          this._lastRs = { kind: k, t: m.t };
+          this.timeline.push({ type: 'restart', kind: k, minute: min, id: z.id, team: z.team });
           break;
         }
         case 'footHit': case 'slideStart': if (S && e.type === 'footHit') S.tackles++; break;
