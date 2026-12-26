@@ -218,7 +218,7 @@
    if (!el.isConnected) return;
    const H = head();
    S.buffering = false;
-   const capHold = performance.now() < (S.capUntil || 0);
+   const capHold = false; // 자막은 재생을 멈추지 않음
    const capEl = $('.m2d-cap'); if (capEl) capEl.classList.toggle('hidden', performance.now() > (S.capHide || 0) || S.analysis || S.mode === 'text');
    if (!S.paused && !S.analysis && !S.final && !capHold) {
     if (S.playT < H - 0.2 || S.summary) {
