@@ -279,6 +279,7 @@ export class Match2D {
         case 'shot': {
           if (!S) break;
           S.shots++;
+          (m.shotN ??= {})[z.id] = (m.shotN[z.id] ?? 0) + 1; (m.shotT ??= [0, 0])[z.team]++;
           this._shot = { id: z.id, t: e.t, onTarget: false, x: z.x, y: z.y, team: z.team, min };
           const lp = this.lastPass[z.team];
           this._shot.assist = lp && lp.to === z.id && e.t - lp.t < 8 ? lp.from : null;

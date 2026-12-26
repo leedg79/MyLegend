@@ -98,6 +98,7 @@ P.dpress={cap:.25,eta:.25}; // dpress: pressing<75 lowers press speedCap by up t
 P.dmark={lag:.3,lead:.15}; // dmark: marker target uses opponent position lagged (low marking) or led (high) by (75-m)/25*lag s
 P.dpos={amp:.6,lowK:2.4,pull:.25}; // dpos: low positioning = wandering target error (amp m per 25 pts); high = pulls y toward ball-goal line
 P.dabs={ref:75,gain:1,posGain:2.5,markGain:2,reactK:2}; // dabs: defence attributes use an absolute reference (75) instead of the opponent's, differences x gain; positioning x posGain, marking x markGain, ball-observation delay deviation from 75 x reactK (applies to dint/dmark/dpress/dpos)
+P.shotShare={k0:.2,k:.6}; // shot-hogging damper (only when the host sets m.shotN): value x 1/(1+k*(own shots-2-k0*team shots))
 P.acc={k:.6,min:.3,max:1.6,paceK:1.2}; // acc: tau = .9*(1-k*(acceleration-75)/25) (75 = unchanged .9 s, 100 -> x.4, 50 -> x1.6); pace deviation from 75 x paceK
 P.gkabs={k:.6}; // gkabs: keeper reach x clamp(1+k*(mean(reflexes,diving,gkPositioning)-75)/50,.6,1.4), absolute (no opponent comparison)
 P.wshot={k:1,min:.25}; // wshot: shot-attempt xG threshold x max(min,1-k*(75-shooter shooting skill)/50) (weaker shooters attempt lower-probability shots)
