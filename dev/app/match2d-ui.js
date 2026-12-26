@@ -12,7 +12,7 @@
   const worker = new Worker('app/match2d/worker.mjs?v=m2d1', { type: 'module' });
   const S = {
    frames: [], t0: null, playT: 0, speed: 1, mode: 'all', paused: false, ended: false, summary: null,
-   people: [], ev: [], log: [], stats: {}, emitted: 0, h2t: null, instr: { shot: 3, dribble: 3, passRisk: 3, cross: 3, tackle: 3, press: 3 },
+   people: [], ev: [], log: [], snaps: [], emitted: 0, h2t: null, instr: { shot: 3, dribble: 3, passRisk: 3, cross: 3, tackle: 3, press: 3 },
    lines: [], analysis: false, tab: 'stats', fteam: 0, fper: 'all', fplayer: 'all', buffering: true, lastNow: performance.now(),
   };
   const heroSlot = payload.hero_slot;
@@ -69,7 +69,7 @@
    else if (d.type === 'chunk') {
     for (let i = 0; i < d.n; i++) S.frames.push(d.data.subarray(i * FR, (i + 1) * FR));
     if (S.t0 == null && S.frames.length) S.t0 = S.frames[0][0];
-    S.ev.push(...d.ev); S.log.push(...d.log); S.stats = d.stats;
+    S.ev.push(...d.ev); S.log.push(...d.log); S.snaps.push(...d.snaps);
     if (S.h2t == null) { const f = S.frames.find(f => f[51] === 2); if (f) S.h2t = f[0]; }
    } else if (d.type === 'end') { S.summary = d.summary; }
   };
@@ -230,6 +230,12 @@
    }
    return Object.entries(sum).map(([p, s]) => ({ p: +p, x: s[0] / s[2], y: s[1] / s[2] }));
   }
+  // 분석 화면은 지금 재생 시각 기준의 누적 기록을 보여 준다(계산이 앞서 있어도 시각이 맞도록 스냅샷을 고른다)
+  function snapNow() {
+   let r = S.snaps[0];
+   for (const sn of S.snaps) { if (sn.t <= S.playT + 0.5) r = sn; else break; }
+   return r ?? { stats: {}, teams: [{}, {}], occ: [] };
+  }
   function drawAnalysis() {
    const a = $('.m2d-an'), T = S.fteam;
    const tabs = TABS.map(([k, l]) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('');
@@ -240,12 +246,14 @@
    let body = '';
    const lg = S.log.filter(l => inPeriod(l.t) && l.t <= S.playT && teamOf(l.id ?? l.from) === T);
    if (S.tab === 'stats') {
-    const st = S.stats, sum = k => [0, 1].map(t => peopleMeta.filter(p => p.team === t).reduce((s, p) => s + (st[p.id]?.[k] ?? 0), 0));
+    const sn = snapNow(), sum = k => [0, 1].map(t => sn.teams[t]?.[k] ?? 0);
     const rows = [['슈팅', 'shots'], ['유효슈팅', 'shotsOn'], ['패스', 'passes'], ['패스 성공', 'passesOk'], ['태클', 'tackles'], ['파울', 'fouls'], ['골', 'goals']].map(([l, k]) => { const v = sum(k), tot = Math.max(1, v[0] + v[1]); return `<div class="m2d-row"><b>${v[0]}</b><div class="m2d-bar"><i style="width:${100 * v[0] / tot}%"></i></div><span>${l}</span><div class="m2d-bar r"><i style="width:${100 * v[1] / tot}%"></i></div><b>${v[1]}</b></div>`; }).join('');
     body = `<div class="m2d-stats">${rows}</div>`;
    } else if (S.tab === 'players') {
-    const st = S.stats;
-    body = `<table class="m2d-tbl"><tr><th>선수</th><th>골</th><th>도움</th><th>슈팅</th><th>유효</th><th>패스</th><th>성공%</th><th>키패스</th><th>태클</th><th>인터셉트</th><th>파울</th><th>이동(m)</th></tr>${pls.map(p => { const s = st[p.id] ?? {}; return `<tr class="${p.hero ? 'hero' : ''}"><td>${esc(p.call)}</td><td>${s.goals ?? 0}</td><td>${s.assists ?? 0}</td><td>${s.shots ?? 0}</td><td>${s.shotsOn ?? 0}</td><td>${s.passes ?? 0}</td><td>${s.passes ? Math.round(100 * s.passesOk / s.passes) : '—'}</td><td>${s.keyPasses ?? 0}</td><td>${s.tackles ?? 0}</td><td>${s.interceptions ?? 0}</td><td>${s.fouls ?? 0}</td><td>${Math.round(s.distance ?? 0)}</td></tr>`; }).join('')}</table>`;
+    const sn = snapNow(), occ = sn.occ.filter(o => o.side === T).sort((x, y) => x.idx - y.idx || x.from - y.from);
+    const row = o => { const s = o.stats ?? {}, cur = !!o.cur, pm = peopleMeta.find(p => p.id === o.slot); const mm = cur ? '' : ` <small>${Math.round(o.from)}′–${Math.round(o.to)}′</small>`; const nm = cur && pm ? pm.call : o.call;
+     return `<tr class="${o.person === 'hero' ? 'is-hero' : ''}${cur ? '' : ' gone'}"><td>${esc(nm)}${mm}</td><td>${s.goals ?? 0}</td><td>${s.assists ?? 0}</td><td>${s.shots ?? 0}</td><td>${s.shotsOn ?? 0}</td><td>${s.passes ?? 0}</td><td>${s.passes ? Math.round(100 * s.passesOk / s.passes) : '—'}</td><td>${s.keyPasses ?? 0}</td><td>${s.tackles ?? 0}</td><td>${s.interceptions ?? 0}</td><td>${s.fouls ?? 0}</td><td>${Math.round(s.distance ?? 0)}</td></tr>`; };
+    body = `<table class="m2d-tbl"><tr><th>선수</th><th>골</th><th>도움</th><th>슈팅</th><th>유효</th><th>패스</th><th>성공%</th><th>키패스</th><th>태클</th><th>인터셉트</th><th>파울</th><th>이동(m)</th></tr>${occ.map(row).join('')}</table>`;
    } else if (S.tab === 'avg' || S.tab === 'net') {
     const pos = avgPos(T, inPeriod), by = {}; pos.forEach(o => by[o.p] = o);
     let lines = '';

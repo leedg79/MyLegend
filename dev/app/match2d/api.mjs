@@ -168,6 +168,12 @@ export class Match2D {
     if (this.hero === z && !b.hero) this.hero = null;
   }
 
+  // 분석 화면용: 지금까지의 누적 기록(시간 동기화에 쓰는 스냅샷)
+  snapshot() {
+    const sm = this.summary();
+    return { t: +this.m.t.toFixed(1), stats: sm.stats, teams: sm.teams, occ: sm.occupants.map(o => ({ side: o.side, idx: o.idx, slot: o.slot, person: o.person, name: o.name, call: o.call, from: o.from, to: o.to, cur: !!o.cur, stats: o.stats })) };
+  }
+
   _rand() { this._rs = (Math.imul(this._rs, 1664525) + 1013904223) >>> 0; return this._rs / 4294967296; }
 
   // 파울 → 경고/퇴장. 골키퍼는 제외. 경고 2장이면 퇴장.
@@ -334,14 +340,15 @@ export class Match2D {
 
   summary() {
     const occupants = [...this.archive.map(o => ({ ...o, stats: { ...o.stats, distance: Math.round(o.dist ?? 0) } })),
-      ...this.occ.filter(o => o.to == null).map(o => ({ ...o, to: Math.min(90, this.minute), stats: { ...this.stats[o.slot], distance: Math.round(this._dist[o.slot]) } }))];
+      ...this.occ.filter(o => o.to == null).map(o => ({ ...o, cur: true, to: Math.min(90, this.minute), stats: { ...this.stats[o.slot], distance: Math.round(this._dist[o.slot]) } }))];
     const out = { occupants, score: [...this.m.score], minutes: Math.round(this.minute), stats: {}, timeline: this.timeline, teams: [{}, {}] };
-    for (const z of this.p) {
-      const s = { ...this.stats[z.id], distance: Math.round(this._dist[z.id]) };
-      out.stats[z.id] = s;
-      const T = out.teams[z.team];
-      for (const k of ['shots', 'shotsOn', 'passes', 'passesOk', 'tackles', 'tackleFails', 'fouls', 'goals', 'saves']) T[k] = (T[k] ?? 0) + s[k];
+    for (const z of this.p) out.stats[z.id] = { ...this.stats[z.id], distance: Math.round(this._dist[z.id]) };
+    // 팀 합계는 교체로 나간 선수까지 포함한다
+    for (const o of occupants) {
+      const T = out.teams[o.side], s = o.stats ?? {};
+      for (const k of ['shots', 'shotsOn', 'passes', 'passesOk', 'tackles', 'tackleFails', 'fouls', 'goals', 'saves']) T[k] = (T[k] ?? 0) + (s[k] ?? 0);
     }
+    for (const T of out.teams) for (const k of ['shots', 'shotsOn', 'passes', 'passesOk', 'tackles', 'tackleFails', 'fouls', 'goals', 'saves']) T[k] ??= 0;
     out.men = [...this.men]; if (this.heroOut) out.heroOut = this.heroOut; if (this.heroInjury) out.heroInjury = this.heroInjury;
     out.teams[0].preset = this.preset[0].name; out.teams[1].preset = this.preset[1].name;
     out.teams[0].poss = Math.round(this.poss[0]); out.teams[1].poss = Math.round(this.poss[1]);

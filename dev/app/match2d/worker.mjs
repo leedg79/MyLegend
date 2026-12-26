@@ -4,7 +4,7 @@ import { Match2D } from './api.mjs';
 let g = null, lead = 20, playT = 0, running = false, sentEv = 0, sentLog = 0, finished = false;
 const FR = 5 + 44 + 3;                 // t, ball(x,y,z,owner), 22명(x,y), score a,b, half
 const EVERY = 2;                       // 2스텝(0.1초)마다 한 프레임
-let buf = [], bufT0 = 0, k = 0;
+let buf = [], bufT0 = 0, k = 0, snaps = [], snapT = -1e9;
 
 function pack() {
   if (!buf.length) return;
@@ -12,8 +12,8 @@ function pack() {
   buf.forEach((f, i) => data.set(f, i * FR));
   const evs = g.timeline.slice(sentEv), logs = g.log.slice(sentLog);
   sentEv = g.timeline.length; sentLog = g.log.length;
-  postMessage({ type: 'chunk', data, n: buf.length, ev: evs, log: logs, stats: g.summary().stats, done: finished }, [data.buffer]);
-  buf = [];
+  postMessage({ type: 'chunk', data, n: buf.length, ev: evs, log: logs, snaps, done: finished }, [data.buffer]);
+  buf = []; snaps = [];
 }
 
 function frame() {
@@ -32,6 +32,7 @@ function loop() {
   while (!finished && g.t - playT < lead && performance.now() - t0 < 60) {
     for (let i = 0; i < 20 && !finished; i++) {
       if (!g.step()) finished = true;
+      if (g.m.t - snapT >= 60 || finished) { snapT = g.m.t; snaps.push(g.snapshot()); }
       if (++k % EVERY === 0) buf.push(frame());
     }
   }
