@@ -47,7 +47,7 @@
   [0, 1].forEach(s => team(s).players.forEach((p, i) => peopleMeta.push({ team: s, slot: i, id: s + '-' + i, call: p.callName, hero: !!p.hero })));
   const usedBench = new Set();
   function renderSides() { [0, 1].forEach(s => {
-   $(`[data-side="${s}"]`).innerHTML = `<h4>${esc(team(s).name)}</h4>` + peopleMeta.filter(p => p.team === s)
+   $(`[data-side="${s}"]`).innerHTML = `<h4>${esc(team(s).name)}${S.presets ? ` <small>${esc(S.presets[s])}</small>` : ''}</h4>` + peopleMeta.filter(p => p.team === s)
     .map(p => `<div class="m2d-p${p.hero ? ' hero' : ''}" data-id="${p.id}"><i>${i2code(s, p.slot)}</i>${esc(p.call)}</div>`).join('')
     + '<h4 class="b">교체 명단</h4>' + (team(s).bench ?? []).map(b => `<div class="m2d-p bn${usedBench.has(b.id) ? ' used' : ''}"><i>${esc(b.pos || '')}</i>${esc(b.callName)}</div>`).join('');
   }); }
@@ -65,7 +65,8 @@
   worker.onerror = e => { cleanup(); reject(new Error('2D 경기 계산 오류: ' + (e.message || ''))); };
   worker.onmessage = ev => {
    const d = ev.data;
-   if (d.type === 'chunk') {
+   if (d.type === 'ready') { S.presets = d.presets; renderSides(); }
+   else if (d.type === 'chunk') {
     for (let i = 0; i < d.n; i++) S.frames.push(d.data.subarray(i * FR, (i + 1) * FR));
     if (S.t0 == null && S.frames.length) S.t0 = S.frames[0][0];
     S.ev.push(...d.ev); S.log.push(...d.log); S.stats = d.stats;

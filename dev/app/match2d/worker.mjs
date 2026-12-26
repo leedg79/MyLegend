@@ -45,7 +45,7 @@ onmessage = ev => {
   const d = ev.data;
   if (d.cmd === 'start') {
     g = new Match2D(d.cfg);
-    postMessage({ type: 'ready', people: g.p.map(z => ({ id: z.id, team: z.team, slot: z.id, call: z.callName, role: z.roleName, hero: !!z.isHero })) });
+    postMessage({ type: 'ready', presets: g.preset.map(p => p.name), people: g.p.map(z => ({ id: z.id, team: z.team, slot: z.id, call: z.callName, role: z.roleName, hero: !!z.isHero })) });
     loop();
   } else if (d.cmd === 'play') { playT = d.t; if (d.lead != null) lead = d.lead; wake(); }
   else if (d.cmd === 'instr' && g) g.setInstr(d.instr);

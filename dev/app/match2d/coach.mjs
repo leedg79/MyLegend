@@ -31,7 +31,7 @@ export class AICoach {
 
   apply(t, L) {
     this.level[t] = L;
-    const base = this.g.cfg.teams[t].tactic ?? {};
+    const base = this.g.baseTactic[t] ?? {};
     for (const k of Object.keys(PER)) setTactic(this.g.m, t, k, (base[k] ?? BASE[k]) + PER[k] * L);
   }
 

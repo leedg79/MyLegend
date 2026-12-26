@@ -54,3 +54,4 @@ html,body{touch-action:none;-webkit-user-select:none;user-select:none;overscroll
 .m2d-modes,.m2d-speeds{display:flex;gap:4px}
 .m2d-side h4.b{margin-top:6px;color:#6f8399}.m2d-p.bn{color:#8fa2b6;font-size:11px}.m2d-p.bn.used{text-decoration:line-through;opacity:.5}
 .m2d-side{line-height:1.28;font-size:11px}.m2d-side h4{margin:0 0 1px}
+.m2d-side h4 small{display:block;font-weight:400;font-size:10px;opacity:.75;margin-top:1px}

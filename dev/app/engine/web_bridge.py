@@ -934,7 +934,7 @@ def new_career_state(body):
     c.update_social(s)
 
     if hero_a32 is not None:
-        c.axp['_h32'] = dict(attrs=hero_a32, axp={k: 0. for k in hero_a32 if k not in ('weakFoot', 'leadership')})
+        c.axp['_h32'] = dict(attrs=hero_a32, axp={k: 0. for k in hero_a32 if k not in ('weakFoot', 'leadership')}, call=str(body.get('call_name') or '').strip()[:8] or None)
     d = dict(career=asdict(c), season_start=c.attributes.copy(), tp_gains={}, last=None)
     if hero_a32 is not None:
         d['season_start32'] = dict(hero_a32)

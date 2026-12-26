@@ -9,6 +9,7 @@ import { setTactic } from './engine/core/settings.mjs';
 import { ROLES, roleFor } from './roles.mjs';
 import { physique43 } from './engine/match/match43.mjs';
 import { AICoach } from './coach.mjs';
+import { choosePreset, PRESETS } from './presets.mjs';
 
 export const FLAGS = 'all,dabs,acc,dint,dmark,dpress,dpos,lead,gkabs,wshot';
 export const DT = 0.05;
@@ -58,7 +59,14 @@ export class Match2D {
     this.m = new Match48(all, all[0]);
     this.m.rng = cfg.seed >>> 0;
     this.hero = all.find(z => z.person?.hero) ?? null;
-    for (const t of [0, 1]) this.setTactics(t, cfg.teams[t].tactic ?? {});
+    // 팀 전술: 지정이 없으면 프리셋(스타일×전력 차)을 고른다. cfg.teams[t].preset 으로 직접 지정할 수도 있다.
+    this.preset = [0, 1].map(t => {
+      const T = cfg.teams[t];
+      if (T.tactic) return { id: 'custom', name: '직접 지정', tactic: T.tactic };
+      return (T.preset && PRESETS[T.preset]) || choosePreset(T.players, cfg.teams[1 - t].players);
+    });
+    this.baseTactic = this.preset.map(p => p.tactic);
+    for (const t of [0, 1]) this.setTactics(t, this.baseTactic[t]);
     this.setInstr(cfg.instr ?? DEFAULT_INSTR);
     this.half = 1;
     this.halfStart = 0;
@@ -275,6 +283,7 @@ export class Match2D {
       const T = out.teams[z.team];
       for (const k of ['shots', 'shotsOn', 'passes', 'passesOk', 'tackles', 'tackleFails', 'fouls', 'goals', 'saves']) T[k] = (T[k] ?? 0) + s[k];
     }
+    out.teams[0].preset = this.preset[0].name; out.teams[1].preset = this.preset[1].name;
     out.teams[0].poss = Math.round(this.poss[0]); out.teams[1].poss = Math.round(this.poss[1]);
     return out;
   }

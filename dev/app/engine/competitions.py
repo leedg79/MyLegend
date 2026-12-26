@@ -243,7 +243,7 @@ def simulate_fixture(f,c=None,tier=2,item_effects=None):
             pool=[(ident,positions.split(','),dict(zip(FIELDS,attrs)),player_name) for ident,player_name,_,_,t,positions,attrs in roster(club) if t==('youth','reserve','first')[tier]]
             return b2.pick_bench(pool,[r[0] for r in rows])
         own_rows=lineup_details(c.social_club_id,tier,formation);opp_rows=lineup_details(opp,tier,formation)
-        pl=[b2.team_payload(own_rows,formation,name(c.social_club_id),hero=c.name,hero_call=(d.get('profile') or {}).get('call_name'),hero_attrs=hero_attrs,hero_slot=c.slot,bench=_bench(c.social_club_id,own_rows),hero_attrs32=_h32(c,item_effects)),
+        pl=[b2.team_payload(own_rows,formation,name(c.social_club_id),hero=c.name,hero_call=(c.axp.get('_h32') or {}).get('call'),hero_attrs=hero_attrs,hero_slot=c.slot,bench=_bench(c.social_club_id,own_rows),hero_attrs32=_h32(c,item_effects)),
             b2.team_payload(opp_rows,formation,name(opp),bench=_bench(opp,opp_rows))]
         payload=dict(teams=pl,formation=formation,hero_slot=c.slot,seed=key,opponent=name(opp),opponent_id=opp,team=name(c.social_club_id),team_id=c.social_club_id,home=not bool(side),date=f['date'],competition=f['competition'],minute=0,score=[0,0])
         a20={r[0]:r[2] for r in own_rows+opp_rows}
