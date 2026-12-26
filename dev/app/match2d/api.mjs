@@ -11,7 +11,7 @@ import { physique43 } from './engine/match/match43.mjs';
 import { AICoach } from './coach.mjs';
 import { choosePreset, PRESETS } from './presets.mjs';
 
-export const FLAGS = 'all,dabs,acc,dint,dmark,dpress,dpos,lead,gkabs,wshot,bdir,snap,reflex';
+export const FLAGS = 'all,dabs,acc,dint,dmark,dpress,dpos,lead,gkabs,wshot,bdir,snap,reflex,gkup,swr';
 export const DT = 0.05;
 const INJ_FOUL = 0.025;                 // 파울 한 번당 피해 선수의 부상 확률
 export const HALF = 45 * 60;            // 한 하프 = 시계 45분
@@ -104,6 +104,7 @@ export class Match2D {
     if (r.defenseRole) z.defenseRole = r.defenseRole;
     z.traits = { ...(r.traits ?? {}) };
     z.baseTraits = { ...z.traits };
+    z.pm = ['dlp', 'bpd', 'regista', 'ap', 'roaming'].includes(person.role);
     if (person.hero) z.isHero = true;
   }
 

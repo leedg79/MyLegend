@@ -17,7 +17,7 @@ export const speedRule=dist=>clamp(P.tactics.speedRule.base+P.tactics.speedRule.
 const behindBall=(p,o,side)=>o&&local(p,side).x>local(o,side).x+3;
 export function keeperSpot(src,side){const u=local(src,side),adv=clamp(3+u.x*.065,3,9),y=34+(u.y-34)*adv/Math.max(u.x,adv);return point(adv,clamp(y,30.3,37.7),side);}
 export class Tactical48{
- plan(m){const F=m.f46??{},F7=m.f47??{};const o=m.owner,b=m.ball,holder=o??m.p.find(p=>p.id===m.intent?.receiver),team=holder?.team??m.p.find(p=>p.id===b.last)?.team??0,source=o??(holder?m.intent?.q??b:b);
+ plan(m){const F=m.f46??{},F7=m.f47??{};const o=m.owner,b=m.ball,holder=o??m.p.find(p=>p.id===m.intent?.receiver),team=holder?.team??m.p.find(p=>p.id===b.last)?.team??0,source0=o??(holder?m.intent?.q??b:b);const gkUp=!!(m.f48?.gkup&&o&&o.role==='GK'),source=gkUp?point(P.gkup.x,local(o,o.team).y,o.team):source0;
   const key=o?.id??'-';
   if(m.t<(m.planAt??0)&&m.planTeam===team&&m.planOwner41===key)return;m.planAt=m.t+(m.f48?.defr?P.defr.plan:m.f48?.reflex?P.reflex.plan:.5);m.planTeam=team;m.planOwner41=key;
   if(o&&m.phaseTeam!==team){m.phaseTeam=team;m.phaseStart=m.t;m.phaseX=local(o,team).x;m.counter=true;}

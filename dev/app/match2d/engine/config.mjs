@@ -99,7 +99,7 @@ P.dmark={lag:.3,lead:.15}; // dmark: marker target uses opponent position lagged
 P.dpos={amp:.6,lowK:2.4,pull:.25}; // dpos: low positioning = wandering target error (amp m per 25 pts); high = pulls y toward ball-goal line
 P.dabs={ref:75,gain:1,posGain:2.5,markGain:2,reactK:2}; // dabs: defence attributes use an absolute reference (75) instead of the opponent's, differences x gain; positioning x posGain, marking x markGain, ball-observation delay deviation from 75 x reactK (applies to dint/dmark/dpress/dpos)
 P.shotShare={k0:.2,k:.6}; // shot-hogging damper (only when the host sets m.shotN): value x 1/(1+k*(own shots-2-k0*team shots))
-P.acc={k:.4,min:.3,max:1.6,paceK:.8}; // acc: tau = .9*(1-k*(acceleration-75)/25) (75 = unchanged .9 s, 100 -> x.4, 50 -> x1.6); pace deviation from 75 x paceK
+P.acc={k:.3,min:.3,max:1.6,paceK:.8}; // acc: tau = .9*(1-k*(acceleration-75)/25) (75 = unchanged .9 s, 100 -> x.4, 50 -> x1.6); pace deviation from 75 x paceK
 P.gkabs={k:.6}; // gkabs: keeper reach x clamp(1+k*(mean(reflexes,diving,gkPositioning)-75)/50,.6,1.4), absolute (no opponent comparison)
 P.wshot={k:1,min:.25}; // wshot: shot-attempt xG threshold x max(min,1-k*(75-shooter shooting skill)/50) (weaker shooters attempt lower-probability shots)
 P.dint={k:.005}; // dint: interception scales the defender ball-touch range (reach 1.15 m and foot-action reach) by 1+(int-75)*k (min .6x)
@@ -141,6 +141,8 @@ P.lift={lead:.6,leadMax:8,stepK:8,catchGap:2,catchSpeed:7,m:10,from:35,ramp:25,c
 P.sprint={scanFree:.15,len:18,half:7,margin:4,stop:14,etaK:.9,etaPlus:.5};
 // reflex: multipliers for physical, immediate reactions only (ball-observation delay, trap/control settle time, body-turn time, team plan interval s); shot/pass/dribble deliberation (scan) is unchanged
 P.reflex={obs:.8,ctrl:.85,turn:.8,plan:1}; // 2D game: mild (obs/ctrl/turn x.8-.85, plan interval unchanged)
+P.swr={dy:25,sure:.97}; // swr: cross-field switch pass (|dy|>dy, not a cross) only for playmaker roles (p.pm); everyone else only when success >= sure
+P.gkup={x:46}; // gkup: while the keeper holds the ball the whole team shapes itself as if the ball were at this local x (pushes up)
 P.bdir={k:7}; // bdir: ball-in-front direction of the carrier follows the running direction with a low-pass (rate k/s), no snapping
 // space: free-space position search (clearance from defenders saturates at sat m, less needed when the defender faces away; 6-8 m from the holder and team-mates; threat value weight wOpt outside the final third)
 P.space={sat:8,back:.35,k:.006,holderMin:6,runAhead:8,kh:.008,laneSat:3,kl:.002,mateMin:6,km:.004,thirdX:70,wOpt:.5};
@@ -289,6 +291,8 @@ export const FLAGS={
  sep:{on:false,domain:'tactics',desc:'minimum 4 m separation between team-mates (magnet-like personal space) incl. the ball holder'},
  spread:{on:false,domain:'tactics',desc:'attack support targets keep a minimum distance from the ball holder (anti-crowding)'},
  psup:{on:false,domain:'tactics',desc:'designated pass options (back/central) move to playable spots'},
+ swr:{on:false,domain:'decision',desc:'switch of play only by playmaker roles; others only when certain'},
+ gkup:{on:false,domain:'tactics',desc:'keeper holds the ball: team pushes up (shape computed from a forward reference point)'},
  bdir:{on:false,domain:'execution',desc:'smooth ball position in front of the carrier (no jitter on direction changes)'},
  cinr:{on:false,domain:'decision',desc:'carry inertia: turning away from the running direction costs'},
  ndp:{on:false,domain:'decision',desc:'new decision engine: every estimated pass/take-on success is multiplied by 1-penalty (0.2)'},
