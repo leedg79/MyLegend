@@ -902,6 +902,24 @@ def new_career_state(body):
                 raise ValueError('능력치 값 오류')
         free_mode = chosen != default
         attributes = chosen
+    a32 = body.get('attrs32')
+    if isinstance(a32, dict) and a32:
+        # 32능력치 직접 입력: 20능력치는 환산값으로 두고, 성장은 32능력치로 이어간다
+        import hero32 as _h32
+        seed = 'hero-' + str(body.get('seed', ''))[:16]
+        default = role_profile(seed, [group1, group2], START_OVR)
+        d32 = _h32.from20(default)
+        chosen32 = {}
+        for k in d32:
+            try:
+                chosen32[k] = float(max(1, min(99, int(round(float(a32.get(k, d32[k])))))))
+            except (TypeError, ValueError):
+                raise ValueError('능력치 값 오류')
+        free_mode = any(round(chosen32[k]) != round(d32[k]) for k in d32)
+        attributes = {k: max(1, min(99, int(round(v)))) for k, v in _h32.to20(chosen32).items()}
+        hero_a32 = chosen32
+    else:
+        hero_a32 = None
     club_country = LEAGUE_COUNTRY[club['league'][:3]]
     story_mode = story_rt.check_new(body, club_id)
 
@@ -914,13 +932,18 @@ def new_career_state(body):
     economy_save(s, economy_state(s))
     c.update_social(s)
 
+    if hero_a32 is not None:
+        c.axp['_h32'] = dict(attrs=hero_a32, axp={k: 0. for k in hero_a32 if k not in ('weakFoot', 'leadership')})
     d = dict(career=asdict(c), season_start=c.attributes.copy(), tp_gains={}, last=None)
+    if hero_a32 is not None:
+        d['season_start32'] = dict(hero_a32)
     refresh_scouting(d, c)
     cm.tick(d, c)
     comp.advance(d, c, 0, False, c.social_state().date)
     d['profile'] = dict(hero_id=hero_id, nation=nation, birthday=birthday, height=height, weight=weight,
                         foot_right=foot_r, foot_left=foot_l, pos1=pos1, pos2=pos2,
-                        start_club=club_id, schema=23, free_mode=free_mode)
+                        start_club=club_id, schema=23, free_mode=free_mode,
+                        call_name=str(body.get('call_name') or '').strip()[:8] or None)
     _ovr_mark(d)
     _ensure_rel(d)
     migrate(d)
@@ -943,10 +966,17 @@ def preview(query):
     group1, _ = POSITIONS[pos1]
     default = role_profile('hero-' + q.get('seed', '')[:16], [group1, POSITIONS[pos2][0]], START_OVR)
     attrs = default
-    if q.get('attrs'):
+    import hero32 as _h32
+    d32 = {k: int(round(v)) for k, v in _h32.from20(default).items()}
+    a32 = dict(d32)
+    if q.get('attrs32'):
+        raw32 = json.loads(q['attrs32'])
+        a32 = {k: max(1, min(99, int(round(float(raw32.get(k, d32[k])))))) for k in d32}
+        attrs = {k: max(1, min(99, int(round(v)))) for k, v in _h32.to20({k: float(v) for k, v in a32.items()}).items()}
+    elif q.get('attrs'):
         raw = json.loads(q['attrs'])
         attrs = {k: max(1, min(99, int(round(float(raw.get(k, default[k])))))) for k in default}
-    return dict(defaults=default, attrs=attrs, ovr=round(comp_mod.role_score(attrs, group1), 2),
+    return dict(defaults32=d32, attrs32=a32, defaults=default, attrs=attrs, ovr=round(comp_mod.role_score(attrs, group1), 2),
                 default_ovr=round(comp_mod.role_score(default, group1), 2), areas=npc_market.hero_areas(attrs))
 
 

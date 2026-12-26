@@ -293,6 +293,11 @@ function leadersBox() {
 function attributes() {
   const p = data.player, pf = data.profile || {}, sc = data.scouting?.club || {};
   const pos = [pf.pos1, pf.pos2 && pf.pos2 !== pf.pos1 ? pf.pos2 : null].filter(Boolean).join(' / ') || p.role;
+  const h32 = data.hero32;
+  const cols32 = h32 ? Object.entries(h32).map(([g, rows]) => `<section class="panel col attrs a32"><h2 class="attribute-heading"><span>${esc(g)}</span><small>${rows.length} 항목</small></h2><div class="attribute-rows">${rows.map(r => {
+    const start = Math.max(0, Math.min(100, r.start)), growth = Math.max(0, Math.min(100 - start, r.base - r.start));
+    return `<div class="arow"><span class="alabel">${esc(r.label)}</span><b class="aval">${r.base}${r.base > r.start ? `<em class="bonus up">+${r.base - r.start}</em>` : ''}</b><span class="abar"><i class="seg-start" style="width:${start}%"></i><i class="seg-grow" style="width:${growth}%"></i></span></div>`;
+  }).join('')}</div></section>`).join('') : null;
   const cols = Object.entries(p.groups).map(([g, rows]) => `<section class="panel col attrs"><h2 class="attribute-heading"><span>${esc(g)}</span><small>${rows.length} 항목</small></h2><div class="attribute-rows">${rows.map(r => {
     const start = Math.max(0, Math.min(100, r.season_start));
     const growth = Math.max(0, Math.min(100 - start, r.base - r.season_start));
@@ -307,7 +312,7 @@ function attributes() {
     <div class="radar-box">${radar(data.hero_areas || {}, sc.areas || {}, 230)}</div>
     <div class="ah-chips">${heroStatusChips()}${skillChips()}</div>
     <p class="muted tiny"><span class="legend"><i class="seg-start"></i>시즌 시작 <i class="seg-grow"></i>성장</span> <em class="bonus up">+n</em> 보너스</p></section>`;
-  return `<div class="dash four studio-attributes">${card}${cols}</div>`;
+  return `<div class="dash four studio-attributes">${card}${cols32 || cols}</div>`;
 }
 function heroStatusChips() {
   const h = data.hero_sys || {};

@@ -129,6 +129,7 @@ window.legendStart = (function () {
       <div class="create-grid">
         <section class="panel">
           <label class="row">이름<input name="name" maxlength="24" required placeholder="선수 이름" autocomplete="off"></label>
+          <label class="row">콜네임<input name="call_name" maxlength="8" placeholder="경기 화면 표시(비우면 이름)" autocomplete="off"></label>
           <label class="row">국적<select name="nation">${options.nations.map(n => `<option ${n === '대한민국' ? 'selected' : ''}>${e(n)}</option>`).join('')}</select></label>
           <div class="row">생일<span class="inline"><b>${options.birth_year}년</b><select name="month">${days.slice(0, 12).map(m => `<option value="${m}" ${m === 7 ? 'selected' : ''}>${m}월</option>`).join('')}</select><select name="day">${days.map(d => `<option value="${d}">${d}일</option>`).join('')}</select></span></div>
           <label class="row">키<span class="inline"><input type="range" name="height" min="155" max="205" value="178" oninput="this.nextElementSibling.textContent=this.value+'cm'"><b>178cm</b></span></label>
@@ -183,9 +184,9 @@ window.legendStart = (function () {
   // ---------------------------------------------------------- 능력치 자유 입력 (2단계)
   let formSeed = '', attrState = null, previewTimer = null;
   const ATTR_GROUPS = {
-    기술: [['touch', '퍼스트터치'], ['dribble', '드리블'], ['kick', '킥 테크닉'], ['shooting', '슈팅'], ['heading', '헤딩'], ['tackle', '태클'], ['step', '스텝']],
-    정신: [['vision', '시야'], ['decisions', '판단력'], ['concentration', '집중력'], ['composure', '침착성'], ['creativity', '창의성'], ['leadership', '리더십']],
-    신체: [['pace', '주력'], ['acceleration', '가속력'], ['agility', '민첩성'], ['strength', '힘'], ['stamina', '지구력'], ['recovery', '회복력'], ['jump', '탄력']],
+    기술: [['finishing', '골 결정력'], ['longShots', '중거리 슛'], ['heading', '헤딩'], ['dribbling', '드리블'], ['firstTouch', '퍼스트터치'], ['technique', '테크닉'], ['passing', '패스'], ['longPass', '롱패스'], ['crossing', '크로스'], ['tackling', '태클'], ['marking', '마킹'], ['interception', '인터셉트']],
+    정신: [['offBall', '오프더볼'], ['positioning', '위치선정'], ['anticipation', '예측력'], ['vision', '시야'], ['judgment', '판단력'], ['composure', '침착성'], ['creativity', '창의성'], ['pressing', '압박'], ['determination', '투지'], ['patience', '인내심'], ['leadership', '리더십']],
+    '신체·기타': [['speed', '주력'], ['accel', '가속력'], ['agility', '민첩성'], ['stamina', '지구력'], ['strength', '힘'], ['balance', '밸런스'], ['jump', '점프'], ['reaction', '반응속도'], ['weakFoot', '약발']],
   };
   function positions() {
     const f = new FormData(document.querySelector('.create'));
@@ -205,7 +206,7 @@ window.legendStart = (function () {
     const pos = positions().join('/');
     if (!attrState || attrState.pos !== pos) {
       const pv = await legendApi(`preview?pos1=${pos.split('/')[0]}&pos2=${pos.split('/')[1]}&seed=${formSeed}`);
-      attrState = { pos, defaults: pv.defaults, attrs: { ...pv.defaults }, pv };
+      attrState = { pos, defaults: pv.defaults32, attrs: { ...pv.defaults32 }, pv };
     }
     renderAttrStep();
     step(2);
@@ -218,12 +219,12 @@ window.legendStart = (function () {
         <input type="number" min="1" max="99" value="${v}" data-k="${k}" onchange="legendStart.setAttr('${k}',this.value)">
         <button type="button" onclick="legendStart.bump('${k}',1)">+</button><small class="${v > d ? 'up' : v < d ? 'down' : ''}">${v !== d ? (v > d ? '+' : '') + (v - d) : ''}</small></div>`;
     }).join('')}</section>`;
-    el.innerHTML = `<div class="attr-grid">${Object.entries(ATTR_GROUPS).map(col).join('')}
+    el.innerHTML = `<div class="attr-grid a32">${Object.entries(ATTR_GROUPS).map(col).join('')}
       <section class="panel attr-prev"><h2>미리보기</h2>
         <div class="prev-ovr">OVR <b>${st.pv.ovr.toFixed(1)}</b> <small class="muted">기본 ${st.pv.default_ovr.toFixed(1)}</small></div>
         <div class="radar-box">${typeof radar === 'function' ? radar(st.pv.areas, {}, 170) : ''}</div>
         <div class="actions col-actions"><button type="button" onclick="legendStart.allAttr(5)">전체 +5</button><button type="button" onclick="legendStart.allAttr(-5)">전체 −5</button><button type="button" onclick="legendStart.resetAttr()">되돌리기</button></div>
-        <p class="muted small">기본값은 포지션에 맞춘 OVR 58 수준입니다. 하나라도 바꾸면 ‘자유 모드’로 기록됩니다.</p></section></div>`;
+        <p class="muted small">32개 능력치는 포지션에 맞춘 OVR 58 수준에서 시작합니다. 하나라도 바꾸면 ‘자유 모드’로 기록됩니다.</p></section></div>`;
     const changed = Object.keys(st.defaults).some(k => st.attrs[k] !== st.defaults[k]);
     document.querySelector('.create .free-tag').hidden = !changed;
   }
@@ -239,7 +240,7 @@ window.legendStart = (function () {
     clearTimeout(previewTimer);
     previewTimer = setTimeout(async () => {
       const [p1, p2] = attrState.pos.split('/');
-      attrState.pv = await legendApi(`preview?pos1=${p1}&pos2=${p2}&seed=${formSeed}&attrs=${encodeURIComponent(JSON.stringify(attrState.attrs))}`);
+      attrState.pv = await legendApi(`preview?pos1=${p1}&pos2=${p2}&seed=${formSeed}&attrs32=${encodeURIComponent(JSON.stringify(attrState.attrs))}`);
       renderAttrStep();
     }, 180);
   }
@@ -250,11 +251,11 @@ window.legendStart = (function () {
     const month = Number(f.get('month')), day = Number(f.get('day'));
     if (day > new Date(2002, month, 0).getDate()) return alert('없는 날짜입니다.');
     const body = {
-      name: f.get('name').trim(), nation: f.get('nation'), birthday: `2002-${pad(month)}-${pad(day)}`,
+      name: f.get('name').trim(), call_name: (f.get('call_name') || '').trim(), nation: f.get('nation'), birthday: `2002-${pad(month)}-${pad(day)}`,
       height: Number(f.get('height')), weight: Number(f.get('weight')),
       foot_right: Number(f.get('foot_right')), foot_left: Number(f.get('foot_left')),
       pos1: f.get('pos1'), pos2: f.get('pos2') || null, club: f.get('club'),
-      seed: formSeed, attrs: attrState?.attrs,
+      seed: formSeed, attrs32: attrState?.attrs,
     };
     if (f.get('story_mode')) body.story_mode = f.get('story_mode');
     if (!body.name) return alert('이름을 입력하세요.');

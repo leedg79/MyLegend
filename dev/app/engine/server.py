@@ -50,12 +50,15 @@ def view(d, light=False):
         rec['national']={k:summary([r['stats'] for r in c.history if category(r)==k]) for k in ('NT','U23')}
         rec['callups']=d.get('national_callups',{})
         rec['matches']=[dict(r) for r in c.history]
+    from hero32 import view32
+    h32=view32(c,d.get('season_start32'))
     social=sw.public(d,c.social_state(),c.week)
     relationships=relationship_view(c)
     for r in relationships:r.update({k:social["people"][r["id"]][k] for k in ("respect","conflict")})
     view = dict(life_world=lw.public(d,c),media_world=mw.public(d),social_world=social,reward_growth=rg.public(d,c),skill_progress=sp.public(d),career_market=cm.public(d,c),scouting=scouting_view(d,c),player=p,relationships=relationships,assets=asset_view(c),week=c.week,season=c.season,date=c.social_state().day,last=d['last'],club=cm.clubs()[c.social_club_id]['name'],weekly_history=[{k:w[k] for k in ('week','sessions','minutes','score','gains')} for w in c.weekly_history[-12:]])
     if not light:
         view.update(competitions=comp.public(d,c), records=rec)
+    view['hero32']=h32
     return view
 
 def mutate(d,action,b):
@@ -96,7 +99,7 @@ def mutate(d,action,b):
         s=c.social_state();sw.weekly(d,s,c.week,len(types),sum(1 for m in matches if m.get('minutes',0)>0),c.growth_seed,career=c);c.update_social(s)
         mw.advance(d,c,matches)
         year=comp.year_for(c.social_state().date);c.season=f'{year}/{(year+1)%100:02d}'
-        if year!=old_season:d['season_start']=c.attributes.copy();d['tp_gains']={}
+        if year!=old_season:d['season_start']=c.attributes.copy();d['tp_gains']={};d['season_start32']=__import__('hero32').attrs32(c)
     elif action=='training_plan':
         import training_plan as tplan
         tplan.plan_state(d)['extras']=tplan.validate_extras(b.get('extras'))

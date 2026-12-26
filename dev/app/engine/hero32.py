@@ -97,3 +97,23 @@ def override(c, g, potential, talent, minutes_list, tier_level):
     g = dict(g)
     g.update(attributes=out, gains=gains20, gains32=gains, axp={k: 0. for k in c.axp if k != '_h32'} | {'_h32': st})
     return g
+
+
+LABEL32 = dict(
+    기술=[('finishing', '골 결정력'), ('longShots', '중거리 슛'), ('heading', '헤딩'), ('dribbling', '드리블'), ('firstTouch', '퍼스트터치'), ('technique', '테크닉'),
+        ('passing', '패스'), ('longPass', '롱패스'), ('crossing', '크로스'), ('tackling', '태클'), ('marking', '마킹'), ('interception', '인터셉트')],
+    정신=[('offBall', '오프더볼'), ('positioning', '위치선정'), ('anticipation', '예측력'), ('vision', '시야'), ('judgment', '판단력'), ('composure', '침착성'),
+        ('creativity', '창의성'), ('pressing', '압박'), ('determination', '투지'), ('patience', '인내심'), ('leadership', '리더십')],
+    신체=[('speed', '주력'), ('accel', '가속력'), ('agility', '민첩성'), ('stamina', '지구력'), ('strength', '힘'), ('balance', '밸런스'), ('jump', '점프'), ('reaction', '반응속도'), ('weakFoot', '약발')])
+
+
+def view32(c, start=None):
+    """능력치 화면용 32능력치. start: 시즌 시작 시점 값(없으면 현재값)."""
+    a = attrs32(c)
+    st = c.axp.get('_h32') or {}
+    ax = st.get('axp', {})
+    out = {}
+    for g, rows in LABEL32.items():
+        out[g] = [dict(key=k, label=l, base=int(round(a.get(k, 0))), start=int(round((start or {}).get(k, a.get(k, 0)))),
+                       axp=round(ax.get(k, 0.), 1), axp_threshold=round(threshold(a.get(k, 0)), 1) if k in FIELDS32 else None) for k, l in rows]
+    return out

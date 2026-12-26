@@ -53,6 +53,10 @@
     const fam = h.familiarity != null ? Math.round(h.familiarity * 100) : null;
     const foot = pf.foot_right ? `오른발 ${pf.foot_right} · 왼발 ${pf.foot_left}` : '—';
     const value = data.scouting?.market?.value;
+    const cols32 = data.hero32 ? Object.entries(data.hero32).map(([g, rows]) => `<section class="fm-col"><h3>${esc(g)}</h3>${rows.map(r => {
+      const start = Math.max(0, Math.min(100, r.start)), grow = Math.max(0, Math.min(100 - start, r.base - r.start));
+      return `<button class="fm-row" onclick="popup32('${r.key}')"><span class="fm-label">${esc(r.label)}</span><b class="fm-val ${tone(r.base)}">${r.base}</b><span class="fm-bar"><i class="seg-start" style="width:${start}%"></i><i class="seg-grow" style="width:${grow}%"></i></span></button>`;
+    }).join('')}</section>`).join('') : null;
     const cols = Object.entries(p.groups).map(([g, rows]) => `<section class="fm-col"><h3>${esc(g)}</h3>${rows.map(r => {
       const start = Math.max(0, Math.min(100, r.season_start)), grow = Math.max(0, Math.min(100 - start, r.base - r.season_start));
       return `<button class="fm-row" onclick="tpPopup('${r.key}')"><span class="fm-label">${esc(r.label)}</span><b class="fm-val ${tone(r.base)}">${r.base}${r.item_effect ? `<em class="bonus ${r.item_effect > 0 ? 'up' : 'down'}">${r.item_effect > 0 ? '+' : ''}${r.item_effect}</em>` : ''}</b><span class="fm-bar"><i class="seg-start" style="width:${start}%"></i><i class="seg-grow" style="width:${grow}%"></i></span></button>`;
@@ -68,7 +72,7 @@
           <dt>주발</dt><dd>${foot}</dd><dt>가치</dt><dd>${value != null ? euro(value) : '—'}</dd>
         </dl>
       </section>
-      <section class="panel fm-attrs">${cols}<p class="fm-legend muted tiny"><span><i class="seg-start"></i>시즌 시작</span><span><i class="seg-grow"></i>이번 시즌 성장</span><span>숫자를 누르면 TP 투자</span></p></section>
+      <section class="panel fm-attrs${cols32 ? ' a32' : ''}">${cols32 || cols}<p class="fm-legend muted tiny"><span><i class="seg-start"></i>시즌 시작</span><span><i class="seg-grow"></i>이번 시즌 성장</span><span>${cols32 ? '항목을 누르면 성장 진행도' : '숫자를 누르면 TP 투자'}</span></p></section>
       <section class="panel fm-side">
         <div class="fm-ovr"><b>${p.ovr}</b><div><small>OVERALL</small><span>${data.ovr_exact != null ? data.ovr_exact.toFixed(1) : ''}</span></div><div class="fm-tp"><small>TP</small><b class="gold">${p.points.TP}</b></div></div>
         <div class="fm-side-grid"><div class="radar-box">${radar(data.hero_areas || {}, sc.areas || {}, 150)}</div>${pitch(posList.length ? posList : [p.role])}</div>
@@ -76,6 +80,13 @@
         ${typeof skillChips === 'function' ? skillChips() : ''}
       </section></div>`;
   }
+  window.popup32 = key => {
+    const r = Object.values(data.hero32).flat().find(x => x.key === key);
+    dialog(`<h2>${esc(r.label)} ${r.base}</h2>
+      <div class="chips"><span>시즌 시작 <b>${r.start}</b></span><span>이번 시즌 성장 <b>+${r.base - r.start}</b></span></div>
+      ${r.axp_threshold != null ? `<p>성장 진행도 ${fmt(r.axp)} / ${fmt(r.axp_threshold)}</p>` : '<p class="muted">훈련·경기로 직접 오르지 않는 항목입니다.</p>'}
+      <p class="muted small">TP 투자는 32능력치 기준으로 준비 중입니다.</p>`);
+  };
   SCREENS.선수.능력치 = fmAttributes;
 })();
 
