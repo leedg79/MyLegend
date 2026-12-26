@@ -12,7 +12,7 @@
  const fmt = m => Math.floor(m) + '′';
 
  window.legendMatch2D = payload => new Promise((resolve, reject) => {
-  const worker = new Worker('app/match2d/worker.mjs?v=m2d3', { type: 'module' });
+  const worker = new Worker('app/match2d/worker.mjs?v=m2d4', { type: 'module' });
   const S = {
    frames: [], t0: null, playT: 0, speed: 1, mode: 'all', paused: false, ended: false, summary: null,
    people: [], ev: [], log: [], snaps: [], emitted: 0, h2t: null, instr: { shot: 3, dribble: 3, passRisk: 3, cross: 3, tackle: 3, press: 3 },
@@ -112,16 +112,16 @@
   // 화면 가운데 큰 자막: [큰글자, 작은글자, 크기(1~4), 멈춤 ms]
   function caption(e) {
    const tm = team(e.team ?? teamOf(e.id)).name;
-   if (e.type === 'goal') return ['골!', (e.own ? '자책골 ' : '') + nameOf(e.id) + ' (' + tm + ')' + (e.assist ? ' · 도움 ' + nameOf(e.assist) : '') + '  ' + e.score.join(' : '), 4, 2400];
-   if (e.type === 'shot') return e.onTarget ? ['유효슈팅', nameOf(e.id) + ' · ' + tm, 3, 1200] : ['슈팅', nameOf(e.id) + ' · ' + tm, 2, 1000];
-   if (e.type === 'save') return ['선방!', nameOf(e.id) + ' · ' + tm, 3, 1100];
-   if (e.type === 'card') return [e.kind === 'red' ? '퇴장' : '경고', e.call + ' · ' + tm, 3, 1400];
-   if (e.type === 'injury') return ['부상', e.call + ' · ' + tm, 2, 1200];
+   if (e.type === 'goal') return ['골!', (e.own ? '자책골 ' : '') + nameOf(e.id) + ' (' + tm + ')' + (e.assist ? ' · 도움 ' + nameOf(e.assist) : '') + '  ' + e.score.join(' : '), 4, 1800];
+   if (e.type === 'shot') return e.onTarget ? ['유효슈팅', nameOf(e.id) + ' · ' + tm, 3, 900] : ['슈팅', nameOf(e.id) + ' · ' + tm, 2, 700];
+   if (e.type === 'save') return ['선방!', nameOf(e.id) + ' · ' + tm, 3, 900];
+   if (e.type === 'card') return [e.kind === 'red' ? '퇴장' : '경고', e.call + ' · ' + tm, 3, 1100];
+   if (e.type === 'injury') return ['부상', e.call + ' · ' + tm, 2, 900];
    if (e.type === 'halftime') return ['전반 종료', e.score.join(' : '), 3, 1600];
    if (e.type === 'fulltime') return ['경기 종료', e.score.join(' : '), 4, 1600];
    if (e.type === 'restart') {
     const k = e.kind, who = tm + ' · ' + nameOf(e.id);
-    return k === 'kickoff' ? ['킥오프', tm, 2, 1000] : k === 'penalty' ? ['페널티킥', who, 3, 1400] : k === 'corner' ? ['코너킥', who, 2, 1000] : k === 'freeKick' ? ['프리킥', who, 2, 1000] : k === 'goalKick' ? ['골킥', who, 1, 800] : ['스로인', who, 1, 800];
+    return k === 'kickoff' ? ['킥오프', tm, 2, 700] : k === 'penalty' ? ['페널티킥', who, 3, 1000] : k === 'corner' ? ['코너킥', who, 2, 700] : k === 'freeKick' ? ['프리킥', who, 2, 700] : k === 'goalKick' ? ['골킥', who, 1, 600] : ['스로인', who, 1, 600];
    }
    return null;
   }
@@ -141,13 +141,13 @@
      const pm = peopleMeta.find(p => p.id === e.id); if (pm) { pm.off = true; pm.offT = e.t; pm.offKind = e.type === 'card' ? 'red' : 'inj'; renderSides(); }
     }
     if (e.type === 'card' && e.kind === 'yellow') { const pm = peopleMeta.find(p => p.id === e.id); if (pm) { pm.yel = true; renderSides(); } }
-    if (S.mode !== 'text' && !S.analysis && level(e) >= thr() && e.t >= S.playT - 3) { const c = caption(e); if (c && (!S.capNew || c[2] >= S.capNew[2])) S.capNew = c; }
+    if (S.mode !== 'text' && !S.analysis && level(e) >= thr() && e.t >= S.playT - 3) { const c = caption(e); if (c && c[2] < 3 && !(e.type === 'restart' && e.kind === 'kickoff') && S.lastCapT != null && e.t - S.lastCapT < 30 && e.t >= S.lastCapT) { /* 30초 이내 연속 하위 이벤트는 자막 생략 */ } else if (c && (!S.capNew || c[2] >= S.capNew[2])) { S.capNew = c; S.capT = e.t; } }
     if (level(e) < (S.mode === 'text' ? 2 : 1)) continue;
     const c = comm(e); if (!c) continue;
     S.lines.push([fmt(e.minute ?? 0), c[0], c[1]]);
     if (S.lines.length > 40) S.lines.shift();
    }
-   if (S.capNew) { showCap(S.capNew); S.capNew = null; }
+   if (S.capNew) { showCap(S.capNew); S.lastCapT = S.capT; S.capNew = null; }
    const box = $('.m2d-comm'), last = S.lines.slice(-3);
    box.innerHTML = last.map(l => `<div class="${l[2]}"><small>${l[0]}</small> ${esc(l[1])}</div>`).join('') || '<div><small>0′</small> 경기 시작</div>';
    const tx = $('.m2d-text');
@@ -161,7 +161,8 @@
    const nxt = S.ev.find(e => e.t > S.playT + 0.5 && level(e) >= th);
    const H = head();
    if (nxt) {
-    if (nxt.t - S.playT > 72) S.playT = Math.min(nxt.t - 60, H - 1);
+    const pre = nxt.type === 'restart' && nxt.kind === 'kickoff' ? 5 : 60;
+    if (nxt.t - S.playT > pre + 12) S.playT = Math.min(nxt.t - pre, H - 1);
    } else if (!S.summary) S.playT = Math.max(S.playT, H - 1);
    else if (S.playT < S.summary.minutes * 60 - 1) S.playT = Math.max(S.playT, H);
   }
@@ -188,7 +189,7 @@
    drawPitch(c, W, H);
    const sx = W / 105, sy = H / 68;
    if (!S.frames.length) return;
-   const idx = Math.max(0, Math.min(S.frames.length - 1, Math.floor((S.playT - S.t0) * 10)));
+   const idx = Math.max(0, Math.min(S.frames.length - 1, Math.floor((S.playT - S.t0) * 20)));
    const a = S.frames[idx], b = S.frames[Math.min(S.frames.length - 1, idx + 1)];
    const w = b[0] > a[0] ? Math.max(0, Math.min(1, (S.playT - a[0]) / (b[0] - a[0]))) : 0;
    const L = (i) => a[i] + (b[i] - a[i]) * w;
