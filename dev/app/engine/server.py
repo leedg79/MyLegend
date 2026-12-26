@@ -52,6 +52,8 @@ def view(d, light=False):
         rec['matches']=[dict(r) for r in c.history]
     from hero32 import view32
     h32=view32(c,d.get('season_start32'))
+    for rows in h32.values():
+        for r in rows:r['tp_cost']=rg.tp_cost(r['base']) if r['key'] in __import__('hero32').FIELDS32 and r['base']<100 else None
     social=sw.public(d,c.social_state(),c.week)
     relationships=relationship_view(c)
     for r in relationships:r.update({k:social["people"][r["id"]][k] for k in ("respect","conflict")})
@@ -119,6 +121,15 @@ def mutate(d,action,b):
     elif action=='shop_buy':rg.buy(d,c,b.get('key'))
     elif action=='shop_use':rg.use(d,c,b.get('key'))
     elif action=='shop_unequip':rg.unequip(d,b.get('slot'))
+    elif action=='tp' and b.get('key') in __import__('hero32').FIELDS32:
+        import hero32 as h32
+        k=b['key'];st=h32.state(c);a=st['attrs'];v=int(round(a[k]))
+        if v>=100:raise ValueError('능력치 오류')
+        cost=rg.tp_cost(v)
+        if c.training_points<cost:raise ValueError('TP 부족')
+        old=h32.to20(a);a[k]=float(v+1);new=h32.to20(a)
+        for f in c.attributes:c.attributes[f]=max(c.attributes[f],min(100,int(round(c.attributes[f]+new[f]-old[f]))))
+        c.training_points-=cost
     elif action=='tp':
         k=b.get('key'); a=c.attributes.get(k)
         if a is None or a>=100:raise ValueError('능력치 오류')

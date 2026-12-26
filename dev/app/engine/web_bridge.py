@@ -919,7 +919,8 @@ def new_career_state(body):
         attributes = {k: max(1, min(99, int(round(v)))) for k, v in _h32.to20(chosen32).items()}
         hero_a32 = chosen32
     else:
-        hero_a32 = None
+        import hero32 as _h32
+        hero_a32 = {k: float(v) for k, v in _h32.from20(attributes).items()}
     club_country = LEAGUE_COUNTRY[club['league'][:3]]
     story_mode = story_rt.check_new(body, club_id)
 

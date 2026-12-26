@@ -85,7 +85,7 @@
     dialog(`<h2>${esc(r.label)} ${r.base}</h2>
       <div class="chips"><span>시즌 시작 <b>${r.start}</b></span><span>이번 시즌 성장 <b>+${r.base - r.start}</b></span></div>
       ${r.axp_threshold != null ? `<p>성장 진행도 ${fmt(r.axp)} / ${fmt(r.axp_threshold)}</p>` : '<p class="muted">훈련·경기로 직접 오르지 않는 항목입니다.</p>'}
-      <p class="muted small">TP 투자는 32능력치 기준으로 준비 중입니다.</p>`);
+      ${r.tp_cost == null ? '' : `<p>+1 비용 <b>${r.tp_cost} TP</b> · 보유 ${data.player.points.TP} TP</p>${data.player.points.TP >= r.tp_cost ? btn('TP로 +1', `$('modal').close();action('tp',{key:'${r.key}'})`, 'primary') : ''}`}`);
   };
   SCREENS.선수.능력치 = fmAttributes;
 })();
