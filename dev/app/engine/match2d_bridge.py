@@ -138,7 +138,7 @@ def bench_payload(bench):
     return res
 
 
-def team_payload(rows, formation, club_name, hero=None, hero_attrs=None, hero_slot=None, hero_call=None, bench=()):
+def team_payload(rows, formation, club_name, hero=None, hero_attrs=None, hero_slot=None, hero_call=None, bench=(), hero_attrs32=None):
     """rows = [(id, positions, attrs20, name)] 레이아웃 순서 11명."""
     db = db_attrs([r[0] for r in rows])
     roles = ENGINE_ROLE[formation]
@@ -154,7 +154,7 @@ def team_payload(rows, formation, club_name, hero=None, hero_attrs=None, hero_sl
         pid, _, a20, name = r
         if hero_slot is not None and i == hero_slot:
             players.append(dict(id='hero', name=names[i], callName=calls[i], hero=True, foot='right', mass=75,
-                                attrs=from20(hero_attrs, gk) if hero_attrs is not None else from20(a20, gk)))
+                                attrs=hero_attrs32 if hero_attrs32 is not None else (from20(hero_attrs, gk) if hero_attrs is not None else from20(a20, gk))))
             continue
         got = db.get(pid)
         if got and set(got[0]) >= set(AGK if gk else A32):
