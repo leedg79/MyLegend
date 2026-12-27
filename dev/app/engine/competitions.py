@@ -209,7 +209,7 @@ def simulate_fixture(f,c=None,tier=2,item_effects=None):
     if interactive and not use2d:
         rows=lineup_details(c.social_club_id,tier,formation) if all(actual) else None
         lineup=[dict(position=pos, name=(c.name if i==c.slot else rows[i][3] if rows else None), hero=i==c.slot,id=rows[i][0] if rows and i!=c.slot else None) for i,(pos,_,_) in enumerate(SHAPES[formation])]
-        coach=ms.InteractiveCoach(coach.initial,session,f["id"],name(h if side else a),lineup,formation,dict(date=f["date"], competition=f["competition"], team=name(c.social_club_id), team_id=c.social_club_id, opponent_id=h if side else a, home=not bool(side), selection="starter"))
+        coach=ms.InteractiveCoach(coach.initial,session,f["id"],name(h if side else a),lineup,formation,dict(date=f["date"], competition=f["competition"], team=name(c.social_club_id), team_id=c.social_club_id, opponent_id=h if side else a, home=not bool(side), selection="starter", opp_formation=formation, opp_lineup=([dict(position=pos,name=orows[i][3]) for i,(pos,_,_) in enumerate(SHAPES[formation])] if (orows:=lineup_details(h if side else a,tier,formation) if all(actual) else None) else [])))
         extra=dict(mode="choice",chooser=ms.LiveChoices(session,f["id"],coach,f.get("stage") not in (None,"league")))
         names=[]
         for club in (c.social_club_id,h if side else a):
@@ -349,6 +349,11 @@ def advance(d,c,tier,selected,end,item_effects=None,body_run=None):
                     if session is not None and eligible_fixture and not hero:
                         other=f['away'] if f['home']==c.social_club_id else f['home']
                         info=dict(date=f['date'],competition=f['competition'],team=name(c.social_club_id),team_id=c.social_club_id,opponent=name(other),opponent_id=other,home=f['home']==c.social_club_id,selection='absent',scripted=True)
+                        def _ll(club_):
+                            try:rows_=lineup_details(club_,tier,'433')
+                            except Exception:rows_=None
+                            return [dict(position=pos_,name=rows_[i_][3]) for i_,(pos_,_,_) in enumerate(SHAPES['433'])] if rows_ else []
+                        info.update(formation='433',lineup=_ll(c.social_club_id),opp_formation='433',opp_lineup=_ll(other))
                         session.ask('briefing',f['id'],info)
                         feed={}; token=ms.watch.set(feed)
                         flag=ms.watch_fixture.set(True)

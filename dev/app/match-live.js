@@ -3,7 +3,7 @@
  const original=window.legendApi, labels={width:'측면 활용',dribble:'과감한 돌파',cross:'크로스 중심',short_pass:'짧은 패스',shoot:'적극적인 슈팅',possession:'볼 소유 유지',defense:'수비 지원',free:'자유로운 플레이'}, actions={pass:'패스',shot:'슈팅',cross:'크로스',dribble:'드리블',carry:'볼 운반',clear:'걷어내기'}, zones=['수비 지역','중원','공격 지역','페널티 박스'], lanes=['왼쪽','중앙','오른쪽'];
  let el, fixture, stats={}, lastStats={}, lastMinute=0, seen=0, speed=2, paused=false, skipFeed=false, lastScore=[0,0], matchInfo={}, log=[], mode='normal', appliedMode='normal', choiceCancel=null, phase='preview', energy=null;
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
- function mount(){if(el)return;el=document.createElement('section');el.className='match-live';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.innerHTML='<div class="match-live-panel"><header class="ml-header"></header><div class="ml-toolbar"></div><div class="ml-grid"><aside class="ml-teamstats"></aside><aside class="ml-analysis"></aside><aside class="ml-threat"></aside><section class="ml-center"></section><aside class="ml-location"></aside><div class="ml-choice-overlay" hidden></div></div><section class="ml-fulltime-report" aria-label="경기 결과 리포트" hidden></section><footer class="ml-result-footer" hidden><span role="status" aria-live="polite"></span><button type="button" class="ml-result-toggle" hidden>중계 기록</button><button type="button" class="ml-result-next">다음으로</button></footer><div class="ml-effect" hidden></div></div>';document.body.append(el);}
+ function mount(){if(el)return;el=document.createElement('section');el.className='match-live';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.innerHTML='<div class="match-live-panel"><header class="ml-header"></header><div class="ml-toolbar"></div><div class="ml-grid"><aside class="ml-rosterL"></aside><aside class="ml-pitchbox"><svg class="ml-pitch" viewBox="0 0 105 68" preserveAspectRatio="xMidYMid meet"></svg><aside class="ml-teamstats"></aside><aside class="ml-analysis"></aside><aside class="ml-threat"></aside></aside><aside class="ml-rosterR"></aside><section class="ml-center"></section><aside class="ml-location"></aside><div class="ml-choice-overlay" hidden></div></div><section class="ml-fulltime-report" aria-label="경기 결과 리포트" hidden></section><footer class="ml-result-footer" hidden><span role="status" aria-live="polite"></span><button type="button" class="ml-result-toggle" hidden>중계 기록</button><button type="button" class="ml-result-next">다음으로</button></footer><div class="ml-effect" hidden></div></div>';document.body.append(el);}
  const get=s=>el.querySelector(s);
  function location(p){
   const active=p.kind==='choice' && p.zone!=null;
@@ -68,7 +68,7 @@
  function resetFixture(p){
   const id=p.key.split(/:(?:briefing|choice|broadcast|halftime|result):/)[0];
   if(id!==fixture){get('.ml-result-footer').hidden=true;get('.ml-result-next').onclick=null;get('.ml-result-toggle').hidden=true;get('.ml-result-toggle').onclick=null;get('.ml-fulltime-report').hidden=true;get('.ml-fulltime-report').innerHTML='';el.classList.remove('ml-final-report-view');fixture=id;stats={};lastStats={};lastMinute=0;seen=0;log=[];lastScore=[0,0];skipFeed=false;paused=false;matchInfo={};mode=appliedMode='normal';phase='preview';energy=null;choiceCancel=null;}
-  matchInfo={...matchInfo,...Object.fromEntries(Object.entries(p).filter(([k,v])=>['team','opponent','team_id','opponent_id','selection','lineup','scripted','date','competition','home'].includes(k)&&v!=null))};
+  matchInfo={...matchInfo,...Object.fromEntries(Object.entries(p).filter(([k,v])=>['team','opponent','team_id','opponent_id','selection','lineup','scripted','date','competition','home','formation','opp_lineup','opp_formation'].includes(k)&&v!=null))};
  }
  function header(minute,score,state='경기 진행'){
   lastMinute=Math.min(90,Math.floor(minute||0));lastScore=score||lastScore;
@@ -98,6 +98,22 @@
   phase='kickoff';el.classList.add('ml-report-view');el.classList.add('ml-kickoff-view');
   get('.ml-center').innerHTML='<div class="ml-kickoff"><img src="app/sns/stadium.webp" alt="축구 경기장"><div class="ml-kickoff-caption"><p class="ml-report-meta">'+esc(p.date||'')+' · '+esc(typeof compName==='function'?compName(p.competition||''):p.competition||'')+'</p><div class="ml-kickoff-score"><span>'+teamLogo(matchInfo.team||'우리 팀',matchInfo.team_id)+'</span><strong>0 : 0</strong><span>'+teamLogo(matchInfo.opponent||'상대 팀',matchInfo.opponent_id)+'</span></div><h2>경기 시작 준비 중</h2><p>선수들이 그라운드에 입장합니다.</p><div class="ml-loading" role="status" aria-label="경기 계산 중"></div></div></div>';
  }
+ // ---- 라이브 화면: 양쪽 명단 + 어두운 피치(포메이션)와 오버레이 ----
+ const FPOS={GK:[.05,.5],LB:[.2,.86],LWB:[.24,.88],CB:[.18,.5],RB:[.2,.14],RWB:[.24,.12],DM:[.34,.5],CDM:[.34,.5],CM:[.46,.5],LM:[.52,.86],RM:[.52,.14],AM:[.58,.5],CAM:[.58,.5],LW:[.68,.86],RW:[.68,.14],ST:[.78,.5],CF:[.78,.5],SS:[.7,.5]};
+ const spreadY={CB:[.34,.66],CM:[.28,.72],DM:[.36,.64],ST:[.36,.64],AM:[.3,.7]};
+ function shape(lineup){
+  const cnt={},idx={};(lineup||[]).forEach(x=>cnt[x.position]=(cnt[x.position]||0)+1);
+  return (lineup||[]).map(x=>{const b=FPOS[x.position]||[.45,.5];let y=b[1];const n=cnt[x.position];if(n>1){const [lo,hi]=spreadY[x.position]||[.3,.7],i=idx[x.position]=(idx[x.position]??-1)+1;y=n===1?.5:lo+(hi-lo)*i/(n-1);}return {...x,fx:b[0],fy:y};});
+ }
+ function renderRosters(){
+  const own=matchInfo.lineup||[],opp=matchInfo.opp_lineup||[];
+  const list=(rows,name,cls)=>`<h3>${teamLogo(name||'',cls==='r'?matchInfo.opponent_id:matchInfo.team_id)}</h3><small>${esc((cls==='r'?matchInfo.opp_formation:matchInfo.formation)||'')}</small>`+(rows.length?rows.map(x=>`<div class="ml-ros${x.hero?' ml-hero':''}"><span>${esc(x.position||'')}</span>${esc(x.name||'—')}</div>`).join(''):'<p class="ml-none">명단 정보 없음</p>');
+  get('.ml-rosterL').innerHTML=list(own,matchInfo.team||data?.club||'우리 팀','l');
+  get('.ml-rosterR').innerHTML=list(opp,matchInfo.opponent||'상대 팀','r');
+  const A=shape(own).map(p=>({...p,x:p.fx*52.5*.96,y:p.fy*68})),B=shape(opp).map(p=>({...p,x:105-p.fx*52.5*.96,y:68-p.fy*68}));
+  const dot=(p,c)=>`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.3" fill="${p.hero?'#ffd24a':c}" fill-opacity=".85" stroke="#fff" stroke-width=".3"/><text x="${p.x.toFixed(1)}" y="${(p.y+.8).toFixed(1)}" font-size="2" fill="#fff" text-anchor="middle" font-weight="700">${esc(p.position||'')}</text><text x="${p.x.toFixed(1)}" y="${(p.y+4.9).toFixed(1)}" font-size="2.2" fill="#cfe0f0" text-anchor="middle">${esc(String(p.name||'').split(' ').pop().slice(0,8))}</text>`;
+  get('.ml-pitch').innerHTML=`<rect width="105" height="68" fill="#13251d"/><g fill="none" stroke="#2e5242" stroke-width=".35"><rect x=".4" y=".4" width="104.2" height="67.2"/><path d="M52.5 0V68"/><circle cx="52.5" cy="34" r="9.15"/><rect x=".4" y="13.8" width="16.5" height="40.4"/><rect x="88.1" y="13.8" width="16.5" height="40.4"/><rect x=".4" y="24.8" width="5.5" height="18.4"/><rect x="99.1" y="24.8" width="5.5" height="18.4"/></g>`+A.map(p=>dot(p,'#3b82f6')).join('')+B.map(p=>dot(p,'#e24b4b')).join('');
+ }
  function feedView(){
   phase='live';el.classList.remove('ml-report-view','ml-kickoff-view');
   const c=get('.ml-center');
@@ -106,6 +122,7 @@
    log.forEach(renderLine);
   }
   get('.ml-feed-state').textContent=matchInfo.selection==='absent'?'미출전 · 관전 중':'경기 중';
+  el.classList.toggle('ml-absent',matchInfo.selection==='absent');renderRosters();
   updateToolbar();
  }
  function renderLine(line){const f=get('.ml-feed');if(!f)return;const row=document.createElement('div');row.className='ml-feed-line '+(line.tone||'');const tm=document.createElement('small');tm.textContent=line.minute==null?'—':Math.floor(line.minute)+"′";const msg=document.createElement('span');msg.textContent=line.text;row.append(tm,msg);f.prepend(row);while(f.children.length>30)f.lastChild.remove();}
@@ -248,6 +265,7 @@
   const overlay=get('.ml-choice-overlay');overlay.hidden=false;overlay.innerHTML='<div class="ml-choice-card" role="dialog" aria-label="하프타임 감독 지시"><h3>하프타임 감독 지시</h3><p>'+(p.instructions||[]).map(x=>esc(labels[x]||x)).join(' · ')+'</p></div>';
   return buttons([['계속',0]],true);
  }
+ window.__mlPresent=present;
  window.legendApi=async(path,body)=>{
   if(path!=='advance'||!body||body.play_match!==true)return original(path,body);
   const answers=[];
