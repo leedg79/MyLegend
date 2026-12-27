@@ -119,18 +119,20 @@ export class Decision48{
     add({type:'pass',q,r,speed,lead:d(r,q),length:len,tau,heel:!!hv,th:direct?th:0},s,state(q,t,es.map(e=>predict(e,Math.min(1.5,travel))),mates.filter(e=>e!==r)),.0007+travel*.0006+(!m.counter?.004*(1-s):0)+.0008*tau+intoBox);}}
   // the longer the ball is kept, the more keeping it costs (a real player does not dribble on indefinitely)
   const urgency=.002*Math.max(0,m.t-(p.controlAt??m.t)-3);
+  // fastT: in the opponent third / box dribbling and holding cost more (quicker decisions, earlier shots)
+  const FT=m.f48?.fastT?((me.x>=88.5&&Math.abs(me.y-34)<=20.16)?P.fastT.box:(me.x>70?P.fastT.third:0)):0;
   if(p.role!=='GK'){
    const vc=dribbleSpeed(p);
    // cinr: a carry that turns away from the current running direction costs time and gives the defenders time (inertia)
    const vv=Math.hypot(p.vx,p.vy),CI=P.decision.carryInertia,ine=(m.f48?.cinr&&vv>1.5)?(ang=>{let phi=Math.abs(Math.atan2(p.vy,p.vx)-Math.atan2(Math.sin(ang),dir*Math.cos(ang)));if(phi>Math.PI)phi=2*Math.PI-phi;return CI.k*(phi/Math.PI)**2*Math.min(1,vv/CI.v);}):(()=>0);
    for(const a of [0,.8,-.8,1.6,-1.6,3.14])for(const len of [3,7]){const q=point(p.x+dir*len*Math.cos(a),p.y+len*Math.sin(a)),dur=len/vc+.1,tau=turnTime(p,q)*.6;
     const s=sig((Math.min(4,...es.map(e=>eta(e,q)))-.25-.7*(dur+tau))*4);
-    const edge=Math.min(q.y,68-q.y,q.x,105-q.x)<2.5?.004:0;add({type:'carry',q,duration:dur+tau},s,state(q,t,es.map(e=>predict(e,dur+tau)),mates.map(e=>predict(e,dur+tau))),.0015+(box?.006:0)+(ownThird&&pressure<1.2?.003:0)+edge+urgency+ine(a));}
+    const edge=Math.min(q.y,68-q.y,q.x,105-q.x)<2.5?.004:0;add({type:'carry',q,duration:dur+tau},s,state(q,t,es.map(e=>predict(e,dur+tau)),mates.map(e=>predict(e,dur+tau))),.0015+FT+(box?.006:0)+(ownThird&&pressure<1.2?.003:0)+edge+urgency+ine(a));}
    const gd=d(p,g),angle=Math.abs(Math.atan2(37.66-p.y,Math.max(.1,Math.abs(g.x-p.x)))-Math.atan2(30.34-p.y,Math.max(.1,Math.abs(g.x-p.x))));
    if(gd<35)for(const y of [30.7,32.3,34,35.7,37.3]){const q={x:g.x,y},k=all.find(e=>e.role==='GK'),tau=turnTime(p,q),s=shotValue(p,gd,angle,Math.log(Math.max(.001,lane42(b,q,es.filter(e=>e!==k).map(e=>predict(e,tau)),23)))/4,k?d(k,q):5,pressure-tau)*(tau>.3?.8:1);const boxShot=gd<25&&Math.abs(p.y-34)<20.16;add({type:'shot',q,speed:shotSpeed43(p,gd),tau,xg:s},s,SHOT_GAIN+(boxShot?SECOND_BALL:0)/Math.max(s,.01),.002);}
    if(ownThird)for(const yy of [me.y<34?12:56,34]){const q=point(me.x+42,yy,t),tau=turnTime(p,q)*.5;add({type:'clear',q,speed:28,loft:true,tau},.9,state(q,t,es)*.5,.0008+.0008*tau);}
   }
-  const hold=.5;add({type:'hold',q:{x:p.x,y:p.y},duration:hold},sig((pressure-hold)*5),state(p,t,es.map(e=>predict(e,hold)),mates),.001+tempo*.0025+(p.holdTime??0)*.003+urgency);
+  const hold=.5;add({type:'hold',q:{x:p.x,y:p.y},duration:hold},sig((pressure-hold)*5),state(p,t,es.map(e=>predict(e,hold)),mates),.001+FT+tempo*.0025+(p.holdTime??0)*.003+urgency);
   // crosses (wide final third -> box): real crosses connect far less often than an open-lane estimate says; re-score with CROSS_CAL
   if(me.x>75&&Math.abs(me.y-34)>16)for(const a of actions){if(a.type!=='pass'||!a.r)continue;const u=local(a.q,t);if(u.x>88.5&&Math.abs(u.y-34)<20.16){const s0=a.success,s1=s0*CROSS_CAL*(m.f48?.xcon?xcon48(m,p,a,t):1),v=(a.value+(1-s0)*loss(a.q,t))/Math.max(s0,1e-6);a.success=s1;a.value=s1*v-(1-s1)*loss(a.q,t);a.cross=true;}}
   if(KD)for(const a of actions){if(a.type!=='pass'||!a.heel)continue;const s0=a.success,s1=s0*Math.exp(-.5*(P.execution.heelSigma*a.length/2.2)**2),v=(a.value+(1-s0)*loss(a.q,t))/Math.max(s0,1e-6);a.success=s1;a.value=s1*v-(1-s1)*loss(a.q,t);}
@@ -177,8 +179,9 @@ export class Decision48{
    p.turn41={until:m.t+tt,face:Math.atan2(tg.y-p.y,tg.x-p.x)};p.turned41=false;p.target={x:p.x,y:p.y,task:'turn'};m.next=m.t+tt;p.turnN=(p.turnN??0)+1;
    m.audit35.push({t:m.t,id:p.id,type:'turn',value:0,success:1,for:'look',tau:tt});return;}
   // sprint: with nobody in front (keeper excluded) the ball holder runs at top speed towards goal, unless a shot is the best action
-  if(m.f48?.sprint&&p.role!=='GK'&&best.type!=='shot'&&best.type!=='clear'){const SP=P.sprint,gx=g.x-p.x,gy=g.y-p.y,gl=Math.hypot(gx,gy)||1,L=Math.min(SP.len,gl-SP.stop);
-   if(L>5){const ux=gx/gl,uy=gy/gl,q=point(p.x+ux*L,p.y+uy*L),vt=p.vmax43??7.2;let free=true;for(const e of es){if(e.role==='GK')continue;const rx=e.x-p.x,ry=e.y-p.y,pr=rx*ux+ry*uy,pp=Math.abs(-rx*uy+ry*ux);if(pr>-2&&pr<L+SP.margin&&pp<SP.half){free=false;break;}if(eta(e,q)<L/(vt*.9)*SP.etaK+SP.etaPlus){free=false;break;}}
+  if(m.f48?.sprint&&p.role!=='GK'&&best.type!=='shot'&&best.type!=='clear'){const SP=P.sprint,gx=g.x-p.x,gy=g.y-p.y,gl=Math.hypot(gx,gy)||1,G1=!!m.f48?.gk1,L=Math.min(SP.len,gl-(G1?P.gk1.stop:SP.stop));
+   if(G1&&L<=P.gk1.minL&&gl<P.gk1.stop+P.gk1.minL+1&&gl>P.gk1.stop-3){const sh=actions.find(a=>a.type==='shot'&&a.value>0);if(sh&&!es.some(e=>{if(e.role==='GK')return false;const rx=e.x-p.x,ry=e.y-p.y,pr=rx*gx/gl+ry*gy/gl,pp=Math.abs(-rx*gy/gl+ry*gx/gl);return pr>-1&&pr<gl&&pp<P.gk1.half;})){best=sh;m.gk1Stat=(m.gk1Stat??0)+1;}}
+   else if(L>(G1?P.gk1.minL:5)){const ux=gx/gl,uy=gy/gl,q=point(p.x+ux*L,p.y+uy*L),vt=p.vmax43??7.2;let free=true;for(const e of es){if(e.role==='GK')continue;const rx=e.x-p.x,ry=e.y-p.y,pr=rx*ux+ry*uy,pp=Math.abs(-rx*uy+ry*ux);if(pr>-2&&pr<L+SP.margin&&pp<SP.half){free=false;break;}if(eta(e,q)<L/(vt*.9)*SP.etaK+SP.etaPlus){free=false;break;}}
     if(free)best={type:'carry',q,duration:L/(vt*.9),success:1,value:best.value,sprint:true};}}
   // run: free ground in front -> carry at full speed; an opponent closing in -> pass or shoot instead of slowing the carry
   if(m.f48?.drive&&p.role!=='GK'&&(best.type==='carry'||best.type==='hold')&&!best.sprint){const RN=P.drive,gx=g.x-p.x,gy=g.y-p.y,gl=Math.hypot(gx,gy)||1,ux=gx/gl,uy=gy/gl,L=Math.min(RN.len,gl-RN.stop),vt=p.vmax43??7.2;

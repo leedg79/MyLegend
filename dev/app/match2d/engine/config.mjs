@@ -146,6 +146,9 @@ P.tml={r:1.6,f:.35}; // tmlane: team-mate on the pass line intercepts: success x
 P.pre={thr:.45,reach:1.7,turnRate:5,open:10,fw:.08,away:4,minTa:.25}; // pre: receiver scan while the pass is in flight
 P.fin={cutXg:.01,wx:60,minAy:12,pressD:1.6,dur:4,cutX:88,cutY:13,byX:95,byTo:98,byY:18,step:6,minS:.3,takeD:5,cbSucc:.4,xSucc:.25,afTake:1.8,sx:42,backD:3.5,thr:.5,lay:.6,spr:.55,holdRoles:['target','dlf','f9'],runX:80,runX2:92,runAy:12,postX:94,nearY:3.2,farY:4,cbA:[84,0],cbB:[81,9]}; // fin: final-third plays by role
 P.trap={r:3.5,opp:9,fw:.25,cont:.35,edge:1,vMin:2.5,vMax:5.5}; // trap: first touch/movement away from opponents on reception
+P.fastT={third:.003,box:.008};
+P.gk1={stop:15,minL:2.5,half:5};
+P.gkfix={far:3,stand:3,wide:1.5}; // gkfix: see flag
 P.box3={limit:3,passMin:.5}; // box3: seconds a holder may keep the ball in the opponent box; forced passes need success >= passMin and must not go to the keeper
 P.dview={a0:Math.PI/3,side:.7,back:.3,near:4,sense:8,behind:2.09,pref:.25,maxTurn:3,minPressure:.7,okSucc:.55}; // dview: view range factor front/side/back, always-known radius, opponents behind (>120deg) beyond `sense` unknown, pass preference +pref per body turn (max maxTurn turns), no look-turn under pressure < minPressure s
 P.swr={dy:25,sure:.97}; // swr: cross-field switch pass (|dy|>dy, not a cross) only for playmaker roles (p.pm); everyone else only when success >= sure
@@ -294,6 +297,9 @@ export const FLAGS={
  space:{on:false,domain:'tactics',desc:'free-space based position search for attackers (clearance from defenders, spacing from holder and team-mates)'},
  lift:{on:false,domain:'tactics',desc:'attacking team shape raised to the real depth profile, role depth caps, wingers level with midfielders'},
  sprint:{on:false,domain:'decision',desc:'ball holder with free corridor ahead dribbles at top speed towards goal'},
+ fastT:{on:false,domain:'decision',desc:'extra carry/hold cost in the opponent third (P.fastT.third) and box (P.fastT.box): quicker decisions, earlier shots'},
+ gk1:{on:false,domain:'decision',desc:'no field defender between holder and keeper: sprint (needs sprint) to P.gk1.stop m from goal, then shoot at once'},
+ gkfix:{on:false,domain:'decision',desc:'keeper far (>P.gkfix.far m) from his goal line when a ball heads for goal: drop back to P.gkfix.stand m from the line on the ball path instead of freezing in place and sliding sideways to the goal-line crossing point'},
  box3:{on:false,domain:'decision',desc:'ball holder inside the opponent penalty box must shoot or pass within P.box3.limit seconds of getting the ball there (no longer dribbling or holding)'},
  fpl:{on:false,domain:'decision',desc:'final-third plays by role: winger cut-in to the box corner / byline cut-back / cross, hold-up striker through-ball / lay-off / spread, striker run behind after lay-off, post runs and cut-back positions when the winger reaches the byline'},
  rtr:{on:true,domain:'decision',desc:'full-back vs wing-back role traits (P.settings.roleTraits): full-back stays in the side lane, dribbles less; wing-back overlaps, dribbles and crosses more'},

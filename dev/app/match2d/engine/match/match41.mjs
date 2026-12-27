@@ -36,7 +36,7 @@ export class Match41 extends Match39{
   if(!on){const g=this.p.find(e=>e.team===p.team&&e.role==='GK');const rival=Math.min(Infinity,...this.p.filter(e=>e.team!==p.team&&e.id!==b.last&&d(e,b)<12).map(e=>this.intercept(e,1.15,b).t));
    const gt=g?this.intercept(g,1.1,b).t:Infinity;if(rival>=8||gt+.1<rival)ok=false;}
   c.set(p.id,ok);if(!ok)this.log('leaveIt',{by:p.id});return ok;}
- keeperTrack41(){const b=this.ball;if(Math.hypot(b.vx,b.vy)<(this.v42?1.5:4))return;for(const g of this.p.filter(p=>p.role==='GK')){const gx=g.team?105:0;if((gx-b.x)*b.vx<=0)continue;const tt=(gx-b.x)/b.vx;if(tt<=0||tt>2)continue;const y=b.y+b.vy*tt;if(Math.abs(y-34)>5.5)continue;if(!this.v42&&b.deliberate&&this.p.find(e=>e.id===b.last)?.team===g.team)continue;g.target={x:g.x,y:clamp(y,30.34,37.66),task:'save',speedCap:7.2};}}
+ keeperTrack41(){const b=this.ball;if(Math.hypot(b.vx,b.vy)<(this.v42?1.5:4))return;for(const g of this.p.filter(p=>p.role==='GK')){const gx=g.team?105:0;if((gx-b.x)*b.vx<=0)continue;const tt=(gx-b.x)/b.vx;if(tt<=0||tt>2)continue;const y=b.y+b.vy*tt;if(Math.abs(y-34)>5.5)continue;if(!this.v42&&b.deliberate&&this.p.find(e=>e.id===b.last)?.team===g.team)continue;if(this.f48?.gkfix&&Math.abs(g.x-gx)>P.gkfix.far){const sx=gx+(g.team?-1:1)*P.gkfix.stand,ty=clamp(b.y+b.vy*(sx-b.x)/b.vx,30.34-P.gkfix.wide,37.66+P.gkfix.wide);g.target={x:sx,y:ty,task:'save',speedCap:7.2};this.gkfixN=(this.gkfixN??0)+1;continue;}g.target={x:g.x,y:clamp(y,30.34,37.66),task:'save',speedCap:7.2};}}
  keeper41(){const b=this.ball,o=this.owner;
   for(const g of this.p.filter(p=>p.role==='GK')){if(g===o||g.air)continue;const t=g.team,G=ownGoal(t);
    if(this.t<(g.recoverUntil??0))continue;
