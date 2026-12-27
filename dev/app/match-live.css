@@ -147,7 +147,7 @@
 .ml-pitchbox h3{font-size:9px;margin:1px 0}
 .ml-pitchbox .ml-chart{height:34px;width:100%}.ml-pitchbox .ml-xg{height:44px}
 .ml-pitchbox .ml-statrow{margin:2px 0}.ml-pitchbox .ml-statrow>div{font-size:9px}
-.ml-absent .ml-pitchbox .ml-personstats,.ml-absent .ml-pitchbox .ml-analysis h3:first-of-type{display:none}
+.ml-pitchbox .ml-personstats,.ml-pitchbox .ml-analysis h3:first-of-type{display:none}
 .match-live:not(.ml-report-view) .ml-feed{align-items:center;text-align:center}
 .match-live:not(.ml-report-view) .ml-feed-line{width:min(760px,100%);text-align:left;grid-template-columns:34px minmax(0,1fr);margin:0 auto}
 .match-live:not(.ml-report-view) .ml-feed-title{justify-content:center;gap:10px}
