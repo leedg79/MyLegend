@@ -12,7 +12,7 @@
  const fmt = m => Math.floor(m) + '′';
 
  window.legendMatch2D = payload => new Promise((resolve, reject) => {
-  const worker = new Worker('app/match2d/worker.mjs?v=m2d18', { type: 'module' });
+  const worker = new Worker('app/match2d/worker.mjs?v=m2d19', { type: 'module' });
   const S = {
    frames: [], t0: null, playT: 0, speed: 1, mode: 'all', paused: true, ended: false, summary: null,
    people: [], ev: [], log: [], snaps: [], emitted: 0, h2t: null, instr: { shot: 3, dribble: 3, passRisk: 3, cross: 3, tackle: 3, press: 3 },
@@ -177,6 +177,8 @@
   function skipLogic() {
    const th = thr();
    if (th === 0) return;
+   // 장면이 끝난 뒤에도 결과(골·세이브·아웃)와 세레머니가 보이도록 장면 뒤 20초(골은 30초)는 건너뛰지 않는다
+   for (let k = S.ev.length - 1; k >= 0; k--) { const e = S.ev[k]; if (e.t > S.playT) continue; if (level(e) >= th) { if (S.playT < e.t + (e.type === 'goal' ? 30 : 20)) return; break; } if (e.t < S.playT - 40) break; }
    // 다음 해당 장면까지 멀면 장면 12초 전으로 건너뛴다
    const nxt = S.ev.find(e => e.t > S.playT + 0.5 && level(e) >= th);
    const H = head();

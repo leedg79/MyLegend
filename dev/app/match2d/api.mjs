@@ -294,16 +294,18 @@ export class Match2D {
           break;
         }
         case 'goal': {
-          const gz = this.byId[e.last];
-          const scoringTeam = e.own ? 1 - gz.team : gz.team;
+          let gz = this.byId[e.last], own = !!e.own;
+          const scoringTeam = own ? 1 - gz.team : gz.team;
           const sh = this._shot;
+          // 슈팅이 골키퍼·수비수 몸에 맞고 들어간 경우는 자책골이 아니라 슈팅한 선수의 골 (직전 슈팅 2.5초 이내 또는 골키퍼 터치)
+          if (own && sh && sh.team === scoringTeam && (gz?.role === 'GK' || e.t - sh.t < 2.5) && e.t - sh.t < 6) { own = false; gz = this.byId[sh.id]; this._deflected = (this._deflected ?? 0) + 1; }
           if (sh && e.t - sh.t < 6) this._markOn();
-          if (!e.own && gz) {
+          if (!own && gz) {
             this.stats[gz.id].goals++;
             if (sh && sh.id === gz.id && sh.assist) this.stats[sh.assist].assists++;
             if (this.log.length) { const l = this.log.findLast(x => x.k === 'shot' && x.id === gz.id); if (l) { l.goal = true; l.res = 'goal'; } }
           } else if (gz) this.stats[gz.id].ownGoals++;
-          this.timeline.push({ type: 'goal', minute: min, id: gz?.id, team: scoringTeam, own: !!e.own, assist: !e.own && sh?.assist || null, score: [...m.score] });
+          this.timeline.push({ type: 'goal', minute: min, id: gz?.id, team: scoringTeam, own, assist: !own && sh?.assist || null, score: [...m.score] });
           break;
         }
         case 'save': {

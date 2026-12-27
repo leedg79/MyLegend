@@ -78,3 +78,9 @@ html,body{touch-action:none;-webkit-user-select:none;user-select:none;overscroll
 .m2d-pre-r span{color:#8fa6bf;white-space:nowrap}.m2d-pre-r b{text-align:right;font-weight:600}
 .m2d-pre-vs{align-self:center;font-weight:800;color:#8fa6bf}
 .m2d-pre button{padding:8px 28px;font-size:15px}
+/* 상단바가 버튼 높이 때문에 38px보다 커져 아래 영역(피치·명단)을 가리던 문제 수정, 명단이 넘치면 스크롤 */
+.m2d{grid-template-rows:48px minmax(0,1fr) 76px}
+.m2d-top{min-height:48px;box-sizing:border-box;overflow:hidden}
+.m2d-top button{min-height:0;height:30px;padding:0 14px;line-height:1}
+.m2d-side{overflow-y:auto;touch-action:pan-y;font-size:10px;line-height:1.2;scrollbar-width:none}
+.m2d-side::-webkit-scrollbar{display:none}
