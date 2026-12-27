@@ -293,6 +293,7 @@ export const FLAGS={
  spread:{on:false,domain:'tactics',desc:'attack support targets keep a minimum distance from the ball holder (anti-crowding)'},
  psup:{on:false,domain:'tactics',desc:'designated pass options (back/central) move to playable spots'},
  dview:{on:false,domain:'decision',desc:'directional view for the ball holder; body turns raise the pass preference'},
+ crnd:{on:false,domain:'tactics',desc:'corner kick defending layout (counter runner, FBs on posts, rest around the box)'},
  swr:{on:false,domain:'decision',desc:'switch of play only by playmaker roles; others only when certain'},
  gkup:{on:false,domain:'tactics',desc:'keeper holds the ball: team pushes up (shape computed from a forward reference point)'},
  bdir:{on:false,domain:'execution',desc:'smooth ball position in front of the carrier (no jitter on direction changes)'},

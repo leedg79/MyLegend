@@ -31,6 +31,29 @@ export class Match36 extends Match35{
  const own=this.p.filter(p=>p.team===r.team);
  const taker=r.kind==='goalKick'?own.find(p=>p.role==='GK'):own.filter(p=>p.role!=='GK').sort((a,b)=>d(a,r)-d(b,r))[0];
  r.taker=taker.id;r.mode=r.kind==='goalKick'?(this.random()<.5?'short':'long'):'normal';r.layout=new Map();
+ // crnd: defending side at a corner = one ST/W stays up for the counter, FBs on near/far post, the rest mark around the box
+ const cd=new Map();
+ if(r.kind==='corner'&&this.f48?.crnd){const left=r.x<52,sg=Math.sign(r.y-34)||1,gx=d=>left?d:105-d;
+  const air=q=>{const a=q.person?.attrs??{},hh=q.person?.height;return (a.heading??60)*.5+(a.jump??60)*.3+(a.strength??60)*.2+({CB:12,ST:6,DM:3,DLP:3}[q.role]??0)+(hh?(hh-180):0);};
+  const def=this.p.filter(q=>q.team!==r.team&&q.role!=='GK');
+  // 수비: 발 빠른 ST/W 한 명은 자기 진영 센터서클 앞에서 역습 대기, 풀백은 니어·파포스트, 큰 선수는 박스 안 마크, 작은 선수는 박스 바깥 세컨볼
+  const spd=q=>q.vmaxBase43??7,att=def.filter(q=>q.role==='ST'||q.role==='W').sort((a,b)=>spd(b)-spd(a)),cnt=att[0];
+  if(cnt)cd.set(cnt.id,{x:left?40:65,y:34+(cnt.home.y>=34?4:-4)});
+  const fbs=def.filter(q=>q.role==='FB').sort((a,b)=>(b.home.y-34)*sg-(a.home.y-34)*sg);
+  if(fbs[0])cd.set(fbs[0].id,{x:gx(1),y:34+sg*2.8});if(fbs[1])cd.set(fbs[1].id,{x:gx(1.5),y:34-sg*2.8});
+  const rest=def.filter(q=>!cd.has(q.id)).sort((a,b)=>air(b)-air(a));
+  const zs=[[6,sg*5],[6.5,-sg*3],[10,sg*1],[11,-sg*6],[13,sg*8],[18,sg*8],[18.5,-sg*7],[17.5,0],[20,sg*14],[20,-sg*13]];
+  rest.forEach((q,i)=>{const z=zs[Math.min(i,zs.length-1)];cd.set(q.id,{x:gx(z[0]),y:34+z[1]});});
+  // 공격: 큰 선수 4~5명은 박스 안 경합, 풀백은 하프라인 근처 역습 대비, 작은 선수는 박스 바깥 세컨볼, 수비형 미드필더는 아크와 센터서클 사이
+  const ownF=this.p.filter(q=>q.team===r.team&&q.role!=='GK'&&q!==taker);
+  const afb=ownF.filter(q=>q.role==='FB').sort((a,b)=>a.home.y-b.home.y);
+  afb.forEach((q,i)=>cd.set(q.id,{x:left?50+i*3:55-i*3,y:afb.length>1?(i?34+14:34-14):34+(q.home.y>=34?13:-13)}));
+  const ac=ownF.filter(q=>q.role!=='FB').sort((a,b)=>air(b)-air(a)),nb=Math.min(5,Math.max(3,ac.length-3));
+  const bz=[[5.5,sg*3],[8,-sg*1],[11,sg*5],[9,-sg*8],[12,-sg*2]],ez=[[19,sg*7],[19,-sg*8],[30,0],[22,0],[25,sg*12]];
+  const small=ac.slice(nb),dm=small.filter(q=>q.role==='DM'||q.role==='DLP')[0];
+  ac.slice(0,nb).forEach((q,i)=>cd.set(q.id,{x:gx(bz[i][0]),y:34+bz[i][1]}));
+  if(dm)cd.set(dm.id,{x:gx(30),y:34});
+  let ei=0;const ez2=[ez[0],ez[1],ez[3],ez[4]];small.filter(q=>q!==dm).forEach(q=>{const z=ez2[ei++%4];cd.set(q.id,{x:gx(z[0]),y:34+z[1]});});}
  for(const p of this.p){
  const ownSide=p.team===r.team,h=p.team?105-p.home.x:p.home.x,dir=p.team?-1:1;
  let x=p.home.x,y=p.home.y;
@@ -42,7 +65,7 @@ export class Match36 extends Match35{
  x=p.team?105-u:u;
  if(!ownSide&&(r.team?105-x:x)<16.5&&Math.abs(y-34)<20.16)x=r.team?88:17;
  }else if(r.kind==='corner'){
- if(p.role!=='GK'&&['CB','ST','CM','AM','W'].includes(p.role)){x=r.x<52?9+(h%4):96-(h%4);y=34+(p.home.y-34)*.45+(ownSide?2:-2);}
+ if(cd.has(p.id)){x=cd.get(p.id).x;y=cd.get(p.id).y;}else if(p.role!=='GK'&&['CB','ST','CM','AM','W'].includes(p.role)){x=r.x<52?9+(h%4):96-(h%4);y=34+(p.home.y-34)*.45+(ownSide?2:-2);}
  }else {if(p.role!=='GK'){x=cl(p.home.x+(r.x-52.5)*.35,3,102);y=cl(p.home.y+(r.y-34)*.25,2,66);}}
  if(p===taker){x=r.x;y=r.y;}
  else if(!ownSide){const min=r.kind==='kickoff'||r.kind==='corner'?9.15:r.kind==='throw'?2:0;const dd=Math.hypot(x-r.x,y-r.y);if(dd<min){x=cl(r.x+(x-r.x)/(dd||1)*(min+.2),.5,104.5);y=cl(r.y+(y-r.y)/(dd||1)*(min+.2),.5,67.5);}}
