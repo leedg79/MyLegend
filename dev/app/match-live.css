@@ -169,3 +169,19 @@
 .ml-prev-mid svg{flex:1;min-height:0;width:100%;border:1px solid #2c4058;border-radius:6px;background:#0b1510}
 .ml-prev-info,.ml-prev-ins{margin:2px 0;font-size:11px}.ml-prev-ins{color:#cfe0f0}
 @media(max-width:600px) and (orientation:portrait){.ml-prev-grid{grid-template-columns:minmax(0,1fr)}.ml-prev-r{display:none}}
+
+/* ===== 피치 위 반투명 패널: 피치 영역(105:68)에만 겹친다. A 경기기록·B 누적 xG(위, 같은 크기), C 공격 위협도(아래, A+B 폭) ===== */
+.ml-pitchbox{container-type:size;display:grid!important;place-items:center}
+.ml-pitchbox .ml-pf{position:relative;width:min(100cqw,calc(100cqh * 105 / 68));height:min(100cqh,calc(100cqw * 68 / 105))}
+.ml-pitchbox .ml-pf>.ml-pitch{position:absolute;inset:0;width:100%;height:100%}
+.ml-pitchbox .ml-pf>aside{position:absolute;opacity:1;background:rgba(8,16,26,.58);border:1px solid rgba(160,190,220,.28);backdrop-filter:blur(1px);padding:3px 6px;max-height:none;transform:none}
+.ml-pitchbox .ml-pf .ml-teamstats{left:6px;top:6px;width:calc(50% - 9px);height:calc(50% - 9px)}
+.ml-pitchbox .ml-pf .ml-analysis{right:6px;top:6px;left:auto;width:calc(50% - 9px);height:calc(50% - 9px)}
+.ml-pitchbox .ml-pf .ml-threat{left:6px;right:6px;bottom:6px;width:auto;height:calc(50% - 9px)}
+.ml-pitchbox .ml-pf>aside{display:flex!important;flex-direction:column;overflow:hidden}
+.ml-pitchbox .ml-pf .ml-chart{flex:1;min-height:0;height:auto;width:100%}
+.ml-pitchbox .ml-pf .ml-analysis .ml-xg{height:auto;min-height:0}
+.ml-pitchbox .ml-pf .ml-statrow>div{font-size:clamp(7px,1.3vw,10px)}
+.ml-pitchbox .ml-pf h3{font-size:clamp(8px,1.4vw,11px)}
+/* 컨트롤은 아래쪽 한 줄(2D 화면과 동일) */
+.match-live:not(.ml-report-view) .ml-toolbar{order:5}
