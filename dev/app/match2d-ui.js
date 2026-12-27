@@ -12,7 +12,7 @@
  const fmt = m => Math.floor(m) + '′';
 
  window.legendMatch2D = payload => new Promise((resolve, reject) => {
-  const worker = new Worker('app/match2d/worker.mjs?v=m2d14', { type: 'module' });
+  const worker = new Worker('app/match2d/worker.mjs?v=m2d15', { type: 'module' });
   const S = {
    frames: [], t0: null, playT: 0, speed: 1, mode: 'all', paused: false, ended: false, summary: null,
    people: [], ev: [], log: [], snaps: [], emitted: 0, h2t: null, instr: { shot: 3, dribble: 3, passRisk: 3, cross: 3, tackle: 3, press: 3 },
@@ -88,7 +88,7 @@
 
   // ---- 재생 ----
   const minuteAt = t => S.h2t != null && t >= S.h2t ? 45 + (t - S.h2t) / 60 : t / 60;
-  const level = e => e.type === 'goal' ? 4 : e.type === 'halftime' || e.type === 'fulltime' ? 4 : e.type === 'shot' ? (e.onTarget ? 3 : 2) : e.type === 'card' || e.type === 'injury' || e.type === 'save' ? 3 : e.type === 'restart' ? ({ kickoff: 2, corner: 2, freeKick: 2, penalty: 3 }[e.kind] || 1) : e.type === 'foul' || e.type === 'sub' || e.type === 'tactic' ? 2 : 1;
+  const level = e => e.type === 'goal' ? 4 : e.type === 'halftime' || e.type === 'fulltime' ? 4 : e.type === 'shot' ? (e.onTarget ? 3 : 2) : e.type === 'card' || e.type === 'injury' || e.type === 'save' ? 3 : e.type === 'restart' ? ({ kickoff: 2, corner: 2, goalKick: 2, freeKick: 2, penalty: 3 }[e.kind] || 1) : e.type === 'foul' || e.type === 'sub' || e.type === 'tactic' ? 2 : 1;
   const thr = () => ({ text: 4, vimp: 3, main: 2, all: 0 }[S.mode]);
   const head = () => S.frames.length ? S.frames[S.frames.length - 1][0] : 0;
   const leadFor = () => (S.mode === 'all' ? 20 : 1e9);
@@ -97,7 +97,7 @@
   function comm(e) {
    const tm = team(e.team ?? teamOf(e.id)).name;
    if (e.type === 'goal') return ['⚽ 골! ' + (e.own ? '자책골 ' : '') + nameOf(e.id) + ' (' + tm + ')' + (e.assist ? ' · 도움 ' + nameOf(e.assist) : '') + '  ' + e.score.join(' : '), 'goal'];
-   if (e.type === 'shot') return [nameOf(e.id) + '의 슈팅' + (e.onTarget ? ' — 유효슈팅' : ' — 빗나감'), e.onTarget ? 'on' : ''];
+   if (e.type === 'shot') return null;
    if (e.type === 'foul') return [nameOf(e.id) + '의 파울', ''];
    if (e.type === 'sub') return ['🔁 교체 · ' + tm + ' · OUT ' + e.out + ' → IN ' + e.in + ' (' + e.why + ')', e.hero ? 'goal' : 'on'];
    if (e.type === 'card') return [(e.kind === 'red' ? '🟥 퇴장 · ' : '🟨 경고 · ') + tm + ' · ' + e.call + (e.second ? ' (경고 2회 누적)' : '') + (e.kind === 'red' ? ' — 10명으로 경기' : ''), e.hero ? 'goal' : 'on'];
@@ -113,7 +113,7 @@
   function caption(e) {
    const tm = team(e.team ?? teamOf(e.id)).name;
    if (e.type === 'goal') return ['골!', (e.own ? '자책골 ' : '') + nameOf(e.id) + ' (' + tm + ')' + (e.assist ? ' · 도움 ' + nameOf(e.assist) : '') + '  ' + e.score.join(' : '), 4, 1800];
-   if (e.type === 'shot') return e.onTarget ? ['유효슈팅', nameOf(e.id) + ' · ' + tm, 3, 900] : ['슈팅', nameOf(e.id) + ' · ' + tm, 2, 700];
+   if (e.type === 'shot') return null;
    if (e.type === 'save') return ['선방!', nameOf(e.id) + ' · ' + tm, 3, 900];
    if (e.type === 'card') return [e.kind === 'red' ? '퇴장' : '경고', e.call + ' · ' + tm, 3, 1100];
    if (e.type === 'injury') return ['부상', e.call + ' · ' + tm, 2, 900];
@@ -121,7 +121,7 @@
    if (e.type === 'fulltime') return ['경기 종료', e.score.join(' : '), 4, 1600];
    if (e.type === 'restart') {
     const k = e.kind, who = tm + ' · ' + nameOf(e.id);
-    return k === 'kickoff' ? ['킥오프', tm, 2, 700] : k === 'penalty' ? ['페널티킥', who, 3, 1000] : k === 'corner' ? ['코너킥', who, 2, 700] : k === 'freeKick' ? ['프리킥', who, 2, 700] : k === 'goalKick' ? ['골킥', who, 1, 600] : ['스로인', who, 1, 600];
+    return k === 'kickoff' ? ['킥오프', tm, 2, 700] : k === 'penalty' ? ['페널티킥', who, 3, 1000] : k === 'corner' ? ['코너킥', who, 2, 700] : k === 'freeKick' ? ['프리킥', who, 2, 700] : k === 'goalKick' ? ['골킥', who, 2, 800] : ['스로인', who, 1, 600];
    }
    return null;
   }
@@ -208,6 +208,25 @@
    if (S.frames.length > i1 + 60) goalCache.set(t, null);
    return null;
   }
+  const outCache = new Map();
+  function outInfo(idx) {   // 엔드라인 밖으로 나간 공: 순간이동 직전 위치·속도를 찾는다
+   for (let j = idx; j >= Math.max(1, idx - 70); j--) {
+    if (outCache.has(j)) { const o = outCache.get(j); if (o) return o; continue; }
+    const fa = S.frames[j], fb = S.frames[j + 1]; if (!fa || !fb) { continue; }
+    const p = [fa[1], fa[2]], q = [fb[1], fb[2]];
+    let o = null;
+    if ((p[0] < 3.5 || p[0] > 101.5) && Math.hypot(q[0] - p[0], q[1] - p[1]) > 3 && Math.hypot(q[0] - 52.5, q[1] - 34) > 1.2 && fa[4] < 0 + 1e9) {
+     const pr = S.frames[j - 1], dtf = fa[0] - pr[0] || .05, v = [(p[0] - pr[1]) / dtf, (p[1] - pr[2]) / dtf];
+     if (Math.abs(v[0]) > 3 && (p[0] < 52.5 ? v[0] < 0 : v[0] > 0)) o = { t: fa[0], p, v };
+    }
+    outCache.set(j, o); if (o) return o;
+   }
+   return null;
+  }
+  function outBall(o, tau) {
+   const k = 1.6, f = k * (1 - Math.exp(-tau / k));
+   return [Math.max(-MX + .6, Math.min(105 + MX - .6, o.p[0] + o.v[0] * f)), Math.max(-MY + .5, Math.min(68 + MY - .5, o.p[1] + o.v[1] * f))];
+  }
   function netBall(g, tau) {   // 골망에 들어갔다 튕겨 나오는 공의 위치
    const dir = g.side ? 1 : -1, line = g.side ? 105 : 0;
    const vx = Math.min(30, Math.max(8, Math.abs(g.v[0]))), vy = Math.max(-6, Math.min(6, g.v[1]));
@@ -246,9 +265,13 @@
   function goalOverlay(playT) {   // 현재 시각이 골 직후라면 {ball, over:Map(i->[x,y,w])}
    let cur = null;
    for (let k = S.ev.length - 1; k >= 0; k--) { const e = S.ev[k]; if (e.type === 'goal' && e.t <= playT + .2) { cur = e; break; } }
-   if (!cur) return null;
-   const g = goalInfo(cur.t); if (!g) return null;
-   const tau = playT - g.t; if (tau < 0 || tau > 14) return null;
+   const g = cur ? goalInfo(cur.t) : null, tauG = g ? playT - g.t : -1;
+   if (!g || tauG < 0 || tauG > 14) {
+    const ix = Math.max(0, Math.min(S.frames.length - 1, Math.floor((playT - S.t0) * 20))), o = outInfo(ix);
+    if (o && playT - o.t >= 0 && playT - o.t < 3.5) return { ball: outBall(o, playT - o.t), over: new Map() };
+    return null;
+   }
+   const tau = tauG;
    const out = { ball: tau < 4.5 ? netBall(g, tau) : null, over: new Map() };
    const c = celeb(g, cur), fade = Math.max(0, Math.min(1, (c.dur - tau) / 3)), w = fade;
    const mv = (i, T, v, full) => {

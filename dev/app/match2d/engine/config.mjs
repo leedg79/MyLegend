@@ -144,6 +144,7 @@ P.reflex={obs:.7,ctrl:.75,turn:.8,plan:.9}; // 2D game: mild (obs/ctrl/turn x.8-
 P.otp={xMax:72,backMax:-1.5,backP:.9,base:.2,k:.45,R:8,pm:.1,max:.85,wait:.05,sSafe:.85,sThr:.65,fwd:6,faceA:Math.PI/3,maxA:Math.PI*.75,thrBonus:.01,sig:1.25}; // otp: one-touch pass chance on reception (opponent distance R m), thresholds, accuracy penalty
 P.tml={r:1.6,f:.35}; // tmlane: team-mate on the pass line intercepts: success x(f..1) by distance to the line
 P.pre={thr:.45,reach:1.7,turnRate:5,open:10,fw:.08,away:4,minTa:.25}; // pre: receiver scan while the pass is in flight
+P.trap={r:3.5,opp:9,fw:.25,cont:.35,edge:1,vMin:2.5,vMax:5.5}; // trap: first touch/movement away from opponents on reception
 P.dview={a0:Math.PI/3,side:.7,back:.3,near:4,sense:8,behind:2.09,pref:.25,maxTurn:3,minPressure:.7,okSucc:.55}; // dview: view range factor front/side/back, always-known radius, opponents behind (>120deg) beyond `sense` unknown, pass preference +pref per body turn (max maxTurn turns), no look-turn under pressure < minPressure s
 P.swr={dy:25,sure:.97}; // swr: cross-field switch pass (|dy|>dy, not a cross) only for playmaker roles (p.pm); everyone else only when success >= sure
 P.gkup={x:46}; // gkup: while the keeper holds the ball the whole team shapes itself as if the ball were at this local x (pushes up)
@@ -298,6 +299,7 @@ export const FLAGS={
  otp:{on:false,domain:'decision',desc:'one-touch pass on reception: safe pass to a free team-mate or through ball to a runner; chance rises with opponent proximity'},
  tmlane:{on:false,domain:'decision',desc:'a team-mate standing on the pass line lowers pass success'},
  pre:{on:false,domain:'decision',desc:'receiver scans while the ball travels: checks to the ball under pressure and pre-turns the body towards the best option'},
+ trap:{on:false,domain:'execution',desc:'directional first touch: after control the player moves towards the side with fewer opponents (keeps running direction when on the run)'},
  dview:{on:false,domain:'decision',desc:'directional view for the ball holder; body turns raise the pass preference'},
  crnd:{on:false,domain:'tactics',desc:'corner kick defending layout (counter runner, FBs on posts, rest around the box)'},
  swr:{on:false,domain:'decision',desc:'switch of play only by playmaker roles; others only when certain'},
