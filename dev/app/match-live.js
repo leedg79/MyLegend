@@ -235,7 +235,8 @@
   lastStats={...stats};
   const answer=await proceed;
   // 결과 반영은 주간 전체를 다시 계산하므로 기기에 따라 오래 걸린다: 경과 시간을 보여 멈춘 것이 아님을 알린다
-  const t0=Date.now(),tick=setInterval(()=>{if(!message.isConnected){clearInterval(tick);return;}const sec=Math.round((Date.now()-t0)/1000);message.textContent='경기 결과 및 주간 기록 반영 중… '+sec+'초 (기기에 따라 1분 이상 걸릴 수 있습니다)';},1000);
+  let prog=null;const onProg=e=>{prog=e.detail;};window.addEventListener('legend-matchprogress',onProg);
+  const t0=Date.now(),tick=setInterval(()=>{if(!message.isConnected){clearInterval(tick);window.removeEventListener('legend-matchprogress',onProg);return;}const sec=Math.round((Date.now()-t0)/1000);message.textContent='경기 결과 및 주간 기록 반영 중… '+sec+'초'+(prog&&prog.total?' · 경기 계산 '+Math.min(prog.done,prog.total)+'/'+prog.total:'')+' (기기에 따라 1분 이상 걸릴 수 있습니다)';},1000);
   try{header(p.minute??90,p.score||lastScore,'결과 반영 중');}catch(e){console.warn(e);}
   return answer;
  }

@@ -193,6 +193,8 @@ def _engine_fixture(f):
     # 경기 선택 화면마다 같은 주를 처음부터 다시 계산하므로, 같은 입력(같은 경기·같은 응답 이력)의 엔진 결과는 재사용한다
     ck=None
     sess=ms.current.get()
+    if sess is not None and not sess.answers and not getattr(sess,'_cc',0):
+        _ENGINE_CACHE.clear(); sess._cc=1   # 새 경기 진행의 첫 호출: 이전 기록은 버린다
     if feed is None and sess is not None:
         ck=(f['id'],q,sess.index,_answers_sig(sess))
         hit=_ENGINE_CACHE.get(ck)
