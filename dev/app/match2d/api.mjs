@@ -235,7 +235,7 @@ export class Match2D {
   _endHalf() {
     const m = this.m;
     if (this.half === 1) {
-      this.timeline.push({ type: 'halftime', minute: 45, score: [...m.score] });
+      this.timeline.push({ type: 'halftime', minute: 45, t: +m.t.toFixed(1), score: [...m.score] });
       this.half = 2;
       this.halfStart = m.t;
       // 후반 킥오프: 팀 1 이 시작
@@ -244,7 +244,7 @@ export class Match2D {
       m.restart = { team: 1, x: 52.5, y: 34, kind: 'kickoff', until: m.t + 20 };
       this.halftimeAt = m.t;
     } else {
-      this.timeline.push({ type: 'fulltime', minute: 90, score: [...m.score] });
+      this.timeline.push({ type: 'fulltime', minute: 90, t: +m.t.toFixed(1), score: [...m.score] });
       this.ended = true;
     }
   }

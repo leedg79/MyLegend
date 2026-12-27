@@ -12,7 +12,7 @@
  const fmt = m => Math.floor(m) + '′';
 
  window.legendMatch2D = payload => new Promise((resolve, reject) => {
-  const worker = new Worker('app/match2d/worker.mjs?v=m2d19', { type: 'module' });
+  const worker = new Worker('app/match2d/worker.mjs?v=m2d20', { type: 'module' });
   const S = {
    frames: [], t0: null, playT: 0, speed: 1, mode: 'all', paused: true, ended: false, summary: null,
    people: [], ev: [], log: [], snaps: [], emitted: 0, h2t: null, instr: { shot: 3, dribble: 3, passRisk: 3, cross: 3, tackle: 3, press: 3 },
@@ -108,14 +108,14 @@
 
   // ---- 재생 ----
   const minuteAt = t => S.h2t != null && t >= S.h2t ? 45 + (t - S.h2t) / 60 : t / 60;
-  const level = e => e.type === 'goal' ? 4 : e.type === 'halftime' || e.type === 'fulltime' ? 4 : e.type === 'shot' ? (e.onTarget ? 3 : 2) : e.type === 'card' || e.type === 'injury' || e.type === 'save' ? 3 : e.type === 'restart' ? ({ kickoff: 2, corner: 2, goalKick: 2, freeKick: 2, penalty: 3 }[e.kind] || 1) : e.type === 'foul' || e.type === 'sub' || e.type === 'tactic' ? 2 : 1;
+  const level = e => e.type === 'goal' ? 4 : e.type === 'halftime' || e.type === 'fulltime' ? 4 : e.type === 'shot' ? (e.onTarget || peopleMeta.find(p => p.id === e.id)?.hero ? 3 : 2) : e.type === 'card' || e.type === 'injury' || e.type === 'save' ? 3 : e.type === 'restart' ? ({ kickoff: 2, corner: 2, goalKick: 2, freeKick: 2, penalty: 3 }[e.kind] || 1) : e.type === 'foul' || e.type === 'sub' || e.type === 'tactic' ? 2 : 1;
   const thr = () => ({ text: 4, vimp: 3, main: 2, all: 0 }[S.mode]);
   const head = () => S.frames.length ? S.frames[S.frames.length - 1][0] : 0;
   const leadFor = () => (S.mode === 'all' ? 20 : 1e9);
   function sendPlay() { worker.postMessage({ cmd: 'play', t: S.playT, lead: S.analysis ? 20 : leadFor() }); }
 
   function comm(e) {
-   const tm = team(e.team ?? teamOf(e.id)).name;
+   const tm = e.team == null && e.id == null ? "" : team(e.team ?? teamOf(e.id)).name;
    if (e.type === 'goal') return ['⚽ 골! ' + (e.own ? '자책골 ' : '') + nameOf(e.id) + ' (' + tm + ')' + (e.assist ? ' · 도움 ' + nameOf(e.assist) : '') + '  ' + e.score.join(' : '), 'goal'];
    if (e.type === 'shot') return null;
    if (e.type === 'foul') return [nameOf(e.id) + '의 파울', ''];
@@ -131,7 +131,7 @@
   }
   // 화면 가운데 큰 자막: [큰글자, 작은글자, 크기(1~4), 멈춤 ms]
   function caption(e) {
-   const tm = team(e.team ?? teamOf(e.id)).name;
+   const tm = e.team == null && e.id == null ? "" : team(e.team ?? teamOf(e.id)).name;
    if (e.type === 'goal') return ['골!', (e.own ? '자책골 ' : '') + nameOf(e.id) + ' (' + tm + ')' + (e.assist ? ' · 도움 ' + nameOf(e.assist) : '') + '  ' + e.score.join(' : '), 4, 1800];
    if (e.type === 'shot') return null;
    if (e.type === 'save') return ['선방!', nameOf(e.id) + ' · ' + tm, 3, 900];
@@ -177,10 +177,10 @@
   function skipLogic() {
    const th = thr();
    if (th === 0) return;
-   // 장면이 끝난 뒤에도 결과(골·세이브·아웃)와 세레머니가 보이도록 장면 뒤 20초(골은 30초)는 건너뛰지 않는다
-   for (let k = S.ev.length - 1; k >= 0; k--) { const e = S.ev[k]; if (e.t > S.playT) continue; if (level(e) >= th) { if (S.playT < e.t + (e.type === 'goal' ? 30 : 20)) return; break; } if (e.t < S.playT - 40) break; }
-   // 다음 해당 장면까지 멀면 장면 12초 전으로 건너뛴다
-   const nxt = S.ev.find(e => e.t > S.playT + 0.5 && level(e) >= th);
+   // 장면 1초 전부터 장면 뒤 20초(골은 30초)까지는 건너뛰지 않는다: 슈팅 직전 컷·결과·세레머니 누락 방지
+   for (const e of S.ev) if (e.t != null && e.t - 1 <= S.playT && level(e) >= th && S.playT < e.t + (e.type === 'goal' ? 30 : 20)) return;
+   // 다음 해당 장면까지 멀면 장면 60초 전으로 건너뛴다
+   const nxt = S.ev.find(e => e.t != null && e.t > S.playT && level(e) >= th);
    const H = head();
    if (nxt) {
     const pre = nxt.type === 'restart' && nxt.kind === 'kickoff' ? 5 : 60;

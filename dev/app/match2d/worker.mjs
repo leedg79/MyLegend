@@ -10,8 +10,11 @@ function pack() {
   if (!buf.length) return;
   const data = new Float32Array(buf.length * FR);
   buf.forEach((f, i) => data.set(f, i * FR));
-  const evs = g.timeline.slice(sentEv), logs = g.log.slice(sentLog);
-  sentEv = g.timeline.length; sentLog = g.log.length;
+  // 슈팅 결과(유효슈팅 표시)는 몇 초 뒤에 정해지므로, 6초가 지나기 전의 슈팅 이벤트(와 그 뒤)는 다음 묶음으로 미룬다
+  let endEv = g.timeline.length;
+  if (!finished) for (let i = sentEv; i < endEv; i++) { const e = g.timeline[i]; if (e.type === 'shot' && (e.t == null || e.t > g.t - 6)) { endEv = i; break; } }
+  const evs = g.timeline.slice(sentEv, endEv), logs = g.log.slice(sentLog);
+  sentEv = endEv; sentLog = g.log.length;
   postMessage({ type: 'chunk', data, n: buf.length, ev: evs, log: logs, snaps, done: finished }, [data.buffer]);
   buf = []; snaps = [];
 }
