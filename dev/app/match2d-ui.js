@@ -12,7 +12,7 @@
  const fmt = m => Math.floor(m) + '′';
 
  window.legendMatch2D = payload => new Promise((resolve, reject) => {
-  const worker = new Worker('app/match2d/worker.mjs?v=m2d16', { type: 'module' });
+  const worker = new Worker('app/match2d/worker.mjs?v=m2d17', { type: 'module' });
   const S = {
    frames: [], t0: null, playT: 0, speed: 1, mode: 'all', paused: true, ended: false, summary: null,
    people: [], ev: [], log: [], snaps: [], emitted: 0, h2t: null, instr: { shot: 3, dribble: 3, passRisk: 3, cross: 3, tackle: 3, press: 3 },
@@ -389,7 +389,7 @@
   sync();
 
   // ---- 분석 ----
-  const TABS = [['stats', '경기 스탯'], ['players', '선수별 스탯'], ['net', '패스 네트워크'], ['avg', '평균 위치'], ['routes', '패스 경로'], ['shots', '슈팅맵']];
+  const TABS = [['stats', '경기 스탯'], ['players', '선수별 스탯'], ['net', '패스 네트워크'], ['avg', '평균 위치'], ['heat', '히트맵'], ['routes', '패스 경로'], ['shots', '슈팅맵']];
   function inPeriod(t) {
    const h2 = S.h2t ?? 1e9, now = S.playT;
    if (S.fper === 'h1') return t < h2; if (S.fper === 'h2') return t >= h2;
@@ -424,7 +424,7 @@
    const teamSel = [0, 1].map(i => `<button class="${T === i ? 'on' : ''}" data-ft="${i}">${esc(team(i).name)}</button>`).join('');
    const perSel = [['all', '전체'], ['h1', '전반'], ['h2', '후반'], ['l15', '최근 15분']].map(([k, l]) => `<button class="${S.fper === k ? 'on' : ''}" data-fp="${k}">${l}</button>`).join('');
    const pls = peopleMeta.filter(p => p.team === T);
-   const plSel = ['routes', 'shots'].includes(S.tab) ? `<select data-fpl><option value="all">전체 선수</option>${pls.map(p => `<option value="${p.id}" ${S.fplayer === p.id ? 'selected' : ''}>${esc(p.call)}</option>`).join('')}</select>` : '';
+   const plSel = ['routes', 'shots', 'heat'].includes(S.tab) ? `<select data-fpl><option value="all">전체 선수</option>${pls.map(p => `<option value="${p.id}" ${S.fplayer === p.id ? 'selected' : ''}>${esc(p.call)}</option>`).join('')}</select>` : '';
    let body = '';
    const lg = S.log.filter(l => inPeriod(l.t) && l.t <= S.playT && teamOf(l.id ?? l.from) === T);
    if (S.tab === 'stats') {
@@ -454,7 +454,25 @@
    } else if (S.tab === 'shots') {
     const only = S.fplayer;
     const ss = lg.filter(l => l.k === 'shot' && (only === 'all' || l.id === only));
-    body = pitchSvg(ss.map(l => { const [x, y] = flip(l.x, l.y, T); return `<circle cx="${x}" cy="${y}" r="${1 + 3 * l.xg}" fill="${l.goal ? '#ffd24a' : l.on ? '#8fe3ff' : 'none'}" stroke="${l.goal ? '#fff' : '#ddd'}" stroke-width=".35" fill-opacity=".85"/>`; }).join('')) + `<small>슈팅 ${ss.length}개 · 금색 골 / 하늘색 유효 / 빈 원 빗나감 · 원 크기 = 기대득점</small>`;
+    const rr = xg => .35 + 3.65 * Math.pow(Math.max(.005, Math.min(1, xg)), .6);
+    const mark = l => {
+     const [x, y] = flip(l.x, l.y, T), r = rr(l.xg), res = l.res ?? (l.goal ? 'goal' : l.on ? 'save' : 'miss'), sw = Math.max(.18, Math.min(.4, r * .18)), st = `stroke="#fff" stroke-width="${sw}"`;
+     const X = (rx) => `<path d="M${x - rx} ${y - rx}L${x + rx} ${y + rx}M${x - rx} ${y + rx}L${x + rx} ${y - rx}" stroke="#fff" stroke-width="${sw}" fill="none" stroke-linecap="round"/>`;
+     if (res === 'goal') return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" ${st}/>`;
+     if (res === 'miss') return X(r * .75);
+     if (res === 'block') return `<circle cx="${x}" cy="${y}" r="${r}" fill="none" ${st}/>` + X(r * .6);
+     return `<circle cx="${x}" cy="${y}" r="${r}" fill="none" ${st}/><path d="M${x} ${y - r}A${r} ${r} 0 0 0 ${x} ${y + r}Z" fill="#fff"/>`;
+    };
+    body = pitchSvg(ss.map(mark).join('')) + `<small>슈팅 ${ss.length}개 · ● 골 · ✕ 빗나감 · ◐ 선방 · ⊗ 수비 블록 · 크기 = 기대득점(xG)</small>`;
+   } else if (S.tab === 'heat') {
+    const gx = 21, gy = 14, cell = new Float32Array(gx * gy), only = S.fplayer; let mx = 0;
+    for (let i = 0; i < S.frames.length; i += 4) {
+     const f = S.frames[i]; if (f[0] > S.playT) break; if (!inPeriod(f[0])) continue;
+     for (let p = 0; p < NP; p++) { const pm = peopleMeta[p]; if (pm.team !== T || (only !== 'all' && pm.id !== only)) continue; if (pm.off && f[0] >= pm.offT) continue;
+      const [x, y] = flip(f[5 + p * 2], f[6 + p * 2], T), cx = Math.min(gx - 1, Math.max(0, Math.floor(x / 105 * gx))), cy = Math.min(gy - 1, Math.max(0, Math.floor(y / 68 * gy))); mx = Math.max(mx, ++cell[cy * gx + cx]); }
+    }
+    const rects = []; for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) { const v = cell[j * gx + i] / (mx || 1); if (v < .03) continue; const h = (1 - Math.min(1, v)) * 240; rects.push(`<rect x="${i * 105 / gx}" y="${j * 68 / gy}" width="${105 / gx + .05}" height="${68 / gy + .05}" fill="hsl(${h} 90% 50%)" fill-opacity="${.18 + .6 * Math.sqrt(v)}"/>`); }
+    body = pitchSvg(`<g style="filter:blur(.9px)">${rects.join('')}</g>`) + `<small>${esc(team(T).name)} ${only === 'all' ? '팀' : esc(peopleMeta.find(p => p.id === only)?.call ?? '')} 히트맵 · 공격 방향 →</small>`;
    }
    const instr = INSTR.map(([k, l]) => `<label>${l}<input type="range" min="1" max="5" step="1" value="${S.instr[k]}" data-ins="${k}"><b>${STEP[S.instr[k] - 1]}</b></label>`).join('');
    a.innerHTML = `<div class="m2d-an-head"><span class="m2d-tabs">${tabs}</span><button class="m2d-x" data-close>닫기 ✕</button></div>

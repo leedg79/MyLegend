@@ -146,6 +146,7 @@ export class Match2D {
       this._dist[z.id] += Math.hypot(z.x - l[0], z.y - l[1]);
       l[0] = z.x; l[1] = z.y;
     }
+    { const sl = this._shotLog; if (sl && !sl.res && m.t - sl.t > .08 && m.t - sl.t < 2.5) { const lz = this.byId[m.ball.last]; if (lz && lz.team !== sl.team && lz.role !== 'GK') sl.res = 'block'; } }
     this.coach.tick();
     this._hazard();
     if (m.events.length > 3000) m.events.splice(0, m.events.length - 300);
@@ -299,13 +300,18 @@ export class Match2D {
           if (!e.own && gz) {
             this.stats[gz.id].goals++;
             if (sh && sh.id === gz.id && sh.assist) this.stats[sh.assist].assists++;
-            if (this.log.length) { const l = this.log.findLast(x => x.k === 'shot' && x.id === gz.id); if (l) l.goal = true; }
+            if (this.log.length) { const l = this.log.findLast(x => x.k === 'shot' && x.id === gz.id); if (l) { l.goal = true; l.res = 'goal'; } }
           } else if (gz) this.stats[gz.id].ownGoals++;
           this.timeline.push({ type: 'goal', minute: min, id: gz?.id, team: scoringTeam, own: !!e.own, assist: !e.own && sh?.assist || null, score: [...m.score] });
           break;
         }
         case 'save': {
+          if (this._shotLog && !this._shotLog.res && e.t - this._shotLog.t < 5) this._shotLog.res = 'save';
           if (this._shot && e.t - this._shot.t < 4 && !this._shot.onTarget) { this._markOn(); if (S) S.saves++; if (z) this.timeline.push({ type: 'save', minute: min, id: z.id, team: z.team }); }
+          break;
+        }
+        case 'out': {
+          const sl = this._shotLog; if (sl && !sl.res && e.t - sl.t < 8) sl.res = 'miss';
           break;
         }
         case 'restart': {
