@@ -1168,8 +1168,11 @@ def post(path, body_text):
             from story_engine import fixed
             fixed._seen.clear()
             token = ms.current.set(session)
+            import player_stats as _ps
+            if not body.get('match_answers'): _ps.clear_engine_cache()
             try:
                 d = _advance_with_stats(d, body)
+                _ps.clear_engine_cache()
                 if session and session.index != len(session.answers): raise ValueError('unused match responses')
             except ChoiceRequired as pending:
                 v36._ctx['week'] = None
@@ -1209,6 +1212,9 @@ def _load(d):
     global _state
     if not isinstance(d, dict) or not isinstance(d.get('career'), dict):
         raise ValueError('LEGEND 저장 파일이 아닙니다')
+    try:
+        import player_stats as _ps0; _ps0.clear_engine_cache()
+    except Exception: pass
     _begin('replace')
     npc_market.reset()
     _state = d

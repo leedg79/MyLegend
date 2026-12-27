@@ -158,6 +158,18 @@ def save_preview(f, clubs, formation, totals, ids, players, lc=None):
             rows.append(dict(id=pid,name=names.get(pid,pid),position=SHAPES[formation][p.slot][0],starter=started,rating=a.get('rating_sum',0),goals=a.get('goals',0),assists=a.get('assists',0)))
         f.setdefault('preview',{})[club]=dict(formation=formation,tactics=asdict(Tactic(formation=formation)),stats=dict({k:st.get(k,0) for k in ('possession_seconds','shots','passes','completed','goals')}, possession=100*st.get('possession_seconds',0)/max(1,sum(t.get('possession_seconds',0) for t in totals))),players=rows)
 
+_ENGINE_CACHE = {}
+def clear_engine_cache():
+    _ENGINE_CACHE.clear()
+def _answers_sig(sess):
+    sig = getattr(sess, '_sigs', None)
+    if sig is None: sig = sess._sigs = {}
+    k = sess.index
+    if k not in sig:
+        import json, hashlib
+        sig[k] = hashlib.md5(json.dumps(sess.answers[:k], sort_keys=True, default=str).encode()).hexdigest()
+    return sig[k]
+
 def _engine_fixture(f):
     h, a, tier = f['home'], f['away'], f['tier']
     q = (strength(h), strength(a))
@@ -178,8 +190,18 @@ def _engine_fixture(f):
             mapping={row[0]:row[1] for row in comp.roster(club)}
             mapping.update({i:mapping.get(row[0]) for i,row in enumerate(xi)})
             names.append(mapping)
-    totals, players = _orig_simulate(seed=seed(f['id']), quality=q, hero=None,lifecycle=lc,commentary=feed,commentary_names=names,
-                                     fixed_rosters=(tuple(x[2] for x in lh), tuple(x[2] for x in la)))
+    # 경기 선택 화면마다 같은 주를 처음부터 다시 계산하므로, 같은 입력(같은 경기·같은 응답 이력)의 엔진 결과는 재사용한다
+    ck=None
+    sess=ms.current.get()
+    if feed is None and sess is not None:
+        ck=(f['id'],q,sess.index,_answers_sig(sess))
+        hit=_ENGINE_CACHE.get(ck)
+        if hit is not None:
+            totals,players,lc=hit
+    if ck is None or ck not in _ENGINE_CACHE:
+        totals, players = _orig_simulate(seed=seed(f['id']), quality=q, hero=None,lifecycle=lc,commentary=feed,commentary_names=names,
+                                         fixed_rosters=(tuple(x[2] for x in lh), tuple(x[2] for x in la)))
+        if ck is not None:_ENGINE_CACHE[ck]=(totals,players,lc)
     f['score'] = [totals[0]['goals'], totals[1]['goals']]
     f['engine'] = 1
     save_preview(f,(h,a),FORMATION,totals,([x[0] for x in lh],[x[0] for x in la]),players,lc)
