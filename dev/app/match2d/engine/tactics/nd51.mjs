@@ -12,7 +12,7 @@ export function ndOverlay(m){
  const o=m.owner,b=m.ball,last=m.p.find(z=>z.id===b.last),att=o?o.team:last?last.team:null;if(att==null||m.restart)return;
  if(o){if(m.nd51Poss&&m.nd51Poss.team!==o.team)m.nd51Tr={team:m.nd51Poss.team,t0:m.t,lossX:local(m.nd51Poss.pos,m.nd51Poss.team).x};m.nd51Poss={team:o.team,pos:{x:o.x,y:o.y}};}
  for(const T of [0,1]){const own=m.p.filter(z=>z.team===T&&z.role!=='GK'&&!z.air&&!z.slideState);
-  if(T===att){if(F.ndl)attackLine(m,T,own,o);if(F.ndg)gkPos(m,T);if(F.ndm&&o)dropToReceive(m,T,own,o);}
+  if(T===att){if(F.ndl)attackLine(m,T,own,o);if(F.ndg)gkPos(m,T);if(F.ndm&&o)dropToReceive(m,T,own,o);if(F.fpl){if(o)finRuns(m,T,own,o);finLay(m,T,own);}}
   else{if(F.ndm&&o)defend(m,T,own,o);if(F.ndr)transition(m,T,own,o);}
 }
 }
@@ -119,3 +119,21 @@ function fbReturn(m,T,own){const C=P.fbret,cbs=own.filter(z=>z.role==='CB');if(!
 function dmCap(m,T,own){const C=P.dmcap,cms=own.filter(z=>z.role==='CM');if(!cms.length)return;const cx=cms.reduce((s,z)=>s+local(z,T).x,0)/cms.length+C.ahead;
  for(const p of own){if(p.role!=='DM'&&p.role!=='DLP'||!p.target||p===m.owner||['receive','claim','restart','looseRecover'].includes(p.target.task))continue;
   const lt=local(p.target,T);if(lt.x<=cx)continue;p.target={...p.target,...point(cx,lt.y,T)};m.dmcapN=(m.dmcapN||0)+1;}}
+
+// ---- fin: the winger reaches the byline -> striker / opposite winger sprint at the near and far post, midfielders take the cut-back positions
+function finRuns(m,T,own,o){if(o.role!=='W'||m.owner!==o)return;const F=P.fin,u=local(o,T),ay=Math.abs(u.y-34),sg=Math.sign(u.y-34)||1;
+ if(!(ay>=F.runAy&&(u.x>=F.runX2||(o.fin51?.kind==='bye'&&u.x>=F.runX))))return;
+ const fr=own.filter(z=>free(z)&&z!==o),sts=fr.filter(z=>z.role==='ST').sort((a,b)=>d(a,o)-d(b,o)),ows=fr.filter(z=>z.role==='W').sort((a,b)=>d(a,o)-d(b,o));
+ // the striker takes the spot (near post / central / far post) where the defenders leave the most room; the opposite winger (or second striker) takes the far side
+ const spots=[{k:'near',x:F.postX,y:34+sg*F.nearY},{k:'mid',x:F.postX-2,y:34},{k:'far',x:F.postX-1,y:34-sg*F.farY}],defs=m.p.filter(z=>z.team!==T&&z.role!=='GK');
+ const room=s=>{const q=point(s.x,s.y,T);return Math.min(99,...defs.map(z=>d(z,q)));};
+ const st=sts[0],other=ows[0]??sts[1];
+ if(st){const pick=spots.slice().sort((a,b)=>room(b)-room(a))[0];setL(st,T,pick.x,pick.y,'support',9.8);m.finStat??={};m.finStat['st_'+pick.k]=(m.finStat['st_'+pick.k]||0)+1;
+  if(other){const rest=spots.filter(s=>s!==pick&&s.k!=='mid').sort((a,b)=>room(b)-room(a))[0]??spots[2];setL(other,T,rest.x,rest.y,'support',9.8);}}
+ const mids=fr.filter(z=>['AM','CM','DLP','DM'].includes(z.role)).sort((a,b)=>d(a,{x:0,y:0})*0+Math.abs(local(a,T).x-84)-Math.abs(local(b,T).x-84)).slice(0,2);
+ if(mids[0])setL(mids[0],T,F.cbA[0],34+F.cbA[1],'support',9);
+ if(mids[1])setL(mids[1],T,F.cbB[0],34-sg*F.cbB[1],'support',9);
+ m.finStat??={};m.finStat.runs=(m.finStat.runs||0)+1;}
+
+// fpl: the hold-up striker who laid the ball off sprints into the space behind the back line
+function finLay(m,T,own){for(const p of own){const r=p.fplRun;if(!r)continue;if(m.t>r.until||m.owner===p||p.air||p.slideState){p.fplRun=null;continue;}if(!free(p))continue;p.target={x:r.q.x,y:r.q.y,task:'support',speedCap:9.5};}}

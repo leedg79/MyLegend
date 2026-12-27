@@ -10,6 +10,7 @@ function lane42(a,b,es,speed=15){let m=3;const len=d(a,b);for(const f of [.25,.5
 import {reception} from '../physics/control-model.mjs';
 import {groundPlan,groundV0ForTime,loftLaunch,groundTime} from '../core/kin43.mjs';
 import {kickSigma} from '../execution/exec43.mjs';
+import {finPlan,behindRun} from './final-third.mjs';
 import {shotValue} from './decision-engine.mjs';
 export const tempoOf=(m,t)=>{const v=m.tactics[t]?.tempo??.5;return clamp(v,0,1);};
 const angDiff=(a,b)=>{let x=Math.abs(a-b)%(2*Math.PI);return x>Math.PI?2*Math.PI-x:x;};
@@ -185,6 +186,7 @@ export class Decision48{
     if(free)best={type:'carry',q,duration:L/(vt*.9),success:1,value:best.value,sprint:true};
     else if(close){const ps=actions.filter(a=>a.type==='pass'&&a.success>=RN.passMin).sort((a,b)=>b.value-a.value)[0],sh=actions.find(a=>a.type==='shot');if(sh&&sh.value>0&&(!ps||sh.value>ps.value))best=sh;else if(ps)best=ps;}}}
   if(m.f48?.pat&&!(m.combo48&&m.combo48.via===p.id)){const cp=patPlan(m,p,t,actions,best,es,mates,dir);if(cp)best=cp;}else if(m.f48?.combo){const cp=comboPlan(m,p,t,actions,best,es,mates,g,dir);if(cp)best=cp;}
+  if(m.f48?.fpl&&p.role!=='GK'){const fo=finPlan(m,p,t,actions,best,es,turnTime);if(fo)best=fo;}
   // defensive safety rule: in the own box, or the own third under pressure, clear when there is no safe pass
   if(p.role!=='GK'&&(box&&pressure<1.6||(ownThird&&pressure<.8))){
    const safe=actions.some(a=>a.type==='pass'&&a.success>=(m.f48?.clr?(box?P.decision.clearThreshold.box:P.decision.clearThreshold.third):(box?P.decision.clearThreshold.boxOld:P.decision.clearThreshold.thirdOld))&&(a.r?.role==='GK'||local(a.q,t).x>=me.x-6)&&!(a.r?.role!=='GK'&&inOwnBox(a.q,t)));
@@ -223,6 +225,7 @@ export class Decision48{
   if(best.duration){p.target={...best.q,task:best.type,...(best.sprint?{speedCap:p.vmax43??7.2}:{})};m.next=m.t+best.duration;}
   else{if(m.f48?.combo||m.f48?.pat){const S=m.comboStat48??={plan:0,gago:0,third:0,done:0,via:0};if(best.combo){const c=best.combo,run=m.p.find(z=>z.id===c.runner);m.combo48={team:t,via:c.via,runner:c.runner,F:c.F,kind:c.kind,pat:c.pat,until:m.t+c.T+(c.pat?P.pat.window:P.decision.combo.window)};S.plan++;S[c.kind]=(S[c.kind]||0)+1;if(c.pat)S['pat_'+c.kind]=(S['pat_'+c.kind]||0);if(run)run.target={...c.F,task:'combo',speedCap:7.2};}
     else if(m.combo48&&m.combo48.via===p.id&&best.type==='pass'){S.via++;if(best.r?.id===m.combo48.runner){S.done++;if(m.combo48.pat)S['pat_'+m.combo48.kind]=(S['pat_'+m.combo48.kind]||0)+1;}m.combo48=null;}}
+   if(m.f48?.fpl&&best.fin==='lay'&&best.type==='pass'){const br=behindRun(m,p);if(br){p.fplRun={q:br.q,until:m.t+3};m.finStat.behindRun=(m.finStat.behindRun||0)+1;}}
    if(KD)p.kmode48=best.heel?'heel':(best.th>.5?best.th:null);p.face=Math.atan2(best.q.y-p.y,best.q.x-p.x);m.kick(p,best.q,best.speed,best.type,best.r,!!best.loft);p.kmode48=null;}
  }
 }
