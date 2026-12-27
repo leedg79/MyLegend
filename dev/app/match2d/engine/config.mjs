@@ -104,7 +104,7 @@ P.gkabs={k:.6}; // gkabs: keeper reach x clamp(1+k*(mean(reflexes,diving,gkPosit
 P.wshot={k:1,min:.25}; // wshot: shot-attempt xG threshold x max(min,1-k*(75-shooter shooting skill)/50) (weaker shooters attempt lower-probability shots)
 P.dint={k:.005}; // dint: interception scales the defender ball-touch range (reach 1.15 m and foot-action reach) by 1+(int-75)*k (min .6x)
 P.crea={thr:.7,div:500};
-P.pat={prob:.6,xMin:30,s1Min:.7,minLen:5,maxLen:26,minLen2:5,pressR:4.5,wideY:12,sideMin:6,sideMax:18,fwdMin:.8,latMax:.5,alongX:8,nAhead:3,gAhead:8,gAdd:4,wallAhead:10,slack:.6,oneTouch:1,s2Min:.45,force:.65,window:3};
+P.pat={prob:1,xMin:25,s1Min:.62,minLen:5,maxLen:26,minLen2:5,pressR:4.5,wideY:12,sideMin:6,sideMax:18,fwdMin:.8,latMax:.5,alongX:8,nAhead:3,gAhead:8,gAdd:4,wallAhead:10,slack:.6,oneTouch:1,s2Min:.45,force:.65,window:3};
 // gkk (flag `gkk`): keeper goal kick redirect thresholds: recvR short-kick receiver / landR long-kick landing point opponent distance, lineR opponent distance to the pass line, minLen..maxLen candidate range, vMin..vMax speed, wide fallback (wideX from own goal line, wideY from touchline)
 P.gkk={recvR:3.5,landR:5.5,lineR:2.5,minLen:8,maxLen:45,vMin:12,vMax:30,wideX:45,wideY:6};
 P.cdef={zone:22,width:24,turn:1.75,press:2.5,prob:.85,minSpeed:7,maxSpeed:13};
