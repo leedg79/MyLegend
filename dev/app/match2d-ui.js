@@ -12,7 +12,7 @@
  const fmt = m => Math.floor(m) + '′';
 
  window.legendMatch2D = payload => new Promise((resolve, reject) => {
-  const worker = new Worker('app/match2d/worker.mjs?v=m2d20', { type: 'module' });
+  const worker = new Worker('app/match2d/worker.mjs?v=m2d21', { type: 'module' });
   const S = {
    frames: [], t0: null, playT: 0, speed: 1, mode: 'all', paused: true, ended: false, summary: null,
    people: [], ev: [], log: [], snaps: [], emitted: 0, h2t: null, instr: { shot: 3, dribble: 3, passRisk: 3, cross: 3, tackle: 3, press: 3 },
@@ -39,11 +39,21 @@
     </div>
    </footer>
    <div class="m2d-an hidden"></div>
-   <div class="m2d-final hidden"></div><div class="m2d-pre"></div>`;
+   <div class="m2d-final hidden"></div><div class="m2d-pre"></div>
+   <div class="m2d-load"><img src="app/sns/stadium.webp" alt=""><div class="m2d-load-cap"><p class="m2d-load-meta"></p><div class="m2d-load-vs"><span></span><strong>0 : 0</strong><span></span></div><h2>경기 시작 준비 중</h2><p>선수들이 그라운드에 입장합니다.</p><div class="m2d-load-bar"></div></div></div>`;
   document.body.append(el);
   const $ = s => el.querySelector(s), $$ = s => [...el.querySelectorAll(s)];
   const team = i => payload.teams[i];
   $$('.m2d-tn').forEach(n => n.textContent = team(+n.dataset.t).name);
+  {  // 로딩 화면: 자동 경기와 같은 구성(경기장 배경·경기 일시·팀명)
+   const logo = (n, id) => (typeof clubLogo === 'function' ? clubLogo(id, 'logo-xs', n) : '') + esc(n);
+   const comp = typeof compName === 'function' ? compName(payload.competition || '') : (payload.competition || '');
+   $('.m2d-load-meta').textContent = (payload.date || '') + (comp ? ' · ' + comp : '');
+   const sp = $$('.m2d-load-vs span'), mine = payload.hero_slot != null ? 0 : 0;
+   sp[0].innerHTML = logo(payload.team || team(0).name, payload.team_id); sp[1].innerHTML = logo(payload.opponent || team(1).name, payload.opponent_id);
+   S.loadAt = performance.now();
+  }
+  const hideLoad = () => { const w = Math.max(0, 1500 - (performance.now() - S.loadAt)); setTimeout(() => $('.m2d-load')?.classList.add('hidden'), w); };
 
   // ---- 명단(콜네임) ----
   const peopleMeta = [];
@@ -76,7 +86,7 @@
   worker.onerror = e => { cleanup(); reject(new Error('2D 경기 계산 오류: ' + (e.message || ''))); };
   worker.onmessage = ev => {
    const d = ev.data;
-   if (d.type === 'ready') { S.presets = d.presets; S.pinfo = d.info; renderSides(); showPre(); }
+   if (d.type === 'ready') { S.presets = d.presets; S.pinfo = d.info; renderSides(); showPre(); hideLoad(); }
    else if (d.type === 'chunk') {
     for (let i = 0; i < d.n; i++) S.frames.push(d.data.subarray(i * FR, (i + 1) * FR));
     if (S.t0 == null && S.frames.length) S.t0 = S.frames[0][0];

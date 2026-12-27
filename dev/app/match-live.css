@@ -185,3 +185,12 @@
 .ml-pitchbox .ml-pf h3{font-size:clamp(8px,1.4vw,11px)}
 /* 컨트롤은 아래쪽 한 줄(2D 화면과 동일) */
 .match-live:not(.ml-report-view) .ml-toolbar{order:5}
+
+/* 경기 종료 후 결과 리포트: 라이브 그리드(명단·피치·중계)는 숨기고 리포트만 보인다 */
+.match-live.ml-final-report-view .ml-grid,.match-live.ml-final-report-view .ml-rosterL,.match-live.ml-final-report-view .ml-rosterR,.match-live.ml-final-report-view .ml-pitchbox,.match-live.ml-final-report-view .ml-header,.match-live.ml-final-report-view .ml-toolbar{display:none!important}
+.ml-result-footer span{font-variant-numeric:tabular-nums}
+/* 상단 바: 2D 화면과 같은 한 줄(팀명 · 스코어 · 팀명 · 경기 분) + 얇은 진행 막대 */
+.match-live:not(.ml-report-view) .ml-header{display:grid;grid-template-columns:auto auto auto 1fr;justify-content:start;align-items:center;text-align:left;gap:0 16px;padding:2px 6px}
+.match-live:not(.ml-report-view) .ml-header small{grid-column:auto;font-size:13px;color:#8fe9c0;text-align:left}
+.match-live:not(.ml-report-view) .ml-header progress{grid-column:1/-1;height:3px;margin-top:3px}
+.match-live:not(.ml-report-view) .ml-header strong{font-size:24px}
