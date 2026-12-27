@@ -200,6 +200,12 @@ export class Decision48{
    if(bad(best)){const ok=actions.filter(a=>!bad(a)&&a.type!=='hold'&&(a.type!=='pass'||a.r?.role==='GK'||inOwnBox(a.q,t)===false)).sort((x,y)=>y.value-x.value)[0],clr=actions.find(a=>a.type==='clear');
     if(me.x<L0.defX&&(!ok||ok.type==='carry'&&pressure<1.2)&&clr&&ownThird)best=clr;else if(ok)best=ok;else if(clr)best=clr;}}
   if(m.f48?.dbgc&&p.role!=='GK'&&ownThird){const R=(m.dbgClr??={});const k=(box?'box':'third')+(pressure<.8?'_p<.8':pressure<1.6?'_p<1.6':'_calm')+':'+best.type+(best.type==='pass'?(best.loft?'(loft)':local(best.q,t).x>me.x+8?'(fwd)':'(short)'):'');R[k]=(R[k]||0)+1;}
+  // otp: one-touch decision right after a pass is received. The closer the opponents, the likelier a first-time pass to a free team-mate (or a through ball to a runner when facing forward); no good option -> control the ball and decide as usual
+  if(m.f48?.otp&&p.otTry===p.controlAt&&p.controlAt!=null){p.otTry=null;const O=P.otp,fc2=p.face??(t?Math.PI:0);
+   const ok=actions.filter(a=>a.type==='pass'&&a.r&&a.r.role!=='GK'&&!a.loft&&a.q&&a.success>1e-6).map(a=>{const th=angDiff(fc2,Math.atan2(a.q.y-p.y,a.q.x-p.x)),fwd=local(a.q,t).x-me.x,run=Math.hypot(a.r.vx||0,a.r.vy||0)>2.5,thr=fwd>O.fwd&&run&&th<=O.faceA;
+    const s=a.success*(thr?1:Math.max(.5,1-.25*th/Math.PI));return {a,s,thr,th};}).filter(o=>o.thr?o.a.success>=O.sThr:o.a.success>=O.sSafe&&o.th<=O.maxA).sort((x,y)=>(y.a.value+(y.thr?O.thrBonus:0)+(y.s-y.a.success)*.02)-(x.a.value+(x.thr?O.thrBonus:0)+(x.s-x.a.success)*.02));
+   if(ok.length){best={...ok[0].a,tau:0};m.otStat??={n:0,thr:0};m.otStat.n++;if(ok[0].thr)m.otStat.thr++;p.otNow=true;p.turned41=false;p.holdTime=0;p.face=Math.atan2(best.q.y-p.y,best.q.x-p.x);m.audit35.push({t:m.t,id:p.id,type:'pass',value:best.value,success:best.success,otp:true});m.kick(p,best.q,best.speed,best.type,best.r,false);p.otNow=false;return;}
+   m.next=Math.max(m.t+.02,p.controlAt+(p.ctrlWait51??.4));return;}
   // body orientation: turning takes time before the ball can be played that way
   const tau=(best.tau??0)*(m.f48?.reflex?P.reflex.turn:1);
   if((best.type==='pass'||best.type==='shot'||best.type==='clear')&&tau>P.execution.turn.free&&!p.turned41){

@@ -17,7 +17,7 @@ export class Match43 extends Match42{
   const b=this.ball,len0=Math.hypot(q.x-b.x,q.y-b.y);
   if(type!=='shot'&&len0>.5){
    const cross=type==='pass'&&loft&&Math.abs(b.y-34)>16&&(p.team?105-b.x:b.x)>75;
-   let sg=kickSigma(this,p,len0,loft,b,q,true);if(cross)sg*=1+.6*clamp(Math.hypot(p.vx,p.vy)/(p.vmax43??7.2),0,1);if(cross&&this.f48?.xcross&&p.crossing!=null)sg*=clamp(1-(p.crossing-P.attrBase)*P.xcross.k,P.xcross.min,P.xcross.max);
+   let sg=kickSigma(this,p,len0,loft,b,q,true);if(p.otNow)sg*=P.otp.sig;if(cross)sg*=1+.6*clamp(Math.hypot(p.vx,p.vy)/(p.vmax43??7.2),0,1);if(cross&&this.f48?.xcross&&p.crossing!=null)sg*=clamp(1-(p.crossing-P.attrBase)*P.xcross.k,P.xcross.min,P.xcross.max);
    const a=Math.atan2(q.y-b.y,q.x-b.x)+gauss(this)*sg,lenE=1+gauss(this)*sg*.8,len=Math.max(.5,len0*lenE);
    q={x:b.x+Math.cos(a)*len,y:b.y+Math.sin(a)*len};if(!loft)speed=speed*Math.sqrt(Math.max(.3,lenE));
    this.kickErr43={sg,dev:Math.hypot(q.x-b.x-Math.cos(Math.atan2(q.y-b.y,q.x-b.x))*len0,0)};}

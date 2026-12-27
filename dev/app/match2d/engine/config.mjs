@@ -141,6 +141,7 @@ P.lift={lead:.6,leadMax:8,stepK:8,catchGap:2,catchSpeed:7,m:10,from:35,ramp:25,c
 P.sprint={scanFree:.15,len:18,half:7,margin:4,stop:14,etaK:.9,etaPlus:.5};
 // reflex: multipliers for physical, immediate reactions only (ball-observation delay, trap/control settle time, body-turn time, team plan interval s); shot/pass/dribble deliberation (scan) is unchanged
 P.reflex={obs:.7,ctrl:.75,turn:.8,plan:.9}; // 2D game: mild (obs/ctrl/turn x.8-.85, plan interval unchanged)
+P.otp={base:.3,k:.5,R:8,pm:.1,max:.85,wait:.05,sSafe:.85,sThr:.65,fwd:6,faceA:Math.PI/3,maxA:Math.PI*.75,thrBonus:.01,sig:1.25}; // otp: one-touch pass chance on reception (opponent distance R m), thresholds, accuracy penalty
 P.dview={a0:Math.PI/3,side:.7,back:.3,near:4,sense:8,behind:2.09,pref:.25,maxTurn:3,minPressure:.7,okSucc:.55}; // dview: view range factor front/side/back, always-known radius, opponents behind (>120deg) beyond `sense` unknown, pass preference +pref per body turn (max maxTurn turns), no look-turn under pressure < minPressure s
 P.swr={dy:25,sure:.97}; // swr: cross-field switch pass (|dy|>dy, not a cross) only for playmaker roles (p.pm); everyone else only when success >= sure
 P.gkup={x:46}; // gkup: while the keeper holds the ball the whole team shapes itself as if the ball were at this local x (pushes up)
@@ -292,6 +293,7 @@ export const FLAGS={
  sep:{on:false,domain:'tactics',desc:'minimum 4 m separation between team-mates (magnet-like personal space) incl. the ball holder'},
  spread:{on:false,domain:'tactics',desc:'attack support targets keep a minimum distance from the ball holder (anti-crowding)'},
  psup:{on:false,domain:'tactics',desc:'designated pass options (back/central) move to playable spots'},
+ otp:{on:false,domain:'decision',desc:'one-touch pass on reception: safe pass to a free team-mate or through ball to a runner; chance rises with opponent proximity'},
  dview:{on:false,domain:'decision',desc:'directional view for the ball holder; body turns raise the pass preference'},
  crnd:{on:false,domain:'tactics',desc:'corner kick defending layout (counter runner, FBs on posts, rest around the box)'},
  swr:{on:false,domain:'decision',desc:'switch of play only by playmaker roles; others only when certain'},
