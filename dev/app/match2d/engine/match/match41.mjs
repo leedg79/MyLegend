@@ -82,11 +82,11 @@ export class Match41 extends Match39{
   super.step();
   if(this.restart)return;
   for(const e of this.events.slice(n)){if(e.type!=='control')continue;const p=this.p.find(z=>z.id===e.by);if(!p)continue;
-   if(Math.hypot(bvx,bvy)>1.5){const sp=Math.hypot(bvx,bvy),G={x:p.team?0:105,y:34},gl=Math.hypot(G.x-p.x,G.y-p.y)||1,open=p.role==='GK'?0:.45;const fx=-bvx/sp*(1-open)+(G.x-p.x)/gl*open,fy=-bvy/sp*(1-open)+(G.y-p.y)/gl*open;p.face=Math.atan2(fy,fx);}p.turn41=null;p.turned41=false;
+   if(Math.hypot(bvx,bvy)>1.5&&!(p.pre48&&this.t<=p.pre48.until+.4)){const sp=Math.hypot(bvx,bvy),G={x:p.team?0:105,y:34},gl=Math.hypot(G.x-p.x,G.y-p.y)||1,open=p.role==='GK'?0:.45;const fx=-bvx/sp*(1-open)+(G.x-p.x)/gl*open,fy=-bvy/sp*(1-open)+(G.y-p.y)/gl*open;p.face=Math.atan2(fy,fx);}p.turn41=null;p.turned41=false;
    // settle + scan before the first decision; shorter under pressure
    const near=Math.min(...this.p.filter(z=>z.team!==p.team).map(z=>d(z,p))),scan=(.7+.6*(1-tempoOf(this,p.team)))*75/(p.judgment??75)*clamp(near/6,.45,1)+(p.role==='GK'?.4:0);
    if(this.owner===p)this.next=Math.max(this.next,this.t+scan*(this.f48?.sprint&&p.role!=='GK'&&freeAhead(this,p)?P.sprint.scanFree:1));}
-  for(const p of this.p){if(p.turn41){if(this.t>=p.turn41.until){p.face=p.turn41.face;p.turn41=null;p.turned41=true;}continue;}const s=Math.hypot(p.vx,p.vy);if(s>1.2)p.face=Math.atan2(p.vy,p.vx);}
+  for(const p of this.p){if(p.turn41){if(this.t>=p.turn41.until){p.face=p.turn41.face;p.turn41=null;p.turned41=true;}continue;}if(p.pre48&&this.t<=p.pre48.until){p.face=p.pre48.face;continue;}const s=Math.hypot(p.vx,p.vy);if(s>1.2)p.face=Math.atan2(p.vy,p.vx);}
   this.receiver41();this.keeper41();this.track41();
  }
 }

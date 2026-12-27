@@ -11,7 +11,7 @@ import { physique43 } from './engine/match/match43.mjs';
 import { AICoach } from './coach.mjs';
 import { choosePreset, PRESETS } from './presets.mjs';
 
-export const FLAGS = 'all,dabs,acc,dint,dmark,dpress,dpos,lead,gkabs,wshot,bdir,snap,reflex,gkup,swr,dview,gkb,crnd,otp';
+export const FLAGS = 'all,dabs,acc,dint,dmark,dpress,dpos,lead,gkabs,wshot,bdir,snap,reflex,gkup,swr,dview,gkb,crnd,otp,tmlane,pre,pat';
 export const DT = 0.05;
 const INJ_FOUL = 0.025;                 // 파울 한 번당 피해 선수의 부상 확률
 export const HALF = 45 * 60;            // 한 하프 = 시계 45분
@@ -41,7 +41,7 @@ export class Match2D {
    */
   constructor(cfg) {
     this.cfg = cfg;
-    process.env.F48 = FLAGS + (process.env.XF ? ',' + process.env.XF : '');
+    process.env.F48 = (FLAGS + (process.env.XF ? ',' + process.env.XF : '')).split(',').filter(f => !(process.env.XOFF || '').split(',').includes(f)).join(',');
     const all = [];
     this.people = {};
     for (const t of [0, 1]) {

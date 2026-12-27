@@ -42,6 +42,20 @@ export class Match48 extends Match47{
   }
   return super.kick(p,q,speed,type,receiver,loft);}
  constructor(...a){super(...a);const t=new Tactical48();const dec=new Decision48(),d51=new Decision51();this.decisionEngine={decide:p=>(this.f48?.nd||(this.f48?.ndg&&p.role==='GK'))?d51.decide(this,p):dec.decide(this,p)};this.tacticalEngine={shape:()=>{const r=t.plan(this);if(this.f48.run)this.run48();if(this.f48.nd)this.nd51();if(this.f48.ndm||this.f48.ndr||this.f48.ndl||this.f48.ndg||this.f48.ndz||this.f48.ndk||this.f48.lanes||this.f48.fbret||this.f48.dmcap)ndOverlay(this);if(this.f48.dpress||this.f48.dmark||this.f48.dpos)defAttr(this);if(this.f48.lead)leadAttr(this);applyGkUp(this);return r;}};this.v48=true;this.f48=flags48();calState.on=!!this.f48.cal;calState.dabs=!!this.f48.dabs;calState.acc=!!this.f48.acc;if(calState.acc)for(const q of this.p)physique43(q);applyTactEnv(this);}
+ // ---- pre: while a pass is in flight the receiver looks around: if an opponent will reach the arrival point soon after the ball he checks towards the ball (meets it earlier),
+ //      and he turns his body towards the best next option (open team-mate, away from the nearest opponent) so that the first touch needs less turning
+ pre48(){const i=this.intent;if(this.owner||this.restart||!i||i.type!=='pass'||!i.receiver||Math.round(this.t/DT)%4)return;
+  const r=this.p.find(z=>z.id===i.receiver),b=this.ball,last=this.p.find(z=>z.id===b.last);if(!r||r.role==='GK'||r.air||r.slideState||!last||last.team!==r.team||r===last)return;
+  const C=P.pre,ta=(i.arrival??1)-(this.t-i.started);if(ta>2.5||ta<.05)return;const q=i.q,opp=this.p.filter(e=>e.team!==r.team&&e.role!=='GK'&&!e.air);
+  let pm=99,ne=null;for(const e of opp){const te=this.eta(e,q,.9);if(te<pm){pm=te;ne=e;}}
+  const press=pm-ta;
+  if(press<C.thr&&r.target?.task==='receive'){const q2=this.intercept(r,C.reach,this.observe(r));if(q2&&q2.margin===undefined&&q2.t<ta-.08){r.target={x:q2.x,y:q2.y,task:'receive',deadline:this.t+q2.t,speedCap:7.2};this.preN=(this.preN||0)+1;}}
+  if(ta<C.minTa)return;
+  const t=r.team,dirNe=ne?Math.atan2(ne.y-q.y,ne.x-q.x):null,ad=(a,c)=>{let x=Math.abs(a-c)%(2*Math.PI);return x>Math.PI?2*Math.PI-x:x;};
+  let bs=-1e9,bf=null;for(const z of this.p){if(z.team!==t||z===r||z.role==='GK'||z.air||d(z,q)<4||d(z,q)>40)continue;const open=Math.min(C.open,...opp.map(e=>d(e,z))),fw=local(z,t).x-local(q,t).x,ang=Math.atan2(z.y-q.y,z.x-q.x);
+   const sc=open+C.fw*fw+(dirNe==null?0:C.away*ad(dirNe,ang)/Math.PI);if(sc>bs){bs=sc;bf=ang;}}
+  if(bf==null)return;const cur=r.face??(t?Math.PI:0);let df=bf-cur;while(df>Math.PI)df-=2*Math.PI;while(df<-Math.PI)df+=2*Math.PI;
+  r.pre48={face:cur+Math.max(-C.turnRate*.2,Math.min(C.turnRate*.2,df)),until:this.t+.45};r.face=r.pre48.face;}
  // ---- nd: the passer runs into open space for a short time after the pass (set by Decision51)
  nd51(){for(const p of this.p){const r=p.run51;if(!r)continue;if(this.t>r.until||p.air||p.slideState||this.owner===p){p.run51=null;continue;}p.target={x:r.q.x,y:r.q.y,task:'support',speedCap:7.2};}}
  // ---- run: attackers behind their support target may sprint to it (plan speed ceiling 4.6 nominal = 64% of top speed otherwise)
@@ -82,7 +96,7 @@ export class Match48 extends Match47{
  receiver41(){
   if(this.f48?.rel){const i=this.intent;if(this.owner||!i||i.type!=='pass'||!i.receiver)return;const r=this.p.find(p=>p.id===i.receiver);
    if(r&&this.p.some(e=>e.team===r.team&&e!==r&&['receive','looseRecover'].includes(e.target?.task)))return;}
-  return super.receiver41();
+  const rv=super.receiver41();if(this.f48?.pre)this.pre48();return rv;
  }
  // ---- fat
  prepare(r){super.prepare(r);if(!this.f48?.setp||r.kind==='penalty'||(r.kind!=='freeKick'&&r.kind!=='corner'))return;const S=P.setp,set=(p,lx,ly,T)=>{const g=T?{x:105-lx,y:68-ly}:{x:lx,y:ly},q={x:clamp(g.x,.5,104.5),y:clamp(g.y,.5,67.5),task:'restart'};r.layout.set(p.id,q);p.target=q;};
