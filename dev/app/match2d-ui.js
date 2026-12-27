@@ -12,7 +12,7 @@
  const fmt = m => Math.floor(m) + '′';
 
  window.legendMatch2D = payload => new Promise((resolve, reject) => {
-  const worker = new Worker('app/match2d/worker.mjs?v=m2d21', { type: 'module' });
+  const worker = new Worker('app/match2d/worker.mjs?v=m2d22', { type: 'module' });
   const S = {
    frames: [], t0: null, playT: 0, speed: 1, mode: 'all', paused: true, ended: false, summary: null,
    people: [], ev: [], log: [], snaps: [], emitted: 0, h2t: null, instr: { shot: 3, dribble: 3, passRisk: 3, cross: 3, tackle: 3, press: 3 },
@@ -477,14 +477,26 @@
     };
     body = pitchSvg(ss.map(mark).join('')) + `<small>슈팅 ${ss.length}개 · ● 골 · ✕ 빗나감 · ◐ 선방 · ⊗ 수비 블록 · 크기 = 기대득점(xG)</small>`;
    } else if (S.tab === 'heat') {
-    const gx = 21, gy = 14, cell = new Float32Array(gx * gy), only = S.fplayer; let mx = 0;
+    const gx = 105, gy = 68, only = S.fplayer;   // 1m 격자에 위치를 쌓고 가우시안으로 번지게 한 뒤 색 곡선으로 칠한다(네모 입자 없음)
+    let cell = new Float32Array(gx * gy);
     for (let i = 0; i < S.frames.length; i += 4) {
      const f = S.frames[i]; if (f[0] > S.playT) break; if (!inPeriod(f[0])) continue;
      for (let p = 0; p < NP; p++) { const pm = peopleMeta[p]; if (pm.team !== T || (only !== 'all' && pm.id !== only)) continue; if (pm.off && f[0] >= pm.offT) continue;
-      const [x, y] = flip(f[5 + p * 2], f[6 + p * 2], T), cx = Math.min(gx - 1, Math.max(0, Math.floor(x / 105 * gx))), cy = Math.min(gy - 1, Math.max(0, Math.floor(y / 68 * gy))); mx = Math.max(mx, ++cell[cy * gx + cx]); }
+      const [x, y] = flip(f[5 + p * 2], f[6 + p * 2], T), cx = Math.min(gx - 1, Math.max(0, Math.floor(x))), cy = Math.min(gy - 1, Math.max(0, Math.floor(y))); cell[cy * gx + cx]++; }
     }
-    const rects = []; for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) { const v = cell[j * gx + i] / (mx || 1); if (v < .03) continue; const h = (1 - Math.min(1, v)) * 240; rects.push(`<rect x="${i * 105 / gx}" y="${j * 68 / gy}" width="${105 / gx + .05}" height="${68 / gy + .05}" fill="hsl(${h} 90% 50%)" fill-opacity="${.18 + .6 * Math.sqrt(v)}"/>`); }
-    body = pitchSvg(`<g style="filter:blur(.9px)">${rects.join('')}</g>`) + `<small>${esc(team(T).name)} ${only === 'all' ? '팀' : esc(peopleMeta.find(p => p.id === only)?.call ?? '')} 히트맵 · 공격 방향 →</small>`;
+    const sg = only === 'all' ? 3.6 : 3.2, R = Math.ceil(sg * 3), kr = []; for (let k = -R; k <= R; k++) kr.push(Math.exp(-k * k / (2 * sg * sg)));
+    const blur = (src, w, h, horiz) => { const o = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = 0; for (let k = -R; k <= R; k++) { const xx = horiz ? x + k : x, yy = horiz ? y : y + k; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; v += src[yy * w + xx] * kr[k + R]; } o[y * w + x] = v; } return o; };
+    cell = blur(blur(cell, gx, gy, true), gx, gy, false);
+    const srt = Float32Array.from(cell).sort(), mx = srt[Math.floor(srt.length * .985)] || srt[srt.length - 1] || 0;   // 골키퍼처럼 한곳에 오래 서 있는 선수 때문에 나머지가 옅어지지 않게 상위 1.5%는 포화 처리
+    const stops = [[0, [20, 40, 220]], [.25, [0, 190, 255]], [.5, [60, 220, 90]], [.75, [255, 225, 40]], [1, [255, 45, 25]]];
+    const ramp = v => { for (let k = 1; k < stops.length; k++) if (v <= stops[k][0]) { const [v0, c0] = stops[k - 1], [v1, c1] = stops[k], u = (v - v0) / (v1 - v0); return c0.map((c, i) => c + (c1[i] - c) * u); } return stops[4][1]; };
+    const sm = document.createElement('canvas'); sm.width = gx; sm.height = gy;
+    const sc = sm.getContext('2d'), im = sc.createImageData(gx, gy);
+    for (let i = 0; i < gx * gy; i++) { const v = mx ? cell[i] / mx : 0, c = ramp(Math.min(1, v)), al = Math.min(.82, Math.max(0, (v - .04) * 1.5)); im.data[i * 4] = c[0]; im.data[i * 4 + 1] = c[1]; im.data[i * 4 + 2] = c[2]; im.data[i * 4 + 3] = Math.round(255 * al); }
+    sc.putImageData(im, 0, 0);
+    const big = document.createElement('canvas'); big.width = gx * 4; big.height = gy * 4;
+    const bc = big.getContext('2d'); bc.imageSmoothingEnabled = true; bc.imageSmoothingQuality = 'high'; bc.drawImage(sm, 0, 0, big.width, big.height);
+    body = pitchSvg(`<image href="${big.toDataURL()}" x="0" y="0" width="105" height="68" preserveAspectRatio="none"/>`) + `<small>${esc(team(T).name)} ${only === 'all' ? '팀' : esc(peopleMeta.find(p => p.id === only)?.call ?? '')} 히트맵 · 공격 방향 →</small>`;
    }
    const instr = INSTR.map(([k, l]) => `<label>${l}<input type="range" min="1" max="5" step="1" value="${S.instr[k]}" data-ins="${k}"><b>${STEP[S.instr[k] - 1]}</b></label>`).join('');
    a.innerHTML = `<div class="m2d-an-head"><span class="m2d-tabs">${tabs}</span><button class="m2d-x" data-close>닫기 ✕</button></div>
@@ -492,7 +504,7 @@
     <div class="m2d-an-body">${body}</div>
     <div class="m2d-an-instr"><h5>주인공 지침 <small>(3 = 역할 기본 · 닫으면 경기 재개 · 계산이 앞서 있어 몇 초 뒤부터 반영)</small></h5><div>${instr}</div></div>`;
    a.querySelector('[data-close]').onclick = closeAnalysis;
-   a.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; drawAnalysis(); });
+   a.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; if (S.tab === 'heat' && !S.heatInit) { S.heatInit = true; const h = peopleMeta.find(p => p.hero && !p.off); if (h) { S.fteam = h.team; S.fplayer = h.id; } } drawAnalysis(); });
    a.querySelectorAll('[data-ft]').forEach(b => b.onclick = () => { S.fteam = +b.dataset.ft; S.fplayer = 'all'; drawAnalysis(); });
    a.querySelectorAll('[data-fp]').forEach(b => b.onclick = () => { S.fper = b.dataset.fp; drawAnalysis(); });
    const sel = a.querySelector('[data-fpl]'); if (sel) sel.onchange = () => { S.fplayer = sel.value; drawAnalysis(); };

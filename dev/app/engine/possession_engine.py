@@ -1,5 +1,15 @@
 """Possession-event RPG engine. Zones describe opportunities, not player statistics quotas."""
 from legacy_engine import Player, roster, ROLES, FIELDS, clamp
+
+def _fast_skill(self,*keys):
+    # 속도 개선: 합산 순서와 나눗셈이 원본(sum(...)/len(keys)*(...))과 같아 결과가 동일하다
+    a=self.a;n=len(keys)
+    if n==1:v=a[keys[0]]
+    elif n==2:v=(a[keys[0]]+a[keys[1]])/2
+    elif n==3:v=(a[keys[0]]+a[keys[1]]+a[keys[2]])/3
+    else:v=sum(a[k] for k in keys)/n
+    return v*(.86+.14*self.energy)
+Player.skill=_fast_skill
 from random import Random
 from collections import Counter
 from math import exp
