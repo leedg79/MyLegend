@@ -24,7 +24,7 @@ html,body{touch-action:none;-webkit-user-select:none;user-select:none;overscroll
 .m2d-text small,.m2d-comm small{color:#7fa;margin-right:6px}
 .m2d-buf{position:absolute;right:8px;top:8px;background:#000a;padding:3px 8px;border-radius:5px}
 .m2d-bot{grid-column:1/4;background:#13202f;border-top:1px solid #243449;display:grid;grid-template-rows:1fr auto;padding:3px 10px}
-.m2d-comm{overflow:hidden;line-height:1.4}
+.m2d-comm{overflow:hidden;line-height:1.5;text-align:center;font-size:14px;display:flex;flex-direction:column;justify-content:center;align-items:center}
 .m2d-comm .goal{color:#ffd24a;font-weight:700}.m2d-comm .on{color:#8fe3ff}
 .m2d-ctl{display:flex;gap:6px;align-items:center;flex-wrap:nowrap;overflow:hidden}
 .m2d-instr{margin-left:auto;color:#8fa6bf;font-size:10px;white-space:nowrap}
@@ -66,3 +66,15 @@ html,body{touch-action:none;-webkit-user-select:none;user-select:none;overscroll
 .m2d-cap.c4{background:rgba(20,16,0,.8);border:2px solid #ffd24a}.m2d-cap.c4 b{font-size:46px;color:#ffd24a;letter-spacing:.06em}.m2d-cap.c4 span{font-size:16px}
 
 .m2d-goals{position:absolute;top:4px;max-width:34%;font-size:11px;line-height:1.35;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none;z-index:4}.m2d-goals.g0{left:6px}.m2d-goals.g1{right:6px;text-align:right}
+
+.m2d-pre{position:absolute;inset:0;z-index:7;background:#0c1520f5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px 16px;overflow:auto}
+.m2d-pre.hidden{display:none}
+.m2d-pre h2{margin:0;font-size:18px}
+.m2d-pre-cols{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;width:min(900px,100%);align-items:stretch}
+.m2d-pre-cols section{background:#162536;border:1px solid #2c4058;border-radius:8px;padding:8px 12px}
+.m2d-pre-cols h3{margin:0 0 2px;font-size:15px;color:#ffd24a}
+.m2d-pre-f{margin:0 0 6px;color:#9fd;font-size:12px}
+.m2d-pre-r{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0;border-bottom:1px solid #243449}
+.m2d-pre-r span{color:#8fa6bf;white-space:nowrap}.m2d-pre-r b{text-align:right;font-weight:600}
+.m2d-pre-vs{align-self:center;font-weight:800;color:#8fa6bf}
+.m2d-pre button{padding:8px 28px;font-size:15px}

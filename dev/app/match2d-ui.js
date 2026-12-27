@@ -12,9 +12,9 @@
  const fmt = m => Math.floor(m) + '′';
 
  window.legendMatch2D = payload => new Promise((resolve, reject) => {
-  const worker = new Worker('app/match2d/worker.mjs?v=m2d15', { type: 'module' });
+  const worker = new Worker('app/match2d/worker.mjs?v=m2d16', { type: 'module' });
   const S = {
-   frames: [], t0: null, playT: 0, speed: 1, mode: 'all', paused: false, ended: false, summary: null,
+   frames: [], t0: null, playT: 0, speed: 1, mode: 'all', paused: true, ended: false, summary: null,
    people: [], ev: [], log: [], snaps: [], emitted: 0, h2t: null, instr: { shot: 3, dribble: 3, passRisk: 3, cross: 3, tackle: 3, press: 3 },
    lines: [], analysis: false, tab: 'stats', fteam: 0, fper: 'all', fplayer: 'all', buffering: true, lastNow: performance.now(),
   };
@@ -39,7 +39,7 @@
     </div>
    </footer>
    <div class="m2d-an hidden"></div>
-   <div class="m2d-final hidden"></div>`;
+   <div class="m2d-final hidden"></div><div class="m2d-pre"></div>`;
   document.body.append(el);
   const $ = s => el.querySelector(s), $$ = s => [...el.querySelectorAll(s)];
   const team = i => payload.teams[i];
@@ -76,7 +76,7 @@
   worker.onerror = e => { cleanup(); reject(new Error('2D 경기 계산 오류: ' + (e.message || ''))); };
   worker.onmessage = ev => {
    const d = ev.data;
-   if (d.type === 'ready') { S.presets = d.presets; renderSides(); }
+   if (d.type === 'ready') { S.presets = d.presets; S.pinfo = d.info; renderSides(); showPre(); }
    else if (d.type === 'chunk') {
     for (let i = 0; i < d.n; i++) S.frames.push(d.data.subarray(i * FR, (i + 1) * FR));
     if (S.t0 == null && S.frames.length) S.t0 = S.frames[0][0];
@@ -85,6 +85,26 @@
    } else if (d.type === 'end') { S.summary = d.summary; }
   };
   worker.postMessage({ cmd: 'start', cfg });
+
+  // ---- 경기 전 프리뷰: 포메이션·팀 스타일·주요 전술 지침·공격 방향(양 팀) ----
+  function tacticLines(tc) {
+   if (!tc) return [];
+   const lv = (v, lo, mid, hi) => v >= 62 ? hi : v <= 40 ? lo : mid, L = [];
+   L.push(['수비 라인', lv(tc.line, '낮게 내려서서 수비', '중간 높이 유지', '높게 올려서 수비')]);
+   L.push(['압박', lv(tc.pressStart, '자기 진영에서 압박', '중원에서 압박', '상대 진영부터 강하게 압박')]);
+   L.push(['빌드업', tc.passLength >= 58 ? '긴 패스로 빠르게 전개' : tc.passLength <= 38 ? '짧은 패스로 차분히 전개' : '짧고 긴 패스 혼합']);
+   L.push(['공격 방향', tc.buildWidth >= 58 ? '측면 활용 후 크로스·컷백' : tc.buildWidth <= 44 ? '중앙 침투와 연계' : '중앙·측면 균형']);
+   L.push(['공격 성향', tc.behind >= 62 ? '뒷공간 침투 노림' : tc.forward >= 62 ? '전진 패스 우선' : tc.shot >= 54 ? '적극적인 슈팅' : '안정적인 점유 중심']);
+   return L;
+  }
+  function showPre() {
+   const box = $('.m2d-pre'); if (!box || S.preDone || !S.pinfo) return;
+   const col = s => { const nm = esc(team(s).name), pf = S.pinfo[s], f = team(s).formation ?? payload.teams[s].formation;
+    return `<section><h3>${nm}</h3><p class="m2d-pre-f">${esc(f ?? '')} · ${esc(pf?.name ?? '')}</p>${tacticLines(pf?.tactic).map(([k, v]) => `<div class="m2d-pre-r"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</section>`; };
+   box.innerHTML = `<h2>경기 시작 · 프리뷰</h2><div class="m2d-pre-cols">${col(0)}<div class="m2d-pre-vs">VS</div>${col(1)}</div><button data-start>경기 시작</button>`;
+   box.classList.remove('hidden'); S.paused = true; sync();
+   box.querySelector('[data-start]').onclick = () => { S.preDone = true; box.classList.add('hidden'); S.paused = false; sync(); };
+  }
 
   // ---- 재생 ----
   const minuteAt = t => S.h2t != null && t >= S.h2t ? 45 + (t - S.h2t) / 60 : t / 60;
