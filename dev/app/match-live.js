@@ -55,8 +55,9 @@
   const meta=`<p class="ml-report-meta">${esc(p.date||'')} · ${esc(typeof compName==='function'?compName(p.competition||''):p.competition||'')}${preview&&p.home!=null?' · '+(p.home?'홈':'원정'):''}</p>`;
   const teams=`<div class="ml-report-score"><b>${club(p.team_id,p.team||data.club)}</b><strong>${preview?'VS':(p.score||[]).join(' : ')}</strong><b>${club(p.opponent_id,p.opponent)}</b></div>`;
   if(preview){
-   const lineup=(p.lineup||[]).filter(x=>x.name).map(x=>`<span class="${x.hero?'ml-hero':''}">${esc(x.position)} · ${esc(x.name)}</span>`).join('');
-   return `<h2>경기 시작 · 프리뷰</h2>${meta}${teams}<div class="ml-report-columns"><section><h3>경기 정보</h3>${row('명단',p.selection==='starter'?'선발':p.selection==='bench'?'교체 명단':p.selection==='absent'?'미출전':'경기 명단')}${row('포메이션',p.formation)}</section><section><h3>감독 지시</h3><p>${(p.instructions||[]).map(x=>esc(labels[x]||x)).join(' · ')||'별도 지시 없음'}</p></section><section><h3>선발 명단</h3><div class="ml-lineup">${lineup||'명단 정보 없음'}</div></section></div>`;
+   const ins=(p.instructions||[]).map(x=>esc(labels[x]||x)).join(' · ')||'별도 지시 없음';
+   const sel=p.selection==='starter'?'선발':p.selection==='bench'?'교체 명단':p.selection==='absent'?'미출전 · 관전':'경기 명단';
+   return `<div class="ml-prev"><h2>경기 시작 · 프리뷰</h2>${meta}${teams}<div class="ml-prev-grid"><aside class="ml-prev-r">${rosterHtml(p,0)}</aside><div class="ml-prev-mid"><svg viewBox="0 0 105 68" preserveAspectRatio="xMidYMid meet">${pitchSvg(p)}</svg><p class="ml-prev-info"><b>${esc(p.formation||'')}</b> vs <b>${esc(p.opp_formation||'')}</b> · ${sel}</p><p class="ml-prev-ins">감독 지시: ${ins}</p></div><aside class="ml-prev-r">${rosterHtml(p,1)}</aside></div></div>`;
   }
   const st=p.stats||{},t=p.team_stats,r=p.report;
   const teamLabels=[['슈팅','shots'],['유효슈팅','on_target'],['패스','passes'],['패스 성공','completed'],['코너킥','corners'],['태클','tackles'],['파울','fouls']];
@@ -105,14 +106,17 @@
   const cnt={},idx={};(lineup||[]).forEach(x=>cnt[x.position]=(cnt[x.position]||0)+1);
   return (lineup||[]).map(x=>{const b=FPOS[x.position]||[.45,.5];let y=b[1];const n=cnt[x.position];if(n>1){const [lo,hi]=spreadY[x.position]||[.3,.7],i=idx[x.position]=(idx[x.position]??-1)+1;y=n===1?.5:lo+(hi-lo)*i/(n-1);}return {...x,fx:b[0],fy:y};});
  }
+ function rosterHtml(p,side){
+  const rows=(side?p.opp_lineup:p.lineup)||[],nm=side?p.opponent:(p.team||data?.club),id=side?p.opponent_id:p.team_id,fm=side?p.opp_formation:p.formation;
+  return `<h3>${teamLogo(nm||'',id)}</h3><small>${esc(fm||'')}</small>`+(rows.length?rows.map(x=>`<div class="ml-ros${x.hero?' ml-hero':''}"><span>${esc(x.position||'')}</span>${esc(x.name||'—')}</div>`).join(''):'<p class="ml-none">명단 정보 없음</p>');
+ }
+ function pitchSvg(p){
+  const A=shape(p.lineup).map(q=>({...q,x:q.fx*52.5*.96,y:q.fy*68})),B=shape(p.opp_lineup).map(q=>({...q,x:105-q.fx*52.5*.96,y:68-q.fy*68}));
+  const dot=(q,c)=>`<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="2.3" fill="${q.hero?'#ffd24a':c}" fill-opacity=".85" stroke="#fff" stroke-width=".3"/><text x="${q.x.toFixed(1)}" y="${(q.y+.8).toFixed(1)}" font-size="2" fill="#fff" text-anchor="middle" font-weight="700">${esc(q.position||'')}</text><text x="${q.x.toFixed(1)}" y="${(q.y+4.9).toFixed(1)}" font-size="2.2" fill="#cfe0f0" text-anchor="middle">${esc(String(q.name||'').split(' ').pop().slice(0,8))}</text>`;
+  return `<rect width="105" height="68" fill="#13251d"/><g fill="none" stroke="#2e5242" stroke-width=".35"><rect x=".4" y=".4" width="104.2" height="67.2"/><path d="M52.5 0V68"/><circle cx="52.5" cy="34" r="9.15"/><rect x=".4" y="13.8" width="16.5" height="40.4"/><rect x="88.1" y="13.8" width="16.5" height="40.4"/><rect x=".4" y="24.8" width="5.5" height="18.4"/><rect x="99.1" y="24.8" width="5.5" height="18.4"/></g>`+A.map(q=>dot(q,'#3b82f6')).join('')+B.map(q=>dot(q,'#e24b4b')).join('');
+ }
  function renderRosters(){
-  const own=matchInfo.lineup||[],opp=matchInfo.opp_lineup||[];
-  const list=(rows,name,cls)=>`<h3>${teamLogo(name||'',cls==='r'?matchInfo.opponent_id:matchInfo.team_id)}</h3><small>${esc((cls==='r'?matchInfo.opp_formation:matchInfo.formation)||'')}</small>`+(rows.length?rows.map(x=>`<div class="ml-ros${x.hero?' ml-hero':''}"><span>${esc(x.position||'')}</span>${esc(x.name||'—')}</div>`).join(''):'<p class="ml-none">명단 정보 없음</p>');
-  get('.ml-rosterL').innerHTML=list(own,matchInfo.team||data?.club||'우리 팀','l');
-  get('.ml-rosterR').innerHTML=list(opp,matchInfo.opponent||'상대 팀','r');
-  const A=shape(own).map(p=>({...p,x:p.fx*52.5*.96,y:p.fy*68})),B=shape(opp).map(p=>({...p,x:105-p.fx*52.5*.96,y:68-p.fy*68}));
-  const dot=(p,c)=>`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.3" fill="${p.hero?'#ffd24a':c}" fill-opacity=".85" stroke="#fff" stroke-width=".3"/><text x="${p.x.toFixed(1)}" y="${(p.y+.8).toFixed(1)}" font-size="2" fill="#fff" text-anchor="middle" font-weight="700">${esc(p.position||'')}</text><text x="${p.x.toFixed(1)}" y="${(p.y+4.9).toFixed(1)}" font-size="2.2" fill="#cfe0f0" text-anchor="middle">${esc(String(p.name||'').split(' ').pop().slice(0,8))}</text>`;
-  get('.ml-pitch').innerHTML=`<rect width="105" height="68" fill="#13251d"/><g fill="none" stroke="#2e5242" stroke-width=".35"><rect x=".4" y=".4" width="104.2" height="67.2"/><path d="M52.5 0V68"/><circle cx="52.5" cy="34" r="9.15"/><rect x=".4" y="13.8" width="16.5" height="40.4"/><rect x="88.1" y="13.8" width="16.5" height="40.4"/><rect x=".4" y="24.8" width="5.5" height="18.4"/><rect x="99.1" y="24.8" width="5.5" height="18.4"/></g>`+A.map(p=>dot(p,'#3b82f6')).join('')+B.map(p=>dot(p,'#e24b4b')).join('');
+  get('.ml-rosterL').innerHTML=rosterHtml(matchInfo,0);get('.ml-rosterR').innerHTML=rosterHtml(matchInfo,1);get('.ml-pitch').innerHTML=pitchSvg(matchInfo);
  }
  function feedView(){
   phase='live';el.classList.remove('ml-report-view','ml-kickoff-view');
