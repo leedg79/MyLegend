@@ -213,6 +213,15 @@ export class Decision48{
     const s=a.success*(thr?1:Math.max(.5,1-.25*th/Math.PI));return {a,s,thr,th};}).filter(o=>cmr(o.a)?o.a.success>=P.pat.force:o.thr?o.a.success>=O.sThr:o.a.success>=O.sSafe&&o.th<=O.maxA&&(local(o.a.q,t).x-me.x>=O.backMax||pressure<O.backP)).sort((x,y)=>(y.a.value+(cmr(y.a)?1:0)+(y.thr?O.thrBonus:0)+(y.s-y.a.success)*.02)-(x.a.value+(cmr(x.a)?1:0)+(x.thr?O.thrBonus:0)+(x.s-x.a.success)*.02));
    if(ok.length){best={...ok[0].a,tau:0};m.otStat??={n:0,thr:0};m.otStat.n++;if(ok[0].thr)m.otStat.thr++;if(cb){const S=m.comboStat48??={plan:0,gago:0,third:0,done:0,via:0};S.via++;if(best.r?.id===m.combo48.runner){S.done++;S['pat_'+m.combo48.kind]=(S['pat_'+m.combo48.kind]||0)+1;}m.combo48=null;}p.otNow=true;p.turned41=false;p.holdTime=0;p.face=Math.atan2(best.q.y-p.y,best.q.x-p.x);m.audit35.push({t:m.t,id:p.id,type:'pass',value:best.value,success:best.success,otp:true});m.kick(p,best.q,best.speed,best.type,best.r,false);p.otNow=false;return;}
    m.next=Math.max(m.t+.02,p.controlAt+(p.ctrlWait51??.4));return;}
+  // box3: inside the opponent box the holder must shoot or pass within P.box3.limit seconds
+  if(m.f48?.box3&&p.role!=='GK'){
+   if(me.x>=88.5&&Math.abs(me.y-34)<=20.16){
+    if(!p.box3||p.box3.c!==p.controlAt)p.box3={c:p.controlAt,t0:(p.controlAt!=null&&m.t-p.controlAt<1)?p.controlAt:m.t};
+    const B3=P.box3,el=m.t-p.box3.t0;
+    if((best.type==='carry'||best.type==='hold')&&el+(best.duration??0)>B3.limit){
+     const c=actions.filter(a=>a.type==='shot'||(a.type==='pass'&&a.r&&a.r.role!=='GK'&&a.success>=B3.passMin)).sort((x,y)=>y.value-x.value)[0]??actions.filter(a=>a.type==='shot').sort((x,y)=>y.value-x.value)[0];
+     if(c){best=c;m.box3Stat=(m.box3Stat??0)+1;}}
+   }else p.box3=null;}
   // body orientation: turning takes time before the ball can be played that way
   const tau=(best.tau??0)*(m.f48?.reflex?P.reflex.turn:1);
   if((best.type==='pass'||best.type==='shot'||best.type==='clear')&&tau>P.execution.turn.free&&!p.turned41){

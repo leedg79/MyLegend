@@ -12,7 +12,7 @@
  const fmt = m => Math.floor(m) + '′';
 
  window.legendMatch2D = payload => new Promise((resolve, reject) => {
-  const worker = new Worker('app/match2d/worker.mjs?v=m2d22', { type: 'module' });
+  const worker = new Worker('app/match2d/worker.mjs?v=m2d23', { type: 'module' });
   const S = {
    frames: [], t0: null, playT: 0, speed: 1, mode: 'all', paused: true, ended: false, summary: null,
    people: [], ev: [], log: [], snaps: [], emitted: 0, h2t: null, instr: { shot: 3, dribble: 3, passRisk: 3, cross: 3, tackle: 3, press: 3 },
@@ -23,8 +23,8 @@
   el.className = 'm2d';
   el.innerHTML = `
    <div class="m2d-rotate">화면을 가로로 돌려주세요</div>
-   <header class="m2d-top"><span class="m2d-tn" data-t="0"></span><b class="m2d-score">0 : 0</b><span class="m2d-tn" data-t="1"></span>
-    <span class="m2d-time">0′</span><span class="m2d-state"></span>
+   <header class="m2d-top"><span class="m2d-state"></span>
+    <div class="m2d-ctr"><span class="m2d-tn" data-t="0"></span><div class="m2d-sc"><b class="m2d-score">0 : 0</b><span class="m2d-time">0′</span></div><span class="m2d-tn" data-t="1"></span></div>
     <button data-an>분석</button></header>
    <aside class="m2d-side" data-side="0"></aside>
    <main class="m2d-mid"><canvas class="m2d-canvas"></canvas><div class="m2d-text hidden"></div><div class="m2d-buf hidden">계산 중…</div><div class="m2d-cap hidden"></div><div class="m2d-goals g0"></div><div class="m2d-goals g1"></div></main>
@@ -44,7 +44,10 @@
   document.body.append(el);
   const $ = s => el.querySelector(s), $$ = s => [...el.querySelectorAll(s)];
   const team = i => payload.teams[i];
-  $$('.m2d-tn').forEach(n => n.textContent = team(+n.dataset.t).name);
+  $$('.m2d-tn').forEach(n => {
+   const i = +n.dataset.t, nm = (i === 0 ? payload.team : payload.opponent) || team(i).name, id = i === 0 ? payload.team_id : payload.opponent_id;
+   n.innerHTML = (typeof clubLogo === 'function' ? clubLogo(id, 'logo-xs', nm) : '') + '<span>' + esc(nm) + '</span>';
+  });
   {  // 로딩 화면: 자동 경기와 같은 구성(경기장 배경·경기 일시·팀명)
    const logo = (n, id) => (typeof clubLogo === 'function' ? clubLogo(id, 'logo-xs', n) : '') + esc(n);
    const comp = typeof compName === 'function' ? compName(payload.competition || '') : (payload.competition || '');
