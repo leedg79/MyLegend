@@ -27,10 +27,13 @@ export const FORM_SLOTS = {
 
 // 지침(1~5, 3 = 역할 기본) → 엔진의 개인 성향(traits, -1..+1 가산)
 export const INSTR = {
-  shot: ['shot'], dribble: ['carry', 'takeOn'], passRisk: ['passRisk'], cross: ['cross'], tackle: ['tackle'], press: ['press'],
+  shot: { shot: 1 }, dribble: { carry: 1, takeOn: 1 }, press: { press: 1 },
+  attack: { attack: 1.6, defWork: -1.6, hold: -.8 },   // 1 = 수비형(거의 안 올라감) · 5 = 공격에만 머무름(수비 가담 없음)
+  width: { width: 1 },                                  // 1 좁게 · 2 중간 · 3 넓게 (위치 폭)
 };
-export const INSTR_STEP = 0.3;
-export const DEFAULT_INSTR = { shot: 3, dribble: 3, passRisk: 3, cross: 3, tackle: 3, press: 3 };
+export const INSTR_STEP = { shot: .2, dribble: .2, press: .2, attack: .3, width: .5 };
+export const INSTR_MID = { shot: 3, dribble: 3, press: 3, attack: 3, width: 2 };
+export const DEFAULT_INSTR = { shot: 3, dribble: 3, press: 3, attack: 3, width: 2 };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const GK_KEYS = ['reflexes', 'diving', 'handling', 'gkPositioning', 'rushing', 'aerial', 'kickAccuracy', 'kickRange', 'distribution', 'composure', 'jump'];
@@ -102,7 +105,7 @@ export class Match2D {
     z.callName = person.callName ?? person.name;
     const r = roleFor(person.role, z.role);
     z.roleName = r.name;
-    z.roleId = person.role;
+    z.roleId = r.id;
     if (r.attackRole) z.attackRole = r.attackRole;
     if (r.defenseRole) z.defenseRole = r.defenseRole;
     z.traits = { ...(r.traits ?? {}) };
@@ -122,10 +125,24 @@ export class Match2D {
     const z = this.hero;
     z.traits = { ...z.baseTraits };
     for (const [k, keys] of Object.entries(INSTR)) {
-      const s = (this.instr[k] ?? 3) - 3;
+      const s = (this.instr[k] ?? INSTR_MID[k]) - INSTR_MID[k];
       if (!s) continue;
-      for (const key of keys) z.traits[key] = (z.traits[key] ?? 0) + s * INSTR_STEP;
+      for (const [key, f] of Object.entries(keys)) z.traits[key] = (z.traits[key] ?? 0) + s * INSTR_STEP[k] * f;
     }
+  }
+
+  // 주인공 역할 교체(역할이 기본 성향을 정하고, 지침은 그 위에 얹힌다)
+  setHeroRole(id) {
+    const z = this.hero;
+    if (!z) return;
+    const r = roleFor(id, z.role);
+    z.roleName = r.name;
+    z.roleId = r.id;
+    z.attackRole = r.attackRole;
+    z.defenseRole = r.defenseRole;
+    z.baseTraits = { ...(r.traits ?? {}) };
+    z.pm = ['dlp', 'bpd', 'regista', 'ap', 'roaming'].includes(r.id);
+    this.setInstr(this.instr);
   }
 
   get t() { return this.m.t; }

@@ -6,16 +6,17 @@
  const KITS = [['#f2d02e', '#2a5bd7'], ['#d93a3a', '#ffffff'], ['#2a5bd7', '#ffffff'], ['#ffffff', '#1f3a8a'], ['#2e9e59', '#ffffff'], ['#7b4fb8', '#ffffff'], ['#f08a24', '#222222'], ['#16a5b8', '#ffffff'], ['#2b2b2b', '#d93a3a'], ['#ec6fa5', '#ffffff']];
  const FR = 52, NP = 22;
  const MODES = [['text', '중계만'], ['vimp', '매우 중요'], ['main', '주요'], ['all', '전체']];
- const INSTR = [['shot', '슈팅 빈도'], ['dribble', '드리블 빈도'], ['passRisk', '위험한 패스'], ['cross', '크로스 빈도'], ['tackle', '태클'], ['press', '압박']];
+ const INSTR = [['attack', '공격 성향', 5], ['width', '좌우 폭', 3], ['shot', '슈팅 빈도', 5], ['dribble', '드리블 빈도', 5], ['press', '압박', 5]];
+ const WSTEP = ['좁게', '중간', '넓게'];
  const STEP = ['매우 낮음', '낮음', '기본', '높음', '매우 높음'];
  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
  const fmt = m => Math.floor(m) + '′';
 
  window.legendMatch2D = payload => new Promise((resolve, reject) => {
-  const worker = new Worker('app/match2d/worker.mjs?v=strict1228m29', { type: 'module' });
+  const worker = new Worker('app/match2d/worker.mjs?v=m2d30', { type: 'module' });
   const S = {
    frames: [], t0: null, playT: 0, speed: 1, mode: 'all', paused: true, ended: false, summary: null,
-   people: [], ev: [], log: [], snaps: [], emitted: 0, h2t: null, instr: { shot: 3, dribble: 3, passRisk: 3, cross: 3, tackle: 3, press: 3 },
+   people: [], ev: [], log: [], snaps: [], emitted: 0, h2t: null, instr: { attack: 3, width: 2, shot: 3, dribble: 3, press: 3 }, heroRoles: [], heroRole: null,
    lines: [], analysis: false, tab: 'stats', fteam: 0, fper: 'all', fplayer: 'all', buffering: true, lastNow: performance.now(),
   };
   const heroSlot = payload.hero_slot;
@@ -89,7 +90,7 @@
   worker.onerror = e => { cleanup(); reject(new Error('2D 경기 계산 오류: ' + (e.message || ''))); };
   worker.onmessage = ev => {
    const d = ev.data;
-   if (d.type === 'ready') { S.presets = d.presets; S.pinfo = d.info; renderSides(); showPre(); hideLoad(); }
+   if (d.type === 'ready') { S.heroRoles = d.heroRoles || []; S.heroRole = d.heroRole; S.presets = d.presets; S.pinfo = d.info; renderSides(); showPre(); hideLoad(); }
    else if (d.type === 'chunk') {
     for (let i = 0; i < d.n; i++) S.frames.push(d.data.subarray(i * FR, (i + 1) * FR));
     if (S.t0 == null && S.frames.length) S.t0 = S.frames[0][0];
@@ -110,11 +111,18 @@
    L.push(['공격 성향', tc.behind >= 62 ? '뒷공간 침투 노림' : tc.forward >= 62 ? '전진 패스 우선' : tc.shot >= 54 ? '적극적인 슈팅' : '안정적인 점유 중심']);
    return L;
   }
+  const insLab = (k, v) => k === 'width' ? WSTEP[v - 1] : STEP[v - 1];
+  const instrHtml = () => (S.heroRoles.length ? `<label>역할<select data-role>${S.heroRoles.map(r => `<option value="${r.id}"${r.id === S.heroRole ? ' selected' : ''}>${r.name}</option>`).join('')}</select></label>` : '') + INSTR.map(([k, l, mx]) => `<label>${l}<input type="range" min="1" max="${mx}" step="1" value="${S.instr[k]}" data-ins="${k}"><b>${insLab(k, S.instr[k])}</b></label>`).join('');
+  const bindInstr = root => {
+   const rs = root.querySelector('[data-role]'); if (rs) rs.onchange = () => { S.heroRole = rs.value; worker.postMessage({ cmd: 'role', id: rs.value }); sync(); };
+   root.querySelectorAll('[data-ins]').forEach(r => r.oninput = () => { S.instr[r.dataset.ins] = +r.value; r.nextElementSibling.textContent = insLab(r.dataset.ins, +r.value); worker.postMessage({ cmd: 'instr', instr: S.instr }); sync(); });
+  };
   function showPre() {
    const box = $('.m2d-pre'); if (!box || S.preDone || !S.pinfo) return;
    const col = s => { const nm = esc(team(s).name), pf = S.pinfo[s], f = team(s).formation ?? payload.teams[s].formation;
     return `<section><h3>${nm}</h3><p class="m2d-pre-f">${esc(f ?? '')} · ${esc(pf?.name ?? '')}</p>${tacticLines(pf?.tactic).map(([k, v]) => `<div class="m2d-pre-r"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</section>`; };
-   box.innerHTML = `<h2>경기 시작 · 프리뷰</h2><div class="m2d-pre-cols">${col(0)}<div class="m2d-pre-vs">VS</div>${col(1)}</div><button data-start>경기 시작</button>`;
+   box.innerHTML = `<h2>경기 시작 · 프리뷰</h2><div class="m2d-pre-cols">${col(0)}<div class="m2d-pre-vs">VS</div>${col(1)}</div>${S.heroRoles.length ? `<div class="m2d-pre-ins"><h5>주인공 지침 <small>(경기 중에도 바꿀 수 있음)</small></h5><div>${instrHtml()}</div></div>` : ''}<button data-start>경기 시작</button>`;
+   bindInstr(box);
    box.classList.remove('hidden'); S.paused = true; sync();
    box.querySelector('[data-start]').onclick = () => { S.preDone = true; box.classList.add('hidden'); S.paused = false; sync(); };
   }
@@ -392,7 +400,7 @@
    $$('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === S.mode));
    $$('[data-speed]').forEach(b => b.classList.toggle('on', +b.dataset.speed === S.speed));
    $('[data-pause]').textContent = S.paused ? '재개' : '일시정지';
-   $('.m2d-instr').textContent = '지침 ' + INSTR.map(([k, l]) => l.replace(' 빈도', '') + S.instr[k]).join(' · ');
+   $('.m2d-instr').textContent = '지침 ' + INSTR.map(([k, l]) => l.replace(' 빈도', '') + (k === 'width' ? WSTEP[S.instr[k] - 1] : S.instr[k])).join(' · ');
    $('.m2d-canvas').classList.toggle('hidden', S.mode === 'text');
    $('.m2d-text').classList.toggle('hidden', S.mode !== 'text');
   }
@@ -501,17 +509,17 @@
     const bc = big.getContext('2d'); bc.imageSmoothingEnabled = true; bc.imageSmoothingQuality = 'high'; bc.drawImage(sm, 0, 0, big.width, big.height);
     body = pitchSvg(`<image href="${big.toDataURL()}" x="0" y="0" width="105" height="68" preserveAspectRatio="none"/>`) + `<small>${esc(team(T).name)} ${only === 'all' ? '팀' : esc(peopleMeta.find(p => p.id === only)?.call ?? '')} 히트맵 · 공격 방향 →</small>`;
    }
-   const instr = INSTR.map(([k, l]) => `<label>${l}<input type="range" min="1" max="5" step="1" value="${S.instr[k]}" data-ins="${k}"><b>${STEP[S.instr[k] - 1]}</b></label>`).join('');
+   const instr = instrHtml();
    a.innerHTML = `<div class="m2d-an-head"><span class="m2d-tabs">${tabs}</span><button class="m2d-x" data-close>닫기 ✕</button></div>
     <div class="m2d-an-filter">${teamSel}<span>${perSel}</span>${plSel}<small>${fmt(minuteAt(S.playT))} 까지</small></div>
     <div class="m2d-an-body">${body}</div>
-    <div class="m2d-an-instr"><h5>주인공 지침 <small>(3 = 역할 기본 · 닫으면 경기 재개 · 계산이 앞서 있어 몇 초 뒤부터 반영)</small></h5><div>${instr}</div></div>`;
+    <div class="m2d-an-instr"><h5>주인공 지침 <small>(역할이 기본 성향을 정하고 지침은 그 위에 더해짐 · 닫으면 경기 재개 · 계산이 앞서 있어 몇 초 뒤부터 반영)</small></h5><div>${instr}</div></div>`;
    a.querySelector('[data-close]').onclick = closeAnalysis;
    a.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; if (S.tab === 'heat' && !S.heatInit) { S.heatInit = true; const h = peopleMeta.find(p => p.hero && !p.off); if (h) { S.fteam = h.team; S.fplayer = h.id; } } drawAnalysis(); });
    a.querySelectorAll('[data-ft]').forEach(b => b.onclick = () => { S.fteam = +b.dataset.ft; S.fplayer = 'all'; drawAnalysis(); });
    a.querySelectorAll('[data-fp]').forEach(b => b.onclick = () => { S.fper = b.dataset.fp; drawAnalysis(); });
    const sel = a.querySelector('[data-fpl]'); if (sel) sel.onchange = () => { S.fplayer = sel.value; drawAnalysis(); };
-   a.querySelectorAll('[data-ins]').forEach(r => r.oninput = () => { S.instr[r.dataset.ins] = +r.value; r.nextElementSibling.textContent = STEP[+r.value - 1]; worker.postMessage({ cmd: 'instr', instr: S.instr }); sync(); });
+   bindInstr(a);
   }
 
   // ---- 종료 ----

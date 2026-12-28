@@ -1,5 +1,6 @@
 // 2D 경기 계산 워커: 경기를 앞서 계산해 프레임(10fps)과 기록을 화면으로 보낸다.
-import { Match2D } from './api.mjs?v=strict1228';
+import { Match2D } from './api.mjs?v=m2d30';
+import { rolesOf } from './roles.mjs?v=m2d30';
 
 let g = null, lead = 20, playT = 0, running = false, sentEv = 0, sentLog = 0, finished = false;
 const FR = 5 + 44 + 3;                 // t, ball(x,y,z,owner), 22명(x,y), score a,b, half
@@ -49,8 +50,9 @@ onmessage = ev => {
   const d = ev.data;
   if (d.cmd === 'start') {
     g = new Match2D(d.cfg);
-    postMessage({ type: 'ready', presets: g.preset.map(p => p.name), info: g.preset.map(p => ({ name: p.name, tactic: p.tactic })), people: g.p.map(z => ({ id: z.id, team: z.team, slot: z.id, call: z.callName, role: z.roleName, hero: !!z.isHero })) });
+    postMessage({ type: 'ready', presets: g.preset.map(p => p.name), info: g.preset.map(p => ({ name: p.name, tactic: p.tactic })), people: g.p.map(z => ({ id: z.id, team: z.team, slot: z.id, call: z.callName, role: z.roleName, hero: !!z.isHero })), heroRoles: g.hero ? rolesOf(g.hero.role) : [], heroRole: g.hero?.roleId ?? null });
     loop();
   } else if (d.cmd === 'play') { playT = d.t; if (d.lead != null) lead = d.lead; wake(); }
   else if (d.cmd === 'instr' && g) g.setInstr(d.instr);
+  else if (d.cmd === 'role' && g) g.setHeroRole(d.id);
 };

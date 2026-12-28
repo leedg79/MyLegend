@@ -200,7 +200,7 @@ export class Decision48{
   if(m.f48?.pat&&!(m.combo48&&m.combo48.via===p.id)){const cp=patPlan(m,p,t,actions,best,es,mates,dir);if(cp)best=cp;}else if(m.f48?.combo){const cp=comboPlan(m,p,t,actions,best,es,mates,g,dir);if(cp)best=cp;}
   if(m.f48?.fpl&&p.role!=='GK'){const fo=finPlan(m,p,t,actions,best,es,turnTime);if(fo)best=fo;}
   // plan: a run in the opponent final third carries its next play with it (cross / cut-back / shot); creativity, vision and judgment raise the chance to choose otherwise
-  if(m.f48?.plan&&best&&p.role!=='GK'&&['W','ST','AM'].includes(p.role)){const PL=P.plan,pl=p.plan51,valid=pl&&pl.ctl===p.controlAt&&m.t<pl.until&&m.t>pl.t0+.05;
+  if(m.f48?.plan&&best&&p.role!=='GK'&&['W','ST','AM'].includes(p.role)&&!['ap','treq','dw'].includes(p.roleId)){const PL=P.plan,pl=p.plan51,valid=pl&&pl.ctl===p.controlAt&&m.t<pl.until&&m.t>pl.t0+.05;
    if(valid&&best.type!=='shot'){let ch=null;const ab=(((p.creativity??75)-75)+((p.vision??75)-75)+((p.judgment??75)-75));
     if(pl.kind==='shot'){const gd=d(p,g);if(gd<=PL.shotD&&gd>=6){const fy=p.y>34?30.9:37.1,q={x:g.x,y:fy};ch={type:'shot',q,speed:shotSpeed43(p,gd)*.95,tau:turnTime(p,q),xg:.05,success:.05,value:1,plan:1};}}
     else{const cs=actions.filter(a=>a.type==='pass'&&a.r&&a.r.role!=='GK'&&a.success>=PL.minS);
@@ -210,8 +210,8 @@ export class Decision48{
     const read=!ch||(ch.type==='shot'?pressure<.5:ch.success<PL.readS);
     if(ch&&m.random()<clamp(PL.alt+PL.altK*ab+(read?PL.readK*Math.max(0,ab)/50:0),0,PL.altMax))ch=null;
     p.plan51=null;if(ch){best=ch;m.planN=(m.planN??0)+1;}}
-   else if(best.type==='carry'&&!best.touchMove&&me.x>=PL.xMin&&!valid){const wide=Math.abs(me.y-34)>PL.wideY,INS=['InsideForward','InvertedWinger','WingForward','Winger-Inside'];let kind='shot';
-    if(p.role==='W'&&wide&&!INS.includes(p.attackRole)){const cbN=all.filter(e=>e.role==='CB').length,cbIn=all.filter(e=>e.role==='CB'&&local(e,t).x>88.5&&Math.abs(local(e,t).y-34)<20.16).length;kind=cbIn>=Math.max(1,cbN)?'cutback':'cross';}
+   else if(best.type==='carry'&&!best.touchMove&&me.x>=PL.xMin&&!valid){const wide=Math.abs(me.y-34)>PL.wideY;let kind='shot';
+    if(p.role==='W'&&wide&&!['iw','ifwd'].includes(p.roleId)){const cbN=all.filter(e=>e.role==='CB').length,cbIn=all.filter(e=>e.role==='CB'&&local(e,t).x>88.5&&Math.abs(local(e,t).y-34)<20.16).length;kind=cbIn>=Math.max(1,cbN)?'cutback':'cross';}
     p.plan51={kind,ctl:p.controlAt,t0:m.t,until:m.t+PL.dur};m.planSet=(m.planSet??0)+1;}}
 
   // defensive safety rule: in the own box, or the own third under pressure, clear when there is no safe pass

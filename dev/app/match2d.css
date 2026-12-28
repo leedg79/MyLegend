@@ -112,3 +112,5 @@ html,body{touch-action:none;-webkit-user-select:none;user-select:none;overscroll
 .m2d-sc{display:flex;flex-direction:column;align-items:center;line-height:1}
 .m2d-sc .m2d-score{font-size:20px;min-width:60px}
 .m2d-sc .m2d-time{margin:2px 0 0;font-size:11px}
+
+.m2d-pre-ins{width:min(900px,100%)}.m2d-pre-ins h5{margin:0 0 3px;font-size:11px;color:#9fc}.m2d-pre-ins h5 small{color:#789;font-weight:400}.m2d-pre-ins>div{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;font-size:11px}.m2d-pre-ins label{display:flex;flex-direction:column;gap:2px}.m2d-an-instr select,.m2d-pre-ins select{font-size:11px;background:#162536;color:#dfe;border:1px solid #2c4058;border-radius:4px}
