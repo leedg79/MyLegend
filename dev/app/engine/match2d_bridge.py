@@ -175,12 +175,12 @@ class _P:
 
 
 def rating(s, result, clean, role):
-    r = 6.3 + .8 * s['goals'] + .5 * s['assists'] + .08 * s['shotsOn'] + .04 * s['keyPasses'] + .03 * s['tackles'] \
+    r = 6.7 + .8 * s['goals'] + .5 * s['assists'] + .08 * s['shotsOn'] + .04 * s['keyPasses'] + .03 * s['tackles'] \
         + .02 * s['interceptions'] + .06 * s['saves'] + result + (.35 if clean and role in ('GK', 'CB', 'FB') else 0)
     if s['passes'] >= 10:
         r += (s['passesOk'] / s['passes'] - .78) * 1.2
     r -= .15 * s['ownGoals'] + .03 * s['tackleFails'] + .04 * s['fouls'] + .2 * s['yellows'] + 1.3 * s['reds']
-    r += .04 * s.get('dribbleSuccess', 0) - .025 * s.get('possessionLost', 0)
+    r += .06 * s.get('dribbleSuccess', 0) - .025 * s.get('possessionLost', 0)
     return round(max(4.5, min(9.8, r)), 2)
 
 

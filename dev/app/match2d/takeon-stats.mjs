@@ -65,9 +65,11 @@ export class TakeOnStats {
     if (a) {
       const p=this.match.byId[a.id], d=this.match.byId[a.def];
       if (foul && prior.id===a.id) this.finish('foul');
-      else if (owner?.id===a.id && d && a.dir*(p.x-a.x)>=1.2 &&
-        (p.x-a.x)*a.ux+(p.y-a.y)*a.uy>=1.5 &&
-        (p.x-d.x)*a.ux+(p.y-d.y)*a.uy>=.85 && Math.hypot(p.x-d.x,p.y-d.y)>=1.5) this.finish('success');
+      else if (owner?.id===a.id && d && a.dir*(p.x-a.x)>=.9 &&
+        (p.x-a.x)*a.ux+(p.y-a.y)*a.uy>=1.1 &&
+        (p.x-d.x)*a.ux+(p.y-d.y)*a.uy>=.4 && Math.hypot(p.x-d.x,p.y-d.y)>=1.1) this.finish('success');
+      // the dribbler got past the defender and then released the ball (pass/shot) = a won take-on
+      else if (released && prior?.id===a.id && d && (p.x-d.x)*a.ux+(p.y-d.y)*a.uy>=.3 && (p.x-a.x)*a.ux+(p.y-a.y)*a.uy>=.6) this.finish('success');
       else if (owner?.id!==a.id && (owner || released || m.restart))
         this.finish('failed',!released&&((!!owner&&owner.team!==p.team)||(!owner&&m.restart&&m.restart.team!==p.team)));
       else if (owner?.id===a.id && p.target?.task!=='carry') this.finish('failed');
