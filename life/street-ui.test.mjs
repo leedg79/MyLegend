@@ -44,7 +44,10 @@ get('action').onclick();
 function findButton(el,title){if(el.tagName==='BUTTON'&&el.textContent===title)return el;for(const c of el.children||[]){const result=findButton(c,title);if(result)return result;}return null;}
 if(!get('panel').hidden){
  const ccTile=get('panel').children.flatMap(c=>c.children||[]).find(c=>c.textContent.includes('루시아'));
- assert(ccTile);findButton(ccTile,'말 걸기').onclick();
+ assert(ccTile);
+ const greeting=JSON.parse(storage.get(E.KEY)).streetGreetings?.cc;
+ const reply=Number.isFinite(greeting)&&state.minute-greeting<=2;
+ const talk=findButton(ccTile,reply?'인사에 답하기':'말 걸기');assert(talk);talk.onclick();
 }
 assert(!get('dialog').hidden);assert.equal(get('topic').textContent,'거리에서 만남');
 assert.match(get('speaker').textContent,/루시아/);

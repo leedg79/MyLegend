@@ -1,3 +1,4 @@
+import * as D from './dialogue.mjs?v=27';
 import {npcStatus as scheduledStatus} from './life-schedule.mjs?v=26';
 import {responsePlan,recordWitness,ensureSocial,advanceCausality,appraiseLife,recordOutcome,request,decide,profile,relation,moodLabel,pendingSocial,finishSocial,lastDecision,rememberDecision} from './social.mjs?v=26';
 export {profile,relation,moodLabel,pendingSocial,lastDecision};
@@ -7,7 +8,7 @@ import {streetStatus,nearbyStreet,pollGreeting} from './street.mjs?v=26';
 export {canSchedule,addLifeCommitment,nearbyStreet,pollGreeting};
 export function setLifeFact(s,key,value){const ok=setScheduleFact(s,key,value);if(ok)appraiseLife(s);return ok;}
 export const npcStatus=streetStatus;
-import {LAND,PLACES,BLOCKS,NPCS,EVENTS,TOPICS,VERSION} from './data.mjs?v=26';
+import {LAND,PLACES,BLOCKS,NPCS,EVENTS,TOPICS,VERSION} from './data.mjs?v=27';
 import {geometry,bounds,pointHits} from './projection.mjs?v=21';
 import {toWorld} from './geo.mjs?v=21';
 export const KEY='legend-life-v1';
@@ -22,7 +23,7 @@ function nearby(x,y,r){const all=new Set();for(let a=Math.floor((x-r)/cell);a<=M
 export function walkable(x,y,r=2.2){return [[x-r,y],[x+r,y],[x,y-r],[x,y+r]].every(([a,b])=>inside(a,b))&&!nearby(x,y,r).some(o=>pointHits(o.polygon,x,y,r));}
 export function newState(){const [x,y]=place('home').door;const s={schema:1,version:VERSION,x,y,minute:8*60,inside:'home',relations:Object.fromEntries(NPCS.map(n=>[n.id,n.start])),met:['father'],completed:[],memories:[],appointments:[],lastTalk:{},journal:[],training:0};syncLife(s);ensureSocial(s);return s;}
 export function valid(s){return !!s&&s.schema===1&&Number.isFinite(s.x)&&Number.isFinite(s.y)&&Number.isFinite(s.minute)&&s.minute>=0&&s.minute<=52596000&&typeof s.relations==='object'&&['met','completed','memories','appointments','journal'].every(k=>Array.isArray(s[k]))&&(!s.inside||!!place(s.inside))&&NPCS.every(n=>Number.isFinite(s.relations[n.id]));}
-export function restore(storage){try{const s=JSON.parse(storage.getItem(KEY));if(!valid(s))return newState();const result={...newState(),...s};if(!s.social)delete result.social;if(s.version!==VERSION){if(s.version==='0.2.0'&&!result.inside){[result.x,result.y]=toWorld(result.x,result.y);}else if(!['0.2.1','0.3.0','0.3.1','0.4.0','0.5.0'].includes(result.version)){const p=place(result.inside)||place('home');[result.x,result.y]=p.door;}result.version=VERSION;}if(!walkable(result.x,result.y)){const start=[result.x,result.y];let best=null,bestD=Infinity;for(let r=2;r<=26&&!best;r+=2)for(let i=0;i<16;i++){const a=i*Math.PI/8,x=start[0]+Math.cos(a)*r,y=start[1]+Math.sin(a)*r;if(walkable(x,y)&&r<bestD){best=[x,y];bestD=r;}}[result.x,result.y]=best||(place(result.inside)||place('home')).door;}syncLife(result);reconcileAppointments(result);ensureSocial(result);return result;}catch{return newState();}}
+export function restore(storage){try{const s=JSON.parse(storage.getItem(KEY));if(!valid(s))return newState();const result={...newState(),...s};if(!s.social)delete result.social;if(s.version!==VERSION){if(s.version==='0.2.0'&&!result.inside){[result.x,result.y]=toWorld(result.x,result.y);}else if(!['0.2.1','0.3.0','0.3.1','0.4.0','0.5.0','0.5.1'].includes(result.version)){const p=place(result.inside)||place('home');[result.x,result.y]=p.door;}result.version=VERSION;}if(!walkable(result.x,result.y)){const start=[result.x,result.y];let best=null,bestD=Infinity;for(let r=2;r<=26&&!best;r+=2)for(let i=0;i<16;i++){const a=i*Math.PI/8,x=start[0]+Math.cos(a)*r,y=start[1]+Math.sin(a)*r;if(walkable(x,y)&&r<bestD){best=[x,y];bestD=r;}}[result.x,result.y]=best||(place(result.inside)||place('home')).door;}syncLife(result);reconcileAppointments(result);ensureSocial(result);D.restoreSession(result);return result;}catch{return newState();}}
 export function save(s,storage){try{storage.setItem(KEY,JSON.stringify(s));return true;}catch{return false;}}
 export function day(s){return Math.floor(s.minute/1440);}
 export function clock(s){const t=s.minute%1440;return [Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,'0')).join(':');}
@@ -127,3 +128,20 @@ export function meet(s,id){
  if(!a||npcLocation(s,id)!==s.inside)return false;a.status='done';recordOutcome(s,'player',id,'kept',{source:'appointment',key:a.id+':kept'});
  s.memories.push({id:a.id,npc:id,text:'약속을 지켰다',at:s.minute});return true;
 }
+
+// The old dialogue/respond API remains intact for story and external callers.
+function sessionAvailable(s,d){
+ if(d.channel==='phone'){const r=scheduledStatus(s,d.npc);return !!r&&!r.busy&&!r.transit;}
+ if(d.channel==='street')return nearbyStreet(s).some(a=>a.id===d.npc&&!a.busy);
+ return !!s.inside&&npcLocation(s,d.npc)===s.inside&&!scheduledStatus(s,d.npc)?.busy;
+}
+export function beginDialogue(s,id,phone=false,street=false,f=0){
+ if(s.dialogueSession)return null;
+ const legacy=street?streetDialogue(s,id,f):dialogue(s,id,phone);
+ if(!legacy)return null;
+ if(!phone&&!street)meet(s,id);
+ const greeted=street&&Number.isFinite(s.streetGreetings?.[id])&&s.minute-s.streetGreetings[id]<=2;
+ return D.begin(s,legacy,{origin:greeted?'npc':'player'});
+}
+export const dialogueChoices=D.choices,dialogueToken=D.token,closeDialogue=D.close;
+export function stepDialogue(s,index,token){return D.step(s,index,{respond,available:sessionAvailable,advance},token);}

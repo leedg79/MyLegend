@@ -75,7 +75,7 @@ assert(!setRelationshipWish(a,'father','player','dating'));
 const legacy=E.newState();delete legacy.social.psyche;legacy.version='0.4.0';E.exit(legacy);legacy.x+=1;
 legacy.social.relations['cc>player'].memories.push({at:legacy.minute,outcome:'kept',valence:3,source:'appointment'});
 const restored=E.restore({getItem:()=>JSON.stringify(legacy)});
-assert.equal(restored.version,'0.5.1');assert.equal(restored.x,legacy.x);
+assert.equal(restored.version,'0.5.2');assert.equal(restored.x,legacy.x);
 assert.equal(recallMemory(restored,'cc','player',{outcome:'kept'}).length,1);
 assert.equal(restored.social.psyche.edges['cc>player'].route.history.length,0);
 assert.deepEqual(E.restore({getItem:()=>JSON.stringify(a)}),a);

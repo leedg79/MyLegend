@@ -1,0 +1,2220 @@
+{
+  "schema": 1,
+  "closing": {
+    "father": "이제 아빠도 할 일이 있다.",
+    "cc": "앗, 나 이제 가 봐야 해.",
+    "ines": "미안, 이제 가 봐야겠다.",
+    "david": "이제 할 일이 있어서 가 봐야겠다.",
+    "angelina": "이제 가 봐야겠구나."
+  },
+  "topics": [
+    {
+      "id": "father-goal",
+      "npc": "father",
+      "group": "C",
+      "topic": "memory",
+      "pack": "story",
+      "importance": 90,
+      "desire": 55,
+      "urgency": 20,
+      "depth": 1,
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "전에 네가 축구부터 하겠다고 했지."
+            },
+            {
+              "who": "me",
+              "text": "응."
+            }
+          ],
+          "next": "question"
+        },
+        "question": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "훈련하다 막힐 때는 어떻게 하고 싶냐?"
+            }
+          ],
+          "choices": [
+            {
+              "text": "혼자 더 연습해 볼래.",
+              "tags": [
+                "recognition"
+              ],
+              "next": "answer0",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "training-approach",
+                "value": "혼자 더 연습해 볼래."
+              }
+            },
+            {
+              "text": "조언을 구하고 싶어.",
+              "tags": [
+                "trust"
+              ],
+              "next": "answer1",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "training-approach",
+                "value": "조언을 구하고 싶어."
+              }
+            }
+          ]
+        },
+        "join": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "밥 먹는 시간은 잊지 말고."
+            }
+          ]
+        },
+        "boundary": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "이 얘기는 나중에 다시 하자."
+            }
+          ]
+        },
+        "answer0": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그래. 그래도 몸이 보내는 신호는 놓치지 마라."
+            }
+          ],
+          "next": "join"
+        },
+        "answer1": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그럼 잘하는 사람에게 물어봐. 아빠도 모르면 물어본다."
+            }
+          ],
+          "next": "join"
+        },
+        "clarify": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "네 뜻을 내가 다 안다고 할 수는 없지."
+            }
+          ],
+          "next": "join"
+        }
+      },
+      "memory": "football-goal"
+    },
+    {
+      "id": "father-routine",
+      "npc": "father",
+      "group": "B",
+      "topic": "career",
+      "pack": "story",
+      "importance": 45,
+      "desire": 55,
+      "urgency": 20,
+      "depth": 1,
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "도장에서도 기본 동작을 가르치다 보면 나도 다시 배우게 된다."
+            },
+            {
+              "who": "me",
+              "text": "응."
+            }
+          ],
+          "next": "question"
+        },
+        "question": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "너는 반복하는 연습이 지루할 때가 있냐?"
+            }
+          ],
+          "choices": [
+            {
+              "text": "가끔 그래.",
+              "tags": [
+                "recognition"
+              ],
+              "next": "answer0",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              }
+            },
+            {
+              "text": "조금씩 나아지는 게 좋아.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer1",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              }
+            }
+          ]
+        },
+        "join": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "너무 욕심내지는 말고."
+            }
+          ]
+        },
+        "boundary": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "이 얘기는 나중에 다시 하자."
+            }
+          ]
+        },
+        "answer0": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "나도 그렇다. 한 가지씩 바꿔 보는 것도 방법이지."
+            }
+          ],
+          "next": "join"
+        },
+        "answer1": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그 맛에 계속하는 거지."
+            }
+          ],
+          "next": "join"
+        },
+        "clarify": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "네 뜻을 내가 다 안다고 할 수는 없지."
+            }
+          ],
+          "next": "join"
+        }
+      }
+    },
+    {
+      "id": "father-food",
+      "npc": "father",
+      "group": "E",
+      "topic": "food",
+      "pack": "interest",
+      "importance": 45,
+      "desire": 55,
+      "urgency": 20,
+      "depth": 1,
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "오늘은 저녁 메뉴를 좀 바꿔 볼까 한다."
+            },
+            {
+              "who": "me",
+              "text": "응."
+            }
+          ],
+          "next": "question"
+        },
+        "question": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "집에서 먹는 게 좋아, 밖에서 먹는 게 좋아?"
+            }
+          ],
+          "choices": [
+            {
+              "text": "집에서 먹는 게 좋아.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer0",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "meal-preference",
+                "value": "집에서 먹는 게 좋아."
+              }
+            },
+            {
+              "text": "가끔 밖에서 먹는 것도 좋아.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer1",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "meal-preference",
+                "value": "가끔 밖에서 먹는 것도 좋아."
+              }
+            }
+          ]
+        },
+        "join": {
+          "type": "switch",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그러고 보니 다른 얘기도 좀 할까."
+            }
+          ]
+        },
+        "boundary": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "이 얘기는 나중에 다시 하자."
+            }
+          ]
+        },
+        "answer0": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그럼 아빠가 솜씨 좀 보여 줘야겠네."
+            }
+          ],
+          "next": "join"
+        },
+        "answer1": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그것도 좋지. 설거지가 없잖냐."
+            }
+          ],
+          "next": "join"
+        },
+        "clarify": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "네 뜻을 내가 다 안다고 할 수는 없지."
+            }
+          ],
+          "next": "join"
+        }
+      }
+    },
+    {
+      "id": "father-sport",
+      "npc": "father",
+      "group": "D",
+      "topic": "sport",
+      "pack": "era",
+      "importance": 45,
+      "desire": 55,
+      "urgency": 20,
+      "depth": 1,
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "축구도 태권도도 상대의 움직임을 읽는 게 중요하더라."
+            },
+            {
+              "who": "me",
+              "text": "응."
+            }
+          ],
+          "next": "question"
+        },
+        "question": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "경기를 볼 때 어떤 부분이 눈에 들어오냐?"
+            }
+          ],
+          "choices": [
+            {
+              "text": "선수들 움직임.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer0",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              }
+            },
+            {
+              "text": "공을 다루는 기술.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer1",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              }
+            }
+          ]
+        },
+        "join": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "다음에 경기 보면서 얘기해 보자."
+            }
+          ]
+        },
+        "boundary": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "이 얘기는 나중에 다시 하자."
+            }
+          ]
+        },
+        "answer0": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "움직임을 보는구나. 재미있겠다."
+            }
+          ],
+          "next": "join"
+        },
+        "answer1": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "기술 하나에도 연습이 많이 들어가겠지."
+            }
+          ],
+          "next": "join"
+        },
+        "clarify": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "네 뜻을 내가 다 안다고 할 수는 없지."
+            }
+          ],
+          "next": "join"
+        }
+      }
+    },
+    {
+      "id": "cc-design",
+      "npc": "cc",
+      "group": "B",
+      "topic": "career",
+      "pack": "story",
+      "importance": 45,
+      "desire": 55,
+      "urgency": 20,
+      "depth": 1,
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "나 요즘 옷을 그릴 때 색부터 고를지 형태부터 잡을지 고민해."
+            },
+            {
+              "who": "me",
+              "text": "응."
+            }
+          ],
+          "next": "question"
+        },
+        "question": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "처음 보는 옷에서 뭐가 먼저 눈에 들어와?"
+            }
+          ],
+          "choices": [
+            {
+              "text": "색이 먼저 보여.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer0",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "design-preference",
+                "value": "색이 먼저 보여."
+              }
+            },
+            {
+              "text": "전체적인 모양.",
+              "tags": [
+                "recognition"
+              ],
+              "next": "answer1",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "design-preference",
+                "value": "전체적인 모양."
+              }
+            }
+          ]
+        },
+        "join": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그림은 말로 설명하는 것보다 직접 보는 편이 낫겠다."
+            }
+          ],
+          "next": "meeting"
+        },
+        "boundary": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "음, 이 얘기는 그만할래."
+            }
+          ]
+        },
+        "answer0": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "역시 색이 분위기를 확 바꾸긴 해."
+            }
+          ],
+          "next": "join"
+        },
+        "answer1": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "실루엣 말이지? 나도 그 부분을 더 생각해 봐야겠다."
+            }
+          ],
+          "next": "join"
+        },
+        "clarify": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "아, 내가 제대로 알아들은 건지는 모르겠네."
+            }
+          ],
+          "next": "join"
+        },
+        "meeting": {
+          "type": "decision",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "다음에 시간 맞으면 같이 스케치 구경할래?"
+            }
+          ],
+          "choices": [
+            {
+              "text": "좋아, 시간과 장소를 정하자.",
+              "tags": [
+                "interest"
+              ],
+              "next": "meeting-yes",
+              "appointment": true
+            },
+            {
+              "text": "다음 기회에 보자.",
+              "tags": [
+                "recognition"
+              ],
+              "next": "meeting-no"
+            }
+          ]
+        },
+        "meeting-yes": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "좋아. 우리 둘 다 가능한 시간부터 확인하자."
+            }
+          ]
+        },
+        "meeting-no": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그래, 나중에 기회 되면 보여 줄게."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cc-fashion",
+      "npc": "cc",
+      "group": "E",
+      "topic": "fashion",
+      "pack": "interest",
+      "importance": 45,
+      "desire": 55,
+      "urgency": 20,
+      "depth": 1,
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "편한 옷이랑 예쁜 옷이 꼭 따로 있어야 하나 싶거든."
+            },
+            {
+              "who": "me",
+              "text": "응."
+            }
+          ],
+          "next": "question"
+        },
+        "question": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "너는 옷 고를 때 뭘 먼저 생각해?"
+            }
+          ],
+          "choices": [
+            {
+              "text": "편한 게 좋아.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer0",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "clothes-preference",
+                "value": "편한 게 좋아."
+              }
+            },
+            {
+              "text": "어울리는지가 중요해.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer1",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "clothes-preference",
+                "value": "어울리는지가 중요해."
+              }
+            }
+          ]
+        },
+        "join": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "옷은 입는 사람이 편해야지!"
+            }
+          ]
+        },
+        "boundary": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "음, 이 얘기는 그만할래."
+            }
+          ]
+        },
+        "answer0": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "알겠어. 움직이기 편한 옷부터군."
+            }
+          ],
+          "next": "join"
+        },
+        "answer1": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "오, 의외로 고민하는 편이네."
+            }
+          ],
+          "next": "join"
+        },
+        "clarify": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "아, 내가 제대로 알아들은 건지는 모르겠네."
+            }
+          ],
+          "next": "join"
+        }
+      }
+    },
+    {
+      "id": "cc-culture",
+      "npc": "cc",
+      "group": "D",
+      "topic": "culture",
+      "pack": "era",
+      "importance": 45,
+      "desire": 55,
+      "urgency": 20,
+      "depth": 1,
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "길을 걷다 보면 가게마다 쇼윈도 분위기가 완전히 다르더라."
+            },
+            {
+              "who": "me",
+              "text": "응."
+            }
+          ],
+          "next": "question"
+        },
+        "question": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "구경할 때 어떤 가게에 눈이 가?"
+            }
+          ],
+          "choices": [
+            {
+              "text": "옷 가게.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer0",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              }
+            },
+            {
+              "text": "책이나 음반 가게.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer1",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              }
+            }
+          ]
+        },
+        "join": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "다른 가게도 한번 눈여겨봐야겠다."
+            }
+          ]
+        },
+        "boundary": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "음, 이 얘기는 그만할래."
+            }
+          ]
+        },
+        "answer0": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "나도 지나치기 힘들어."
+            }
+          ],
+          "next": "join"
+        },
+        "answer1": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그런 곳도 진열 구경하는 재미가 있지."
+            }
+          ],
+          "next": "join"
+        },
+        "clarify": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "아, 내가 제대로 알아들은 건지는 모르겠네."
+            }
+          ],
+          "next": "join"
+        }
+      }
+    },
+    {
+      "id": "ines-writing",
+      "npc": "ines",
+      "group": "B",
+      "topic": "school",
+      "pack": "story",
+      "importance": 45,
+      "desire": 55,
+      "urgency": 20,
+      "depth": 1,
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "신문에 글을 쓸 때 내가 본 것과 들은 말을 구분하려고 해."
+            },
+            {
+              "who": "me",
+              "text": "응."
+            }
+          ],
+          "next": "question"
+        },
+        "question": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "제목은 내용을 먼저 알려 주는 게 좋을까, 궁금하게 만드는 게 좋을까?"
+            }
+          ],
+          "choices": [
+            {
+              "text": "내용을 정확히 알려 줬으면 해.",
+              "tags": [
+                "recognition"
+              ],
+              "next": "answer0",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "headline-preference",
+                "value": "내용을 정확히 알려 줬으면 해."
+              }
+            },
+            {
+              "text": "궁금하게 만들면 더 읽고 싶을 것 같아.",
+              "tags": [
+                "difference"
+              ],
+              "next": "answer1",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "headline-preference",
+                "value": "궁금하게 만들면 더 읽고 싶을 것 같아."
+              }
+            }
+          ]
+        },
+        "join": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "다음 글을 쓸 때 생각해 볼게."
+            }
+          ]
+        },
+        "boundary": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "미안, 이 얘기는 여기까지만 하자."
+            }
+          ]
+        },
+        "answer0": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "나도 그래. 정확한 게 가장 먼저인 것 같아."
+            }
+          ],
+          "next": "join"
+        },
+        "answer1": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그럴 수도 있겠다. 과장하지 않는 선에서 말이야."
+            }
+          ],
+          "next": "join"
+        },
+        "clarify": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "내가 조금 다르게 이해했을 수도 있겠다."
+            }
+          ],
+          "next": "join"
+        }
+      }
+    },
+    {
+      "id": "ines-books",
+      "npc": "ines",
+      "group": "E",
+      "topic": "hobby",
+      "pack": "interest",
+      "importance": 45,
+      "desire": 55,
+      "urgency": 20,
+      "depth": 1,
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "책을 읽다 보면 같은 장면도 읽는 사람마다 다르게 느끼더라."
+            },
+            {
+              "who": "me",
+              "text": "응."
+            }
+          ],
+          "next": "question"
+        },
+        "question": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "너는 글을 읽을 때 어떤 게 기억에 남아?"
+            }
+          ],
+          "choices": [
+            {
+              "text": "인물의 행동.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer0",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "reading-preference",
+                "value": "인물의 행동."
+              }
+            },
+            {
+              "text": "상황이나 사건.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer1",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "reading-preference",
+                "value": "상황이나 사건."
+              }
+            }
+          ]
+        },
+        "join": {
+          "type": "switch",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그런 얘기를 하니 또 생각나는 게 있네."
+            }
+          ]
+        },
+        "boundary": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "미안, 이 얘기는 여기까지만 하자."
+            }
+          ]
+        },
+        "answer0": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "행동에는 말보다 많은 게 들어 있을 때도 있지."
+            }
+          ],
+          "next": "join"
+        },
+        "answer1": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그렇구나. 이야기 전체가 연결되면 오래 남지."
+            }
+          ],
+          "next": "join"
+        },
+        "clarify": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "내가 조금 다르게 이해했을 수도 있겠다."
+            }
+          ],
+          "next": "join"
+        }
+      }
+    },
+    {
+      "id": "ines-news",
+      "npc": "ines",
+      "group": "D",
+      "topic": "sport",
+      "pack": "era",
+      "importance": 45,
+      "desire": 55,
+      "urgency": 20,
+      "depth": 1,
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "경기 기사도 결과만 쓰는 것과 경기 내용을 설명하는 건 다르더라."
+            },
+            {
+              "who": "me",
+              "text": "응."
+            }
+          ],
+          "next": "question"
+        },
+        "question": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "어떤 쪽이 더 읽고 싶어?"
+            }
+          ],
+          "choices": [
+            {
+              "text": "경기 내용을 분석한 기사.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer0",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "sports-news-preference",
+                "value": "경기 내용을 분석한 기사."
+              }
+            },
+            {
+              "text": "짧게 결과를 정리한 기사.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer1",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "sports-news-preference",
+                "value": "짧게 결과를 정리한 기사."
+              }
+            }
+          ]
+        },
+        "join": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "둘 다 나름대로 역할이 있겠네."
+            }
+          ]
+        },
+        "boundary": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "미안, 이 얘기는 여기까지만 하자."
+            }
+          ]
+        },
+        "answer0": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그럼 왜 그런 결과가 나왔는지도 써야겠다."
+            }
+          ],
+          "next": "join"
+        },
+        "answer1": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "바쁠 때는 짧은 기사도 필요하지."
+            }
+          ],
+          "next": "join"
+        },
+        "clarify": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "내가 조금 다르게 이해했을 수도 있겠다."
+            }
+          ],
+          "next": "join"
+        }
+      }
+    },
+    {
+      "id": "david-practice",
+      "npc": "david",
+      "group": "A",
+      "topic": "career",
+      "pack": "story",
+      "importance": 45,
+      "desire": 55,
+      "urgency": 20,
+      "depth": 1,
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "훈련에서 공을 받기 전 주위를 보는 습관은 꽤 오래 걸려서 익히는 거야."
+            },
+            {
+              "who": "me",
+              "text": "네."
+            }
+          ],
+          "next": "question"
+        },
+        "question": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "네가 연습할 때 더 신경 쓰고 싶은 건 뭐니?"
+            }
+          ],
+          "choices": [
+            {
+              "text": "공 받기 전에 주변 보기요.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer0",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "training-focus",
+                "value": "공 받기 전에 주변 보기요."
+              }
+            },
+            {
+              "text": "공을 빼앗기지 않는 거요.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer1",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "training-focus",
+                "value": "공을 빼앗기지 않는 거요."
+              }
+            }
+          ]
+        },
+        "join": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "한꺼번에 다 고치려고 하지 말고."
+            }
+          ]
+        },
+        "boundary": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "오늘은 여기까지 하자."
+            }
+          ]
+        },
+        "answer0": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "좋아. 보는 것과 다음 움직임을 연결해 봐."
+            }
+          ],
+          "next": "join"
+        },
+        "answer1": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "몸의 방향을 바꾸는 연습부터 해 봐도 좋겠구나."
+            }
+          ],
+          "next": "join"
+        },
+        "clarify": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "내가 네 말을 잘못 이해했을 수도 있겠구나."
+            }
+          ],
+          "next": "join"
+        }
+      }
+    },
+    {
+      "id": "david-hobby",
+      "npc": "david",
+      "group": "E",
+      "topic": "hobby",
+      "pack": "interest",
+      "importance": 45,
+      "desire": 55,
+      "urgency": 20,
+      "depth": 1,
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "훈련을 쉬는 날에는 경기장 밖에서 시간을 보내는 것도 좋더구나."
+            },
+            {
+              "who": "me",
+              "text": "네."
+            }
+          ],
+          "next": "question"
+        },
+        "question": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "쉬는 날엔 어떻게 보내고 싶니?"
+            }
+          ],
+          "choices": [
+            {
+              "text": "집에서 쉬고 싶어요.",
+              "tags": [
+                "recognition"
+              ],
+              "next": "answer0",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "rest-preference",
+                "value": "집에서 쉬고 싶어요."
+              }
+            },
+            {
+              "text": "친구들과 밖에 나가고 싶어요.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer1",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "rest-preference",
+                "value": "친구들과 밖에 나가고 싶어요."
+              }
+            }
+          ]
+        },
+        "join": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "다음 훈련에 지장만 없으면 돼."
+            }
+          ]
+        },
+        "boundary": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "오늘은 여기까지 하자."
+            }
+          ]
+        },
+        "answer0": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "푹 쉬는 것도 훈련의 일부야."
+            }
+          ],
+          "next": "join"
+        },
+        "answer1": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "기분 전환도 필요하지."
+            }
+          ],
+          "next": "join"
+        },
+        "clarify": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "내가 네 말을 잘못 이해했을 수도 있겠구나."
+            }
+          ],
+          "next": "join"
+        }
+      }
+    },
+    {
+      "id": "david-sport",
+      "npc": "david",
+      "group": "D",
+      "topic": "sport",
+      "pack": "era",
+      "importance": 45,
+      "desire": 55,
+      "urgency": 20,
+      "depth": 1,
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "축구 경기는 공이 없는 쪽에서도 참 많은 일이 일어나지."
+            },
+            {
+              "who": "me",
+              "text": "네."
+            }
+          ],
+          "next": "question"
+        },
+        "question": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "관중석에서 경기를 보면 어디를 먼저 보고 싶니?"
+            }
+          ],
+          "choices": [
+            {
+              "text": "공이 없는 선수들이요.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer0",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              }
+            },
+            {
+              "text": "공을 가진 선수요.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer1",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              }
+            }
+          ]
+        },
+        "join": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "다음에 경기를 볼 때 한번 살펴봐."
+            }
+          ]
+        },
+        "boundary": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "오늘은 여기까지 하자."
+            }
+          ]
+        },
+        "answer0": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "좋아. 그 움직임이 공간을 만든단다."
+            }
+          ],
+          "next": "join"
+        },
+        "answer1": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그 선수의 선택이 주변에 어떤 영향을 주는지 봐도 좋겠구나."
+            }
+          ],
+          "next": "join"
+        },
+        "clarify": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "내가 네 말을 잘못 이해했을 수도 있겠구나."
+            }
+          ],
+          "next": "join"
+        }
+      }
+    },
+    {
+      "id": "angelina-life",
+      "npc": "angelina",
+      "group": "B",
+      "topic": "family",
+      "pack": "story",
+      "importance": 45,
+      "desire": 55,
+      "urgency": 20,
+      "depth": 1,
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "집안일도 하루에 하나씩 나눠 하면 한결 수월하더라."
+            },
+            {
+              "who": "me",
+              "text": "네."
+            }
+          ],
+          "next": "question"
+        },
+        "question": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "새로운 일을 시작할 때 계획부터 세우는 편이니?"
+            }
+          ],
+          "choices": [
+            {
+              "text": "계획을 세워요.",
+              "tags": [
+                "recognition"
+              ],
+              "next": "answer0",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              }
+            },
+            {
+              "text": "일단 시작해 봐요.",
+              "tags": [
+                "difference"
+              ],
+              "next": "answer1",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              }
+            }
+          ]
+        },
+        "join": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "너무 완벽하게 하려고 애쓰지는 마."
+            }
+          ]
+        },
+        "boundary": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그래, 이 얘기는 다음에 하자."
+            }
+          ]
+        },
+        "answer0": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그럼 무엇부터 할지 덜 헷갈리겠네."
+            }
+          ],
+          "next": "join"
+        },
+        "answer1": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그것도 방법이지. 중간에 한번 돌아보렴."
+            }
+          ],
+          "next": "join"
+        },
+        "clarify": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "내가 네 뜻을 잘못 짚었을 수도 있겠네."
+            }
+          ],
+          "next": "join"
+        }
+      }
+    },
+    {
+      "id": "angelina-food",
+      "npc": "angelina",
+      "group": "E",
+      "topic": "food",
+      "pack": "interest",
+      "importance": 45,
+      "desire": 55,
+      "urgency": 20,
+      "depth": 1,
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "시장에 가면 그날 눈에 띄는 재료가 있단다."
+            },
+            {
+              "who": "me",
+              "text": "네."
+            }
+          ],
+          "next": "question"
+        },
+        "question": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "새로운 음식도 잘 먹어 보는 편이니?"
+            }
+          ],
+          "choices": [
+            {
+              "text": "네, 궁금하면 먹어 봐요.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer0",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "food-preference",
+                "value": "네, 궁금하면 먹어 봐요."
+              }
+            },
+            {
+              "text": "익숙한 음식이 좋아요.",
+              "tags": [
+                "recognition"
+              ],
+              "next": "answer1",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "food-preference",
+                "value": "익숙한 음식이 좋아요."
+              }
+            }
+          ]
+        },
+        "join": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "나도 오늘 저녁 메뉴를 생각해 봐야겠네."
+            }
+          ]
+        },
+        "boundary": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그래, 이 얘기는 다음에 하자."
+            }
+          ]
+        },
+        "answer0": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그럼 다음에 새로운 요리를 이야기해 줄게."
+            }
+          ],
+          "next": "join"
+        },
+        "answer1": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "편하게 먹는 게 제일이지."
+            }
+          ],
+          "next": "join"
+        },
+        "clarify": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "내가 네 뜻을 잘못 짚었을 수도 있겠네."
+            }
+          ],
+          "next": "join"
+        }
+      }
+    },
+    {
+      "id": "angelina-city",
+      "npc": "angelina",
+      "group": "D",
+      "topic": "culture",
+      "pack": "era",
+      "importance": 45,
+      "desire": 55,
+      "urgency": 20,
+      "depth": 1,
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "카디스 골목마다 가게 분위기가 조금씩 다르지."
+            },
+            {
+              "who": "me",
+              "text": "네."
+            }
+          ],
+          "next": "question"
+        },
+        "question": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "도시에서 어떤 곳을 좋아하니?"
+            }
+          ],
+          "choices": [
+            {
+              "text": "조용한 골목이요.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer0",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "city-preference",
+                "value": "조용한 골목이요."
+              }
+            },
+            {
+              "text": "사람들이 많은 곳이요.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer1",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              },
+              "fact": {
+                "key": "city-preference",
+                "value": "사람들이 많은 곳이요."
+              }
+            }
+          ]
+        },
+        "join": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "시간 날 때 천천히 둘러보렴."
+            }
+          ]
+        },
+        "boundary": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그래, 이 얘기는 다음에 하자."
+            }
+          ]
+        },
+        "answer0": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "사람이 적은 곳에서 천천히 걷는 것도 좋지."
+            }
+          ],
+          "next": "join"
+        },
+        "answer1": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "활기찬 시장 같은 곳도 재밌단다."
+            }
+          ],
+          "next": "join"
+        },
+        "clarify": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "내가 네 뜻을 잘못 짚었을 수도 있겠네."
+            }
+          ],
+          "next": "join"
+        }
+      }
+    },
+    {
+      "id": "cc-recall-color",
+      "npc": "cc",
+      "group": "C",
+      "topic": "memory",
+      "pack": "story",
+      "importance": 85,
+      "desire": 55,
+      "urgency": 20,
+      "depth": 1,
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "전에 옷에서는 색이 먼저 보인다고 했지. 색 배치를 좀 달리해서 그려 보고 있어."
+            },
+            {
+              "who": "me",
+              "text": "응."
+            }
+          ],
+          "next": "question"
+        },
+        "question": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "이번에는 옷을 입는 사람의 움직임까지 생각해 보려고 해. 너는 편안함이 중요하다고 생각해?"
+            }
+          ],
+          "choices": [
+            {
+              "text": "응, 편하게 움직일 수 있으면 좋겠어.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer0",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              }
+            },
+            {
+              "text": "상황에 따라 다르다고 생각해.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer1",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              }
+            }
+          ]
+        },
+        "join": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "아까 하던 그림을 다시 한번 봐야겠다."
+            }
+          ]
+        },
+        "boundary": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "음, 이 얘기는 그만할래."
+            }
+          ]
+        },
+        "answer0": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그래. 일상에서 입을 옷이라면 그게 중요하겠다."
+            }
+          ],
+          "next": "join"
+        },
+        "answer1": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "맞아, 입는 장소부터 생각해 봐야겠네."
+            }
+          ],
+          "next": "join"
+        },
+        "clarify": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "아, 내가 제대로 알아들은 건지는 모르겠네."
+            }
+          ],
+          "next": "join"
+        }
+      },
+      "memory": "design-preference",
+      "memoryValue": "색이 먼저 보여."
+    },
+    {
+      "id": "cc-recall-shape",
+      "npc": "cc",
+      "group": "C",
+      "topic": "memory",
+      "pack": "story",
+      "importance": 85,
+      "desire": 55,
+      "urgency": 20,
+      "depth": 1,
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "전에 옷은 전체적인 모양이 먼저 보인다고 했지. 같은 색으로 형태만 다르게 그려 보고 있어."
+            },
+            {
+              "who": "me",
+              "text": "응."
+            }
+          ],
+          "next": "question"
+        },
+        "question": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "이번에는 옷을 입는 사람의 움직임까지 생각해 보려고 해. 너는 편안함이 중요하다고 생각해?"
+            }
+          ],
+          "choices": [
+            {
+              "text": "응, 편하게 움직일 수 있으면 좋겠어.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer0",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              }
+            },
+            {
+              "text": "상황에 따라 다르다고 생각해.",
+              "tags": [
+                "interest"
+              ],
+              "next": "answer1",
+              "reactions": {
+                "explain_boundary": "boundary",
+                "withdraw": "boundary",
+                "confront": "boundary",
+                "farewell": "boundary",
+                "clarify": "clarify"
+              }
+            }
+          ]
+        },
+        "join": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "아까 하던 그림을 다시 한번 봐야겠다."
+            }
+          ]
+        },
+        "boundary": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "음, 이 얘기는 그만할래."
+            }
+          ]
+        },
+        "answer0": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그래. 일상에서 입을 옷이라면 그게 중요하겠다."
+            }
+          ],
+          "next": "join"
+        },
+        "answer1": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "맞아, 입는 장소부터 생각해 봐야겠네."
+            }
+          ],
+          "next": "join"
+        },
+        "clarify": {
+          "type": "auto",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "아, 내가 제대로 알아들은 건지는 모르겠네."
+            }
+          ],
+          "next": "join"
+        }
+      },
+      "memory": "design-preference",
+      "memoryValue": "전체적인 모양."
+    }
+  ]
+}
