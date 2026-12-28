@@ -1,8 +1,9 @@
+import {relation,mood,profile,decide} from './social.mjs?v=24';
 // Deterministic street layer. The existing life schedule remains the authority.
-import {NPCS,PLACES,ROADS} from './data.mjs?v=23';
+import {NPCS,PLACES,ROADS} from './data.mjs?v=24';
 import {npcStatus as scheduledStatus} from './life-schedule.mjs?v=22';
-import {walkable,dist} from './engine.mjs?v=23';
-import {routePosition} from './navigation.mjs?v=23';
+import {walkable,dist} from './engine.mjs?v=24';
+import {routePosition} from './navigation.mjs?v=24';
 
 const DAY=1440, MAX_CITIZENS=20, TALK_RADIUS=14;
 const venues=new Map(PLACES.map(p=>[p.id,p]));
@@ -78,7 +79,7 @@ function plan(s,id,r){
  const pair=pairs.find(a=>a.includes(id));
  const companion=pair?.find(n=>n!==id);
  const other=companion&&base(s,companion);
- const together=!!other&&free(other)&&other.place===r.place;
+ const together=!!other&&free(other)&&other.place===r.place&&relation(s,id,companion).conflict<25&&relation(s,companion,id).conflict<25;
  const key=together?pair.join('+'):id;
  const opts=candidates(r.place);if(!opts.length)return null;
  const seed=hash(key+'|'+Math.floor(s.minute/60)+'|'+r.place);
@@ -147,7 +148,7 @@ export function pollGreeting(s,f=0){
  if(s.inside)return null;
  const a=nearbyStreet(s,f,11).find(n=>{
   const known=s.met.includes(n.id),relation=s.relations[n.id]||0;
-  return !n.busy&&(known?relation>=20:n.id==='cc')&&s.minute-(Number.isFinite(s.streetGreetings?.[n.id])?s.streetGreetings[n.id]:-99999)>=180;
+  return !n.busy&&(known?relation>=20:n.id==='cc')&&mood(s,n.id).anger<35&&(profile(n.id,s.minute).initiative>=45||(known&&relation>=65))&&decide(s,'player',n.id,'chat').accepted&&s.minute-(Number.isFinite(s.streetGreetings?.[n.id])?s.streetGreetings[n.id]:-99999)>=180;
  });
  if(!a)return null;
  // Only cooldown is saved. A greeting never changes affinity or forces a conversation.

@@ -1,7 +1,7 @@
-import {streetActors,citizens} from './street.mjs?v=23';
-import {LAND,ROADS,PLACES,BLOCKS,NPCS} from './data.mjs?v=23';
+import {streetActors,citizens} from './street.mjs?v=24';
+import {LAND,ROADS,PLACES,BLOCKS,NPCS} from './data.mjs?v=24';
 import {MAP_BOUNDS,DISTRICTS,BEACHES,SCENERY,pointIn} from './city.mjs?v=21';
-import {npcLocation,npcStatus,place} from './engine.mjs?v=23';
+import {npcLocation,npcStatus,place} from './engine.mjs?v=24';
 import {ATLAS as BASE} from './art-test/atlas.mjs?v=3';
 import {LANDMARKS} from './landmarks.mjs?v=21';
 import {AXIS,project as proj,geometry,frontDepth} from './projection.mjs?v=21';
