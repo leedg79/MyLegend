@@ -1,20 +1,43 @@
-import {VERSION,PLACES,NPCS,BG} from './data.mjs?v=22';
-import * as E from './engine.mjs?v=22';
-import {drawWorld,drawInterior,drawMap,portrait,ready,mapHit,adjustZoom} from './render.mjs?v=22';
+import {VERSION,PLACES,NPCS,BG} from './data.mjs?v=23';
+import * as E from './engine.mjs?v=23';
+import {drawWorld,drawInterior,drawMap,portrait,ready,mapHit,adjustZoom} from './render.mjs?v=23';
 import {districtAt,DISTRICTS} from './city.mjs?v=21';
-import {findRoute} from './navigation.mjs?v=22';
+import {findRoute} from './navigation.mjs?v=23';
 import {project,screenDelta} from './projection.mjs?v=21';
 const $=id=>document.getElementById(id), world=$('world'),g=world.getContext('2d');
-let s=E.restore(localStorage),active=null, panelType='',destination=null,toastTimer=0,moveTime=0;
+let s=E.restore(localStorage),active=null, panelType='',destination=null,toastTimer=0,moveTime=0,acc=0,streetClock=0;
 const keys=new Set();let joy=[0,0],pid=null,route=[],autoWalk=false,dir=0,motionClock=0,motion={};
 function notify(t){$('toast').textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').textContent='',2700);}
 function persist(){if(!E.save(s,localStorage))notify('저장 공간을 사용할 수 없습니다.');}
 function button(t,fn,disabled=false){const b=document.createElement('button');b.textContent=t;b.disabled=disabled;b.onclick=fn;return b;}
 function node(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
-function update(){const p=E.place(s.inside)||E.near(s).p;$('zoomControls').hidden=!!s.inside;$('date').textContent=E.date(s)+' · '+E.clock(s);$('location').replaceChildren(node('strong',s.inside?p.name:districtAt(s.x,s.y).name),node('small',s.inside?p.es:destination?'목적지: '+E.place(destination).name:'Cádiz · '+districtAt(s.x,s.y).es));$('action').textContent=s.inside?'활동 / 대화':E.near(s).d<14?'들어가기 · '+p.name:'가까이 이동';$('action').disabled=!s.inside&&E.near(s).d>=14;$('hint').textContent=s.inside?'활동 버튼에서 대화하거나 밖으로 나갈 수 있어요':autoWalk?'목적지로 이동 중 · 조이스틱으로 중단':'조이스틱 / WASD · E 상호작용';}
+function update(){
+ const near=E.near(s),p=E.place(s.inside)||near.p,people=s.inside?[]:E.nearbyStreet(s,acc);
+ $('zoomControls').hidden=!!s.inside;$('date').textContent=E.date(s)+' · '+E.clock(s);
+ $('location').replaceChildren(node('strong',s.inside?p.name:districtAt(s.x,s.y).name),node('small',s.inside?p.es:destination?'목적지: '+E.place(destination).name:'Cádiz · '+districtAt(s.x,s.y).es));
+ $('action').textContent=s.inside?'활동 / 대화':people.length?(near.d<14||people.length>1?'주변 상호작용':'대화 · '+people[0].n.name):near.d<14?'들어가기 · '+p.name:'가까이 이동';
+ $('action').disabled=!s.inside&&!people.length&&near.d>=14;
+ $('hint').textContent=s.inside?'활동 버튼에서 대화하거나 밖으로 나갈 수 있어요':people.length?'근처 인물과 대화할 수 있습니다':autoWalk?'목적지로 이동 중 · 조이스틱으로 중단':'조이스틱 / WASD · E 상호작용';
+}
 function panel(title,type){autoWalk=false;panelType=type;keys.clear();joy=[0,0];$('stick').style.transform='';const el=$('panel');el.hidden=false;const head=node('div',undefined,'panelHead');head.append(node('h2',title),button('닫기 ×',closePanel));el.replaceChildren(head);return el;}
 function closePanel(){$('panel').hidden=true;panelType='';update();}
-function action(){if(active||panelType)return;autoWalk=false;if(s.inside){interior();return;}const {p,d}=E.near(s);if(d>=14)return;if(!E.enter(s,p.id)){notify('개인 주거지는 약속 후 방문할 수 있습니다.');return;}persist();update();interior();}
+function enterVenue(id){
+ if(!E.enter(s,id)){notify('개인 주거지는 약속 후 방문할 수 있습니다.');return;}
+ persist();update();interior();
+}
+function action(){
+ if(active||panelType)return;autoWalk=false;
+ if(s.inside){interior();return;}
+ const {p,d}=E.near(s),people=E.nearbyStreet(s,acc);
+ if(people.length===1&&d>=14){startTalk(people[0].id,false,true);return;}
+ if(people.length){
+  const el=panel('주변 상호작용','street'),grid=node('div',undefined,'cards');
+  for(const a of people){const t=node('div',undefined,'tile');t.append(node('strong',a.n.name),node('small',a.activity),button('말 걸기',()=>startTalk(a.id,false,true)));grid.append(t);}
+  if(d<14){const t=node('div',undefined,'tile');t.append(node('strong',p.name),button('들어가기',()=>enterVenue(p.id)));grid.append(t);}
+  el.append(grid);return;
+ }
+ if(d<14)enterVenue(p.id);
+}
 function interior(){const p=E.place(s.inside);if(!p)return;const el=panel(p.name,'interior'),grid=node('div',undefined,'cards');const present=NPCS.filter(n=>E.npcLocation(s,n.id)===p.id);for(const n of present){const t=node('div',undefined,'tile');t.append(node('strong',n.name),node('small',E.npcStatus(s,n.id).role+' · '+E.npcStatus(s,n.id).activity),button('말 걸기',()=>startTalk(n.id)));grid.append(t);}if(!present.length)grid.append(node('div','현재 만날 수 있는 사람이 없습니다.','tile'));const t=node('div',undefined,'tile');if(p.id==='training'||p.id==='dojo')t.append(button('기본 훈련 · 1시간',()=>{s.training++;E.advance(s,60);persist();update();notify('기본 훈련 완료');interior();}));if(p.id==='home')t.append(button('다음 날 아침까지 쉬기',()=>{E.advance(s,1440-(s.minute%1440)+480);persist();update();interior();}));t.append(button('30분 기다리기',()=>{E.advance(s,30);persist();update();interior();}),button('밖으로 나가기',()=>{E.exit(s);persist();closePanel();}));grid.append(t);el.append(grid);}
 function setDestination(id){const p=E.place(id);if(!p)return;destination=id;const start=s.inside?E.place(s.inside).door:[s.x,s.y];route=findRoute(start,p.door);autoWalk=false;}
 function startRoute(){if(!destination)return;if(s.inside)E.exit(s);setDestination(destination);if(!route.length){notify('이동 가능한 경로를 찾지 못했습니다.');return;}autoWalk=true;closePanel();persist();}
@@ -31,15 +54,15 @@ function contacts(){const el=panel('연락처 · 관계','contacts'),grid=node('
 function journal(){const el=panel('생활 기록','journal');el.append(node('h3','이벤트 · '+s.completed.length+'개 완료'),...s.journal.map(j=>node('div',j.chapter+' · '+j.title,'tile')),node('h3','기억'),...s.memories.map(m=>node('div',E.npc(m.npc).name+' · '+m.text,'tile')),node('h3','약속'));for(const a of s.appointments){const t=node('div',undefined,'tile');t.append(node('strong',E.npc(a.npc).name+' · '+E.place(a.place).name),node('small',E.date({minute:a.at})+' '+E.clock({minute:a.at})+' · '+({pending:'예정',done:'완료',missed:'놓침',cancelled:'취소'}[a.status])));if(a.status==='pending')t.append(button('취소',()=>{a.status='cancelled';persist();journal();}));el.append(t);}el.append(node('h3','인물 생애 기록'),...s.life.events.filter(e=>s.met.includes(e.npc)).map(e=>node('div',E.date({minute:e.at})+' · '+E.npc(e.npc).name+' · '+e.detail,'tile')));el.append(node('h3','저장'),button('지금 저장',()=>notify(E.save(s,localStorage)?'저장 완료':'저장 실패')),button('처음부터 시작',()=>{if(confirm('LIFE 전용 저장을 초기화할까요?')){s=E.newState();persist();closePanel();}}));}
 function appointment(id){const el=panel(E.npc(id).name+' · 약속','appointment');const where=node('select'),when=node('select');for(const p of PLACES.filter(p=>!p.private||p.id==='home'||p.owner===id||(['angelina','cc'].includes(id)&&p.id==='davidHome'))){const o=node('option',p.name);o.value=p.id;where.append(o);}where.value='cafe';for(let i=0;i<3;i++)for(const h of [10,14,17,19]){const at=(E.day(s)+i)*1440+h*60;if(at<s.minute+30||!E.canSchedule(s,id,at))continue;const o=node('option',E.date({minute:at})+' '+E.clock({minute:at}));o.value=at;when.append(o);}const l=node('label','장소');l.append(where);const t=node('label','시간');t.append(when);const grid=node('div',undefined,'cards');if(!when.options.length)grid.append(node('small','앞으로 3일간 가능한 시간이 없습니다.'));grid.append(l,t,button('약속 확정',()=>{if(E.book(s,id,where.value,Number(when.value))){persist();notify('약속을 잡았습니다.');journal();}else notify('친밀도, 업무 일정, 지역 또는 시간 중복을 확인하세요.');},!when.options.length));el.append(grid);}
 function bubble(who,line){const b=node('div',undefined,'bubble '+who);b.append(node('small',who==='npc'?E.npc(active.npc).name:'도현'),document.createTextNode(line));$('transcript').append(b);$('transcript').scrollTop=$('transcript').scrollHeight;}
-function startTalk(id,phone=false){const d=E.dialogue(s,id,phone);if(!d){notify('현재 대화할 수 없습니다.');return;}if(!phone)E.meet(s,id);closePanel();active=d;$('dialog').hidden=false;const bg=!phone&&E.place(s.inside)?.bg;$('dialog').style.backgroundImage=bg?'linear-gradient(90deg,#102b34e0,#102b3488), url('+BG+bg+')':'';$('speaker').textContent=E.npc(id).name;$('topic').textContent=d.title;$('transcript').replaceChildren();$('choices').replaceChildren();portrait($('face'),E.npc(id));bubble('npc',d.line);for(const [i,c] of d.choices.entries())$('choices').append(button(c.text,()=>{const result=E.respond(s,d,i);if(!result)return;bubble('me',c.text);bubble('npc',result.reply);persist();update();$('choices').replaceChildren(button('대화 종료'+(result.delta?' · 친밀도 +'+result.delta:''),closeDialog));if(result.appointment)$('choices').append(button('장소와 시간 선택',()=>{closeDialog();appointment(id);}));}));persist();}
+function startTalk(id,phone=false,street=false){const d=street?E.streetDialogue(s,id,acc):E.dialogue(s,id,phone);if(!d){notify('현재 대화할 수 없습니다.');return;}if(!phone&&!street)E.meet(s,id);autoWalk=false;keys.clear();joy=[0,0];$('stick').style.transform='';closePanel();active=d;$('dialog').hidden=false;const bg=!phone&&E.place(s.inside)?.bg;$('dialog').style.backgroundImage=bg?'linear-gradient(90deg,#102b34e0,#102b3488), url('+BG+bg+')':'';$('speaker').textContent=E.npc(id).name;$('topic').textContent=d.title;$('transcript').replaceChildren();$('choices').replaceChildren();portrait($('face'),E.npc(id));bubble('npc',d.line);for(const [i,c] of d.choices.entries())$('choices').append(button(c.text,()=>{const result=E.respond(s,d,i);if(!result)return;bubble('me',c.text);bubble('npc',result.reply);persist();update();$('choices').replaceChildren(button('대화 종료'+(result.delta?' · 친밀도 +'+result.delta:''),closeDialog));if(result.appointment)$('choices').append(button('장소와 시간 선택',()=>{closeDialog();appointment(id);}));}));persist();}
 function closeDialog(){$('dialog').hidden=true;active=null;update();}
-$('zoomOut').onclick=()=>adjustZoom(-.18);$('zoomIn').onclick=()=>adjustZoom(.18);$('closeDialog').onclick=closeDialog;$('mapBtn').onclick=map;$('phoneBtn').onclick=contacts;$('journalBtn').onclick=journal;$('waitBtn').onclick=()=>{E.advance(s,60);persist();update();notify('한 시간이 지났습니다.');};$('action').onclick=action;
+$('zoomOut').onclick=()=>adjustZoom(-.18);$('zoomIn').onclick=()=>adjustZoom(.18);$('closeDialog').onclick=closeDialog;$('mapBtn').onclick=map;$('phoneBtn').onclick=contacts;$('journalBtn').onclick=journal;$('waitBtn').onclick=()=>{if(active||panelType)return;E.advance(s,60);persist();update();notify('한 시간이 지났습니다.');};$('action').onclick=action;
 const joystick=$('joystick');function pointer(e){const r=joystick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,lim=r.width*.32,m=Math.max(lim,Math.hypot(x,y));joy=[x/m,y/m];$('stick').style.transform='translate('+joy[0]*lim+'px,'+joy[1]*lim+'px)';}
 joystick.addEventListener('pointerdown',e=>{pid=e.pointerId;joystick.setPointerCapture(pid);pointer(e);});joystick.addEventListener('pointermove',e=>{if(e.pointerId===pid)pointer(e);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])joystick.addEventListener(ev,e=>{if(e.pointerId===pid){pid=null;joy=[0,0];$('stick').style.transform='';}});
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','e'].includes(k)&&!['SELECT','INPUT'].includes(e.target.tagName)){e.preventDefault();keys.add(k);if(k==='e'&&!e.repeat)action();}if(k==='escape'){if(active)closeDialog();else closePanel();}});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>{keys.clear();joy=[0,0];$('stick').style.transform='';persist();});addEventListener('pagehide',persist);
 let width=1,height=1,ratio=1;function resize(){const r=world.getBoundingClientRect();width=r.width;height=r.height;ratio=Math.min(devicePixelRatio||1,2);world.width=width*ratio;world.height=height*ratio;if(active)portrait($('face'),E.npc(active.npc));if(panelType==='map')drawMap($('mapCanvas'),s,route,destination);}
 await ready;document.querySelector('#loading').hidden=true;addEventListener('resize',resize);resize();update();
-let last=performance.now(),acc=0,updated=0,savedDay=E.day(s),lastSavedMinute=s.minute;
+let last=performance.now(),updated=0,streetChecked=0,savedDay=E.day(s),lastSavedMinute=s.minute;
 function loop(now){
  const dt=Math.min(.07,(now-last)/1000);last=now;motion={dir,moving:false,frame:Math.floor(motionClock*6)%2};
  if(!active&&!panelType&&!s.inside){
@@ -51,7 +74,8 @@ function loop(now){
    const [sx,sy]=project(s.x-before[0],s.y-before[1]);dir=(Math.round(Math.atan2(sx,sy)/(Math.PI/4))+8)%8;motionClock+=dt;motion={dir,moving:true,frame:Math.floor(motionClock*6)%2};acc+=dt;if(now-updated>150){update();updated=now;}moveTime+=dt;if(moveTime>3){persist();moveTime=0;}
   }else if(autoWalk){autoWalk=false;notify('장애물 때문에 이동을 중단했습니다.');update();}}
  }
- if(!active&&!panelType){if(!motion.moving)acc+=dt/5;if(acc>=1){E.advance(s,1);acc-=1;update();if(E.day(s)!==savedDay||s.minute-lastSavedMinute>=10){persist();savedDay=E.day(s);lastSavedMinute=s.minute;}}}
- g.setTransform(ratio,0,0,ratio,0,0);if(s.inside){drawInterior(g,width,height,s);}else drawWorld(g,width,height,s,motion,route);requestAnimationFrame(loop);
+ if(!active&&!panelType){streetClock+=dt;if(!motion.moving)acc+=dt/5;if(acc>=1){E.advance(s,1);acc-=1;update();if(E.day(s)!==savedDay||s.minute-lastSavedMinute>=10){persist();savedDay=E.day(s);lastSavedMinute=s.minute;}}}
+ if(!active&&!panelType&&!s.inside&&now-streetChecked>250){streetChecked=now;update();const greeting=E.pollGreeting(s,acc);if(greeting){notify(greeting.text);persist();}}
+ g.setTransform(ratio,0,0,ratio,0,0);if(s.inside){drawInterior(g,width,height,s);}else drawWorld(g,width,height,s,motion,route,acc,streetClock);requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

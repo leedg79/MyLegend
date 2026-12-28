@@ -1,7 +1,7 @@
-import {routePosition} from './navigation.mjs?v=22';
-import {LAND,ROADS,PLACES,BLOCKS,NPCS} from './data.mjs?v=22';
+import {streetActors,citizens} from './street.mjs?v=23';
+import {LAND,ROADS,PLACES,BLOCKS,NPCS} from './data.mjs?v=23';
 import {MAP_BOUNDS,DISTRICTS,BEACHES,SCENERY,pointIn} from './city.mjs?v=21';
-import {npcLocation,npcStatus,place} from './engine.mjs?v=22';
+import {npcLocation,npcStatus,place} from './engine.mjs?v=23';
 import {ATLAS as BASE} from './art-test/atlas.mjs?v=3';
 import {LANDMARKS} from './landmarks.mjs?v=21';
 import {AXIS,project as proj,geometry,frontDepth} from './projection.mjs?v=21';
@@ -40,12 +40,36 @@ const npcIndex={father:3,cc:1,ines:2,david:4,angelina:5};
 function shadow(g,x,y,w,h){g.fillStyle='#39362e30';g.beginPath();g.ellipse(x+1,y+1,w,h,0,0,Math.PI*2);g.fill();}
 let pH=64;
 function player(g,x,y,motion={}){shadow(g,x,y,12,4);const d=motion.dir||0;if(motion.moving){spriteHeight(g,'walk',d*2+(motion.frame||0)%2,x,y,pH,d===1);}else if(d===0||d===1||d===7){spriteHeight(g,'people',0,x,y,pH,d===7);}else{spriteHeight(g,'walk',d*2,x,y,pH,d===1);}}
-function npcSprite(g,x,y,n,h=62*zoomFactor){shadow(g,x,y,11,4);spriteHeight(g,'people',npcIndex[n.id],x,y,h);}
+// Individual NPC identity sprites stay intact; the walk cycle is a lightweight
+// procedural weight shift, bob and flip instead of reusing the player's art.
+function npcSprite(g,x,y,n,h=62*zoomFactor,motion=null,clock=0){
+ shadow(g,x,y,11,4);
+ if(!motion?.moving){spriteHeight(g,'people',npcIndex[n.id],x,y,h);return;}
+ const phase=clock*11+hashPhase(n.id),bob=Math.abs(Math.sin(phase))*2*zoomFactor;
+ const [sx]=proj(motion.dx,motion.dy);
+ g.save();g.translate(x,y-bob);g.rotate(Math.sin(phase)*.035);
+ spriteHeight(g,'people',npcIndex[n.id],0,0,h*(1+.018*Math.sin(phase)),sx<0);g.restore();
+}
+const hashPhase=id=>[...id].reduce((a,c)=>a+c.charCodeAt(0),0)%12;
+// Anonymous civilian art: small neutral-color figures with independent foot cycles.
+const shirts=['#627d88','#aa785e','#767f53','#b4a48c','#60748d','#ad9395','#667b73'];
+function civilianSprite(g,x,y,a,clock){
+ const z=zoomFactor,h=47*z,phase=clock*10+a.variant,step=a.moving?Math.sin(phase)*4*z:0;
+ const [sx]=proj(a.dx,a.dy),flip=sx<0?-1:1;
+ shadow(g,x,y,7*z,3*z);g.save();g.translate(x,y-Math.abs(step)*.3);g.scale(flip,1);
+ g.lineCap='round';g.lineWidth=5*z;g.strokeStyle='#35424a';
+ g.beginPath();g.moveTo(-3*z,-17*z);g.lineTo(-3*z-step, -2*z);g.moveTo(3*z,-17*z);g.lineTo(3*z+step,-2*z);g.stroke();
+ g.lineWidth=3*z;g.strokeStyle='#d0a184';g.beginPath();g.moveTo(-6*z,-29*z);g.lineTo(-8*z+step*.5,-18*z);g.moveTo(6*z,-29*z);g.lineTo(8*z-step*.5,-18*z);g.stroke();
+ g.fillStyle=shirts[a.variant];g.beginPath();g.roundRect(-7*z,-32*z,14*z,17*z,3*z);g.fill();
+ g.fillStyle='#d0a184';g.beginPath();g.ellipse(0,-38*z,4.5*z,6*z,0,0,Math.PI*2);g.fill();
+ g.fillStyle=['#4f433a','#382e2d','#6b5140'][a.variant%3];g.beginPath();g.ellipse(-.6*z,-41*z,4.7*z,3.9*z,0,Math.PI,Math.PI*2);g.fill();
+ g.restore();
+}
 export function portrait(canvas,n){const g=canvas.getContext('2d'),r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=Math.max(1,r.width*d);canvas.height=Math.max(1,r.height*d);g.scale(d,d);const idx=npcIndex[n.id]??0,rect=ATLAS.people.rects[idx],h=Math.min(r.height*.94,r.width*.94*rect[3]/rect[2]);spriteHeight(g,'people',idx,r.width/2,r.height*.94,h);}
 function label(g,text,x,y,near=false){g.font=(near?'700 ':'600 ')+'11px system-ui';g.textAlign='center';const w=g.measureText(text).width+14;g.fillStyle=near?'#f4d998':'#223e44d9';g.beginPath();g.roundRect(x-w/2,y-18,w,18,5);g.fill();g.fillStyle=near?'#29464a':'#fff2dc';g.fillText(text,x,y-5);}
 let camera=null,zoomFactor=1;
 export function adjustZoom(delta){zoomFactor=Math.min(1.35,Math.max(.48,zoomFactor+delta));}
-export function drawWorld(g,w,h,s,motion={},route=[]){
+export function drawWorld(g,w,h,s,motion={},route=[],fraction=0,clock=0){
  const zoom=Math.min(3.15,Math.max(2.4,h/220))*zoomFactor,[tx,ty]=proj(s.x,s.y);
  if(!camera||Math.hypot(camera[0]-tx,camera[1]-ty)>90)camera=[tx,ty];else{camera[0]+=(tx-camera[0])*.22;camera[1]+=(ty-camera[1])*.22;}
  pH=64*zoomFactor;const [cx,cy]=camera,P=(x,y)=>[w/2+(x-cx)*zoom,h*.59+(y-cy)*zoom];
@@ -55,11 +79,8 @@ export function drawWorld(g,w,h,s,motion={},route=[]){
  if(route.length){g.save();g.setLineDash([5,7]);line(g,[[s.x,s.y],...route].map(p=>P(...proj(...p))),'#f9e19b',3.5);g.restore();}
  const visible=city.filter(o=>{const [x,y]=P(o.cx,o.baseY);return x+o.width*zoom/2>=-30&&x-o.width*zoom/2<=w+30&&y>=-30&&y-o.height*zoom<=h+30;});
  const actors=[...decorations.map(a=>({...a,type:'prop'})),{x:s.x,y:s.y,type:'player'}];
- for(const n of NPCS){
-  const status=npcStatus(s,n.id);if(status?.city!=='cadiz')continue;
-  if(status.transit){const from=place(status.from),to=place(status.destination);const pos=from&&to&&routePosition(from.door,to.door,status.progress);if(pos)actors.push({x:pos[0],y:pos[1],n,type:'npc'});}
-  else{const p=place(status.place);if(p&&p.open&&!p.private)actors.push({x:p.door[0]+3,y:p.door[1]+2,n,type:'npc'});}
- }
+ for(const a of streetActors(s,fraction))actors.push({...a,type:'npc'});
+ for(const a of citizens(s,fraction))actors.push({...a,type:'citizen'});
  const slots=Array.from({length:visible.length+1},()=>[]);
  for(const a of actors){const [x,y]=proj(a.x,a.y),[sx,sy]=P(x,y);if(sx<-100||sx>w+100||sy<-50||sy>h+100)continue;let lo=0,hi=visible.length,normal=0;
   visible.forEach((o,i)=>{if(y>=o.front[1])normal=i+1;if(x<o.cx-o.width/2-4||x>o.cx+o.width/2+4)return;if(y>=frontDepth(o,x)-.1)lo=Math.max(lo,i+1);else hi=Math.min(hi,i);});
@@ -67,7 +88,7 @@ export function drawWorld(g,w,h,s,motion={},route=[]){
  }
  const playerPlane=proj(s.x,s.y);
  for(let i=0;i<slots.length;i++){
-  slots[i].sort((a,b)=>proj(a.x,a.y)[1]-proj(b.x,b.y)[1]).forEach(a=>{if(a.type==='player')player(g,a.sx,a.sy,motion);else if(a.type==='npc'){npcSprite(g,a.sx,a.sy,a.n);if(Math.hypot(a.x-s.x,a.y-s.y)<25)label(g,a.n.name,a.sx,a.sy-66);}else{const sizes=[23,8,18,14,18,20,22,7],sw=sizes[a.sprite]*zoom;shadow(g,a.sx,a.sy,sw*.32,4);sprite(g,'props',a.sprite,a.sx,a.sy,sw);}});
+  slots[i].sort((a,b)=>proj(a.x,a.y)[1]-proj(b.x,b.y)[1]).forEach(a=>{if(a.type==='player')player(g,a.sx,a.sy,motion);else if(a.type==='npc'){npcSprite(g,a.sx,a.sy,a.n,62*zoomFactor,a,clock);if(Math.hypot(a.x-s.x,a.y-s.y)<25){label(g,a.n.name+(a.companion&&a.mode==='pause'?' · 대화 중':''),a.sx,a.sy-66*zoomFactor);if(a.saying&&Math.floor(clock/3)%2===(hashPhase(a.id)%2))label(g,a.saying,a.sx,a.sy-66*zoomFactor-21);}}else if(a.type==='citizen'){civilianSprite(g,a.sx,a.sy,a,clock);}else{const sizes=[23,8,18,14,18,20,22,7],sw=sizes[a.sprite]*zoom;shadow(g,a.sx,a.sy,sw*.32,4);sprite(g,'props',a.sprite,a.sx,a.sy,sw);}});
   const o=visible[i];if(!o)continue;const [x,y]=P(o.cx,o.baseY);poly(g,o.screen.map(v=>P(v[0]+1.4,v[1]+1.5)),'#6157442c');
   const [px,py]=playerPlane,behind=px>=o.cx-o.width/2-3&&px<=o.cx+o.width/2+3&&py<frontDepth(o,px)-.1&&py>=o.baseY-o.height&&py-pH/zoom<o.baseY;
   g.save();if(behind)g.globalAlpha=.42;sprite(g,o.set,o.i,x,y,o.width*zoom,o.height*zoom);g.restore();
