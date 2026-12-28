@@ -44,6 +44,8 @@ export class Tactical48{
    let dropMode=false;
    if(!att&&m.f48?.drop){const DR=P.drop,vx=side?-source.vx:source.vx,vg=clamp(-(vx??0)/DR.vref,0,1),ahead=bx-line;
     if(bx>=3&&(ahead<0||(ahead<DR.range&&vg>=DR.vmin))){const th=ahead<0?1:clamp(1-ahead/DR.range,0,1)*clamp(.4+.6*vg,0,1),dr=DR.min+(DR.max-DR.min)*th;line=Math.max(5.5,line-dr);dropMode=true;}}
+   // dl8: while an opposing midfielder/forward has the ball the back line (everybody but the presser) drops P.dl8.drop m below its usual reference, the opponent's most advanced outfield player
+   if(!att&&m.f48?.dl8&&o&&o.team!==side&&!['CB','FB','GK'].includes(o.role)){const hi=Math.min(...es.filter(e=>e.role!=='GK').map(e=>local(e,side).x)),tg=Math.max(5.5,hi-1.2-P.dl8.drop);if(tg<line){line=tg;dropMode=true;m.dl8N=(m.dl8N??0)+1;}}
    let lineV=0;
    if(F.sync){const bk=own.filter(p=>back.includes(p)&&!p.air&&!p.slideState&&!['mark','press','cover','looseRecover','restart'].includes(p.target?.task));
     if(bk.length>=3){const cur=bk.reduce((u,p)=>u+local(p,side).x,0)/bk.length,stp=clamp(line-cur,-(dropMode?P.drop.step:P.tactics.lineStepDown),P.tactics.lineStepUp*(m.f48?.lift&&att?P.lift.stepK:1));line=cur+stp;lineV=Math.abs(stp)/.5;}}
