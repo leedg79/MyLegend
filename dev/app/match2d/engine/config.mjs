@@ -152,9 +152,11 @@ P.dsprint={gap:1,xMax:50,range:30,n:3,lead:1.2};
 P.fastT={third:.003,box:.008};
 P.gk1={stop:15,minL:2.5,half:5,chase:5,pressD:24};
 P.plong={from:20,to:30,cost:.015};
+P.cbcap={margin:5}; // cbcap: when not attacking the back line stays at least margin m behind the most advanced opposing outfield player
+P.safe2={thr:.8,bonus:.012,pen:.03,mid:[10,20],midBonus:.006,l2:[20,30],l2Cost:.02,l3Cost:.06,loftCost:.03,loftMin:22,switchDy:20,thruCost:.05,thruMin:12,pmRoles:['DLP','Regista','BPD','AM','CAM','CM'],thruSure:.9}; // safe2: safe-pass preference (bonus above thr, penalty below), 10-20 m ground passes favoured, 20-30 m and >30 m ground passes costlier, through balls (behind the line) only for playmaker roles
 P.ireach={k:.95};
 P.psafe={k:1.25};
-P.gk1v1={k:.8,maxD:18,half:4};
+P.gk1v1={k:.6,maxD:18,half:4};
 P.gkfix={far:3,stand:3,wide:1.5}; // gkfix: see flag
 P.box3={limit:3,passMin:.5}; // box3: seconds a holder may keep the ball in the opponent box; forced passes need success >= passMin and must not go to the keeper
 P.dview={a0:Math.PI/3,side:.7,back:.3,near:4,sense:8,behind:2.09,pref:.25,maxTurn:3,minPressure:.7,okSucc:.55}; // dview: view range factor front/side/back, always-known radius, opponents behind (>120deg) beyond `sense` unknown, pass preference +pref per body turn (max maxTurn turns), no look-turn under pressure < minPressure s
@@ -304,6 +306,8 @@ export const FLAGS={
  space:{on:false,domain:'tactics',desc:'free-space based position search for attackers (clearance from defenders, spacing from holder and team-mates)'},
  lift:{on:false,domain:'tactics',desc:'attacking team shape raised to the real depth profile, role depth caps, wingers level with midfielders'},
  sprint:{on:false,domain:'decision',desc:'ball holder with free corridor ahead dribbles at top speed towards goal'},
+ cbcap:{on:false,domain:'tactics',desc:'back line never higher than (most advanced opposing outfield player - P.cbcap.margin)'},
+ safe2:{on:false,domain:'decision',desc:'safer pass choice: success bonus/penalty, 10-20 m ground passes favoured, 20-30 m (and >30 m) ground passes costlier, through balls only for playmakers'},
  plong:{on:false,domain:'decision',desc:'extra cost P.plong.cost on ground passes between P.plong.from and P.plong.to m (fewer 20-30 m ground passes)'},
  ireach:{on:false,domain:'defence',desc:'defender ball-touch (interception) range x P.ireach.k'},
  psafe:{on:false,domain:'decision',desc:'failed-pass loss x P.psafe.k in the pass value (safer pass choice, higher completion)'},
