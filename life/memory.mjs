@@ -27,10 +27,11 @@ export function remember(bank,event){
 export function recall(bank,now,{topic,outcome,limit:count=5}={}){
  const unique=new Map();
  for(const e of [...bank.milestones,...bank.recent]){
+  if(e.retentionDays&&now-e.at>e.retentionDays*DAY&&!e.fact)continue;
   if(topic&&e.topic!==topic&&e.fact?.key!==topic)continue;
   if(outcome&&e.outcome!==outcome)continue;
   unique.set(e.id,e);
  }
- return [...unique.values()].map(e=>({...e,relevance:e.importance*(.35+.65*2**(-Math.max(0,now-e.at)/(180*DAY)))}))
+ return [...unique.values()].map(e=>({...e,relevance:e.importance*(.35+.65*2**(-Math.max(0,now-e.at)/((e.retentionDays?Math.max(30,e.retentionDays/4):180)*DAY)))}))
   .sort((a,b)=>b.relevance-a.relevance||b.at-a.at).slice(0,count);
 }

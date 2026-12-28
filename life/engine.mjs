@@ -1,13 +1,13 @@
-import {npcStatus as scheduledStatus} from './life-schedule.mjs?v=22';
-import {ensureSocial,advanceCausality,appraiseLife,recordOutcome,request,decide,profile,relation,moodLabel,pendingSocial,finishSocial,lastDecision,rememberDecision} from './social.mjs?v=25';
+import {npcStatus as scheduledStatus} from './life-schedule.mjs?v=26';
+import {responsePlan,recordWitness,ensureSocial,advanceCausality,appraiseLife,recordOutcome,request,decide,profile,relation,moodLabel,pendingSocial,finishSocial,lastDecision,rememberDecision} from './social.mjs?v=26';
 export {profile,relation,moodLabel,pendingSocial,lastDecision};
-export {psychology,recallMemory,knownFact,relationshipState,relationshipSignal,relationshipAgreement,setRelationshipWish} from './social.mjs?v=25';
-import {syncLife,canSchedule,reconcileAppointments,setLifeFact as setScheduleFact,addLifeCommitment} from './life-schedule.mjs?v=22';
-import {streetStatus,nearbyStreet,pollGreeting} from './street.mjs?v=25';
+export {psychology,recallMemory,knownFact,relationshipState,relationshipSignal,relationshipAgreement,setRelationshipWish,responsePlan,topicPlan,learnFromExperience,receiveInformation,knownInformation,recordWitness,reinterpretMemory,resolveInteraction,inferInformation} from './social.mjs?v=26';
+import {syncLife,canSchedule,reconcileAppointments,setLifeFact as setScheduleFact,addLifeCommitment} from './life-schedule.mjs?v=26';
+import {streetStatus,nearbyStreet,pollGreeting} from './street.mjs?v=26';
 export {canSchedule,addLifeCommitment,nearbyStreet,pollGreeting};
 export function setLifeFact(s,key,value){const ok=setScheduleFact(s,key,value);if(ok)appraiseLife(s);return ok;}
 export const npcStatus=streetStatus;
-import {LAND,PLACES,BLOCKS,NPCS,EVENTS,TOPICS,VERSION} from './data.mjs?v=25';
+import {LAND,PLACES,BLOCKS,NPCS,EVENTS,TOPICS,VERSION} from './data.mjs?v=26';
 import {geometry,bounds,pointHits} from './projection.mjs?v=21';
 import {toWorld} from './geo.mjs?v=21';
 export const KEY='legend-life-v1';
@@ -22,7 +22,7 @@ function nearby(x,y,r){const all=new Set();for(let a=Math.floor((x-r)/cell);a<=M
 export function walkable(x,y,r=2.2){return [[x-r,y],[x+r,y],[x,y-r],[x,y+r]].every(([a,b])=>inside(a,b))&&!nearby(x,y,r).some(o=>pointHits(o.polygon,x,y,r));}
 export function newState(){const [x,y]=place('home').door;const s={schema:1,version:VERSION,x,y,minute:8*60,inside:'home',relations:Object.fromEntries(NPCS.map(n=>[n.id,n.start])),met:['father'],completed:[],memories:[],appointments:[],lastTalk:{},journal:[],training:0};syncLife(s);ensureSocial(s);return s;}
 export function valid(s){return !!s&&s.schema===1&&Number.isFinite(s.x)&&Number.isFinite(s.y)&&Number.isFinite(s.minute)&&s.minute>=0&&s.minute<=52596000&&typeof s.relations==='object'&&['met','completed','memories','appointments','journal'].every(k=>Array.isArray(s[k]))&&(!s.inside||!!place(s.inside))&&NPCS.every(n=>Number.isFinite(s.relations[n.id]));}
-export function restore(storage){try{const s=JSON.parse(storage.getItem(KEY));if(!valid(s))return newState();const result={...newState(),...s};if(!s.social)delete result.social;if(s.version!==VERSION){if(s.version==='0.2.0'&&!result.inside){[result.x,result.y]=toWorld(result.x,result.y);}else if(!['0.2.1','0.3.0','0.3.1','0.4.0'].includes(result.version)){const p=place(result.inside)||place('home');[result.x,result.y]=p.door;}result.version=VERSION;}if(!walkable(result.x,result.y)){const start=[result.x,result.y];let best=null,bestD=Infinity;for(let r=2;r<=26&&!best;r+=2)for(let i=0;i<16;i++){const a=i*Math.PI/8,x=start[0]+Math.cos(a)*r,y=start[1]+Math.sin(a)*r;if(walkable(x,y)&&r<bestD){best=[x,y];bestD=r;}}[result.x,result.y]=best||(place(result.inside)||place('home')).door;}syncLife(result);reconcileAppointments(result);ensureSocial(result);return result;}catch{return newState();}}
+export function restore(storage){try{const s=JSON.parse(storage.getItem(KEY));if(!valid(s))return newState();const result={...newState(),...s};if(!s.social)delete result.social;if(s.version!==VERSION){if(s.version==='0.2.0'&&!result.inside){[result.x,result.y]=toWorld(result.x,result.y);}else if(!['0.2.1','0.3.0','0.3.1','0.4.0','0.5.0'].includes(result.version)){const p=place(result.inside)||place('home');[result.x,result.y]=p.door;}result.version=VERSION;}if(!walkable(result.x,result.y)){const start=[result.x,result.y];let best=null,bestD=Infinity;for(let r=2;r<=26&&!best;r+=2)for(let i=0;i<16;i++){const a=i*Math.PI/8,x=start[0]+Math.cos(a)*r,y=start[1]+Math.sin(a)*r;if(walkable(x,y)&&r<bestD){best=[x,y];bestD=r;}}[result.x,result.y]=best||(place(result.inside)||place('home')).door;}syncLife(result);reconcileAppointments(result);ensureSocial(result);return result;}catch{return newState();}}
 export function save(s,storage){try{storage.setItem(KEY,JSON.stringify(s));return true;}catch{return false;}}
 export function day(s){return Math.floor(s.minute/1440);}
 export function clock(s){const t=s.minute%1440;return [Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,'0')).join(':');}
@@ -46,27 +46,37 @@ function addSocialChoices(s,id,choices){
  if(profile('player',s.minute).adult&&profile(id,s.minute).romance)choices.push({text:'너에게 호감이 있어.',reply:'진심으로 말해 줘서 고마워.',delta:0,socialAction:'romantic_interest'});
  return choices;
 }
+const exhaustedLines={father:'나머지 이야기는 다음에 하자.',cc:'우리 오늘 할 얘기는 다 한 것 같은데?',ines:'음… 다음에 또 이야기하자.',david:'이제 각자 할 일 좀 하자.',angelina:'다른 이야기는 다음에 하자.'};
+function exhausted(s,id){const b=s.talkBudget?.[id];return b?.week===Math.floor(s.minute/(7*1440))&&b.count>=3;}
 export function dialogue(s,id,phone=false){
  if(!npc(id)||(phone?!s.met.includes(id):!s.inside||npcLocation(s,id)!==s.inside))return null;
  if(phone){const r=scheduledStatus(s,id);if(!request(s,id,'call',{busy:!r||r.busy||r.transit}).accepted)return null;}
  if(!s.met.includes(id))s.met.push(id);
- const e=!phone&&available(s,id)[0];if(e)return {...e,kind:'event'};
+ const e=!phone&&available(s,id)[0];if(e)return {...e,kind:'event',channel:'in-person'};
+ if(exhausted(s,id))return {id:'exhausted-'+id,npc:id,kind:'free',channel:phone?'phone':'in-person',title:phone?'전화 통화':'일상 대화',line:exhaustedLines[id],choices:[]};
  const [line,reply]=TOPICS[id],old=s.memories.find(m=>m.npc===id),r=relation(s,id,'player');
  const prefix=r.conflict>=12?'지난 일은 조금 마음에 남아 있어. ':old?'지난번 이야기 기억하고 있어. ':'';
  const choices=addSocialChoices(s,id,[{text:'응, 더 이야기해 줘.',reply,delta:2,socialAction:'support'},{text:'오늘은 인사만.',reply:'그래. 다음에 또 이야기하자.',delta:0,socialAction:'respect'},{text:'다음에 만날까?',reply:'시간을 먼저 확인해 보자.',delta:0,appointment:true,socialAction:'respect'}]);
- return {id:'free-'+id,npc:id,kind:'free',title:phone?'전화 통화':'일상 대화',line:prefix+line,choices};
+ return {id:'free-'+id,npc:id,kind:'free',channel:phone?'phone':'in-person',plan:responsePlan(s,id,'player',{group:'E',topic:'daily',tags:['interest']}),title:phone?'전화 통화':'일상 대화',line:prefix+line,choices};
 }
 export function streetDialogue(s,id,f=0){
  const actor=nearbyStreet(s,f).find(a=>a.id===id);if(!actor)return null;
  const known=s.met.includes(id);if(!known)s.met.push(id);
+ if(exhausted(s,id))return {id:'exhausted-'+id,npc:id,kind:'free',channel:'street',title:'거리에서 만남',line:exhaustedLines[id],choices:[]};
  const intro=known?({father:'여기서 만났구나.',cc:'어, 도현! 산책 중이야?',ines:'안녕. 여기서 보네.',david:'도현, 잘 지내니?',angelina:'어머, 도현아. 반가워.'}[id]):({cc:'안녕! 나는 루시아야. CC라고 불러도 돼.',ines:'안녕하세요… 이네스예요.',david:'반갑다. 나는 다비드다.',angelina:'안녕, 나는 앙헬리나야.'}[id]||'안녕!');
  const choices=actor.busy?[{text:'인사만 하고 갈게요.',reply:'그래, 다음에 보자.',delta:1}]:[{text:'잠깐 이야기할까?',reply:TOPICS[id][1],delta:2},{text:'반가워. 나중에 또 봐.',reply:'그래, 다음에 보자.',delta:0},{text:'나중에 만날까?',reply:'시간을 먼저 확인해 보자.',delta:0,appointment:true}];
- return {id:'street-'+id,npc:id,kind:'free',title:'거리에서 만남',line:intro,choices:actor.busy?choices:addSocialChoices(s,id,choices)};
+ return {id:'street-'+id,npc:id,kind:'free',channel:'street',plan:responsePlan(s,id,'player',{group:'E',topic:'greeting',tags:['interest']}),title:'거리에서 만남',line:intro,choices:actor.busy?choices:addSocialChoices(s,id,choices)};
 }
 export function respond(s,d,index){
  if(!d||!npc(d.npc)||!d.choices[index]||(d.kind==='event'&&s.completed.includes(d.id)))return null;
  const c=d.choices[index],id=d.npc,last=s.lastTalk[id]??-9999,cooldown=s.minute-last<180;
- let delta=0,reply=c.reply,appointment=c.appointment;
+ let delta=0,reply=c.reply,appointment=c.appointment,plan=null;
+ // A free conversation budget is shared across calls and encounters. Story scenes bypass it.
+ const week=Math.floor(s.minute/(7*1440));s.talkBudget??={};
+ const budget=s.talkBudget[id]?.week===week?s.talkBudget[id]:{week,count:0};
+ if(d.kind!=='event'&&budget.count>=3){
+  return {...c,reply:exhaustedLines[id],appointment:false,delta:0,exhausted:true};
+ }
  if(d.kind==='event'){
   // Keep approved scene text and legacy affinity rewards exactly as authored.
   delta=recordOutcome(s,'player',id,c.delta>0?'support':c.delta<0?'dismiss':'respect',{affinityDelta:c.delta||0,source:'story',key:'story:'+d.id,topic:d.id,fact:c.memory?{key:c.memory,value:c.text}:undefined,detail:d.title})?.delta||0;
@@ -77,9 +87,16 @@ export function respond(s,d,index){
    decision=rememberDecision(s,id,outcome,decide(s,'player',id,outcome));
    if(!decision.accepted){reply=outcome==='romantic_interest'?'미안해. 아직 그런 마음은 아니야.':'미안해. 지금은 조금 혼자 있고 싶어.';outcome='declined';appointment=false;}
   }
-  delta=recordOutcome(s,'player',id,outcome,{affinityDelta:outcome==='declined'?0:c.delta||0,source:'dialogue',decision,key:'talk:'+id+':'+s.minute})?.delta||0;
+  const result=recordOutcome(s,'player',id,outcome,{affinityDelta:outcome==='declined'?0:c.delta||0,source:'dialogue',decision,key:'talk:'+id+':'+s.minute});
+  delta=result?.delta||0;plan=result?.plan||null;
+  if(result){budget.count++;s.talkBudget[id]=budget;}
  }else if(c.socialAction==='romantic_interest'){reply='그 이야기는 시간을 두고 생각하고 싶어.';appointment=false;}
- s.lastTalk[id]=s.minute;advance(s,10);return {...c,reply,appointment,delta};
+ if(d.channel==='in-person'&&s.inside&&npcLocation(s,id)===s.inside){
+  for(const n of NPCS)if(n.id!==id&&npcLocation(s,n.id)===s.inside)recordWitness(s,n.id,'player',id,s.inside);
+ }else if(d.channel==='street'&&nearbyStreet(s).some(n=>n.id===id)){
+  for(const n of nearbyStreet(s,0,18))if(n.id!==id)recordWitness(s,n.id,'player',id,'street');
+ }
+ s.lastTalk[id]=s.minute;advance(s,10);return {...c,reply,appointment,delta,plan};
 }
 function bookingAllowed(s,id,where,at){
  if(!s.met.includes(id)||s.relations[id]<10||!place(where)||!Number.isFinite(at)||at<s.minute+30||at>s.minute+10080)return false;

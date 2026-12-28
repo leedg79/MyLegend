@@ -1,4 +1,4 @@
-export const VERSION='0.5.0';
+export const VERSION='0.5.1';
 export {LAND, ROADS, PLACES, BLOCKS} from './city.mjs?v=21';
 export const NPCS=[
 {id:'father',name:'아버지',es:'Padre',color:'#385569',hair:'#29282c',role:'태권도장 관장',start:65,week:['home','dojo','dojo','home']},

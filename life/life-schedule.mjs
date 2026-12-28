@@ -79,16 +79,29 @@ export function setLifeFact(s,key,value){
 // All local places resolve through the phase's own configured venue list.
 const row=(h,a,p,b=false)=>[h*60,a,p,b];
 function pick(id,t,values){let n=dayOf(t)+[...id].reduce((a,c)=>a+c.charCodeAt(0),0);return values[((n%values.length)+values.length)%values.length];}
+export const PREFERRED_VENUES={
+ cc:{primary:['park','cafe','market'],other:['cathedral','plaza','santaBeach']},
+ ines:{primary:['cafe','alameda','park'],other:['beach','cathedral','plaza']},
+ father:{primary:['market','cafe','sanAntonio'],other:['park','plaza','gate']},
+ david:{primary:['park','cafe','stadium'],other:['market','victoriaBeach','plaza']},
+ angelina:{primary:['market','flower','cafe'],other:['park','plaza','alameda']}
+};
+export function leisureVenue(id,t,fallback){
+ const x=PREFERRED_VENUES[id];if(!x||dayOf(t)<21)return fallback;
+ // Four of five flexible outings remain in the preferred area; no forced encounters.
+ const day=dayOf(t),offset=[...id].reduce((a,c)=>a+c.charCodeAt(0),0),slot=(day+offset)%5;
+ return (slot===4?x.other:x.primary)[(Math.floor((day+offset)/5)+slot)%3];
+}
 function routine(p,x,t){
  const c=calendar(t),week=c.weekend,home=x.home;let rows;
  const school=x.phase==='school',term=!c.vacation&&!week;
- const leisure=p.id==='cc'?pick(p.id,t,['park','park','cafe','cathedral']):pick(p.id,t,['cafe','cafe','alameda','beach']);
+ const leisure=leisureVenue(p.id,t,p.id==='cc'?'park':'cafe');
  if(school)rows=[row(0,'수면',home,true),row(7,'아침 식사',home),row(9,term?'수업':week?'산책·휴식':'방학 자율활동',week?'park':'school',term),row(13,'점심·자율활동',week?'park':'school'),row(15,p.id==='cc'?'디자인·친구':'독서·기사 작성',dayOf(t)<21?(p.id==='cc'?'park':'cafe'):leisure),row(19,'가족·저녁 식사',home),row(23,'수면',home,true)];
- else if(p.id==='father')rows=[row(0,'수면',home,true),row(7,'아침 식사',home),row(9,week?'개인 용무':'도장 운영',week?'market':'dojo',!week),row(13,'점심',week?home:'dojo'),row(15,week?'휴식':'태권도 지도',week?'cafe':'dojo',!week),row(19,'가족·저녁 식사',home),row(23,'수면',home,true)];
+ else if(p.id==='father')rows=[row(0,'수면',home,true),row(7,'아침 식사',home),row(9,week?'개인 용무':'도장 운영',week?'market':'dojo',!week),row(13,'점심',week?home:'dojo'),row(15,week?'휴식':'태권도 지도',week?leisureVenue(p.id,t,'cafe'):'dojo',!week),row(19,'가족·저녁 식사',home),row(23,'수면',home,true)];
  else if(p.id==='david'){
   const retired=x.phase==='retired',rest=c.weekday===0,activity=x.phase==='rehab'?'재활 훈련':x.phase==='coach'?'훈련 지도':'구단 훈련';
-  rows=[row(0,'수면',home,true),row(7,'아침 식사',home),row(9,retired?'산책':rest?'휴식':activity,retired?'park':rest?home:'training',!retired&&!rest),row(13,'점심·회복',retired?'cafe':rest?home:'training'),row(15,retired?'지역 활동':rest?'가족 시간':activity,retired?'stadium':rest?home:'training',!retired&&!rest),row(19,'가족·저녁 식사',home),row(23,'수면',home,true)];
- }else if(p.id==='angelina')rows=[row(0,'수면',home,true),row(7,'가족·아침 식사',home),row(9,'장보기','market'),row(12,'점심·가사',dayOf(t)<21?'market':home),row(15,x.phase==='explore'?'관심사 탐색':'여가',x.phase==='explore'?pick(p.id,t,['flower','cafe','park']):'cafe'),row(19,'가족·저녁 식사',home),row(23,'수면',home,true)];
+  rows=[row(0,'수면',home,true),row(7,'아침 식사',home),row(9,retired?'산책':rest?'휴식':activity,retired?'park':rest?home:'training',!retired&&!rest),row(13,'점심·회복',retired?'cafe':rest?home:'training'),row(15,retired?'지역 활동':rest?'가족 시간':activity,retired?leisureVenue(p.id,t,'stadium'):rest?home:'training',!retired&&!rest),row(19,'가족·저녁 식사',home),row(23,'수면',home,true)];
+ }else if(p.id==='angelina')rows=[row(0,'수면',home,true),row(7,'가족·아침 식사',home),row(9,'장보기','market'),row(12,'점심·가사',dayOf(t)<21?'market':home),row(15,x.phase==='explore'?'관심사 탐색':'여가',leisureVenue(p.id,t,x.phase==='explore'?pick(p.id,t,['flower','cafe','park']):'cafe')),row(19,'가족·저녁 식사',home),row(23,'수면',home,true)];
  else {
   const ph=p.phases.find(v=>v.id===x.phase),sites=ph.locations.map(v=>v.split(':')[1]).filter(v=>v!=='home'),work=sites[0]||home,other=sites[1]||work;
   const student=['fashionStudent','journalismStudent'].includes(x.phase),busy=!week&&(!student||!c.vacation);

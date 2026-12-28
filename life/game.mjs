@@ -1,8 +1,8 @@
-import {VERSION,PLACES,NPCS,BG} from './data.mjs?v=25';
-import * as E from './engine.mjs?v=25';
-import {drawWorld,drawInterior,drawMap,portrait,ready,mapHit,adjustZoom} from './render.mjs?v=25';
+import {VERSION,PLACES,NPCS,BG} from './data.mjs?v=26';
+import * as E from './engine.mjs?v=26';
+import {drawWorld,drawInterior,drawMap,portrait,ready,mapHit,adjustZoom} from './render.mjs?v=26';
 import {districtAt,DISTRICTS} from './city.mjs?v=21';
-import {findRoute} from './navigation.mjs?v=25';
+import {findRoute} from './navigation.mjs?v=26';
 import {project,screenDelta} from './projection.mjs?v=21';
 const $=id=>document.getElementById(id), world=$('world'),g=world.getContext('2d');
 let s=E.restore(localStorage),active=null, panelType='',destination=null,toastTimer=0,moveTime=0,acc=0,streetClock=0;

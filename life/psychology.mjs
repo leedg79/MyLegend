@@ -1,4 +1,4 @@
-import {DAY,newMemory,remember,recall} from './memory.mjs?v=25';
+import {DAY,newMemory,remember,recall} from './memory.mjs?v=26';
 export const edgeKey=(a,b)=>a+'>'+b;
 export const clamp=(n,min=0,max=100)=>Math.max(min,Math.min(max,n));
 const rounded=n=>Math.round(n*1000)/1000;
@@ -40,7 +40,7 @@ export function applyPsychology(q,observer,other,t,event,profile){
  remember(e.memory,{...event,at:t,id:++q.serial});
  return e;
 }
-export function coordinates(q,a,b,t,relation,profile){
+export function coordinates(q,a,b,t,relation,profile,includeMemories=true){
  const e=q.edges[edgeKey(a,b)];
- return {personal:a==='player'?null:decay(q.personal[a],personalBase,t,18*60),moment:a==='player'?null:decay(e.moment,immediateBase,t,2*DAY),accumulated:a==='player'?null:decay(e.accumulated,deepBase,t,120*DAY),perception:{affinity:relation.affinity,trust:relation.trust,respect:relation.respect,attraction:relation.interest,conflict:relation.conflict},temperament:profile,stage:e.route.stage,wish:e.route.wish,memories:recall(e.memory,t)};
+ return {personal:a==='player'?null:decay(q.personal[a],personalBase,t,18*60),moment:a==='player'?null:decay(e.moment,immediateBase,t,2*DAY),accumulated:a==='player'?null:decay(e.accumulated,deepBase,t,120*DAY),perception:{affinity:relation.affinity,trust:relation.trust,respect:relation.respect,attraction:relation.interest,conflict:relation.conflict},temperament:profile,stage:e.route.stage,wish:e.route.wish,memories:includeMemories?recall(e.memory,t):[]};
 }

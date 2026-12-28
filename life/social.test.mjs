@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import * as E from './engine.mjs?v=25';
-import {PERSONALITY,IDS,profile,relation,mood,decide,recordOutcome,ensureSocial,pendingSocial} from './social.mjs?v=25';
-import {streetActor} from './street.mjs?v=25';
+import * as E from './engine.mjs?v=26';
+import {PERSONALITY,IDS,profile,relation,mood,decide,recordOutcome,ensureSocial,pendingSocial} from './social.mjs?v=26';
+import {streetActor} from './street.mjs?v=26';
 const DAY=1440,ep=Date.UTC(2018,6,2),at=d=>(Date.parse(d+'T00:00:00Z')-ep)/60000;
 assert.equal(Object.keys(PERSONALITY.profiles).length,160);
 assert.equal(Object.values(PERSONALITY.profiles).filter(x=>x.sourceTable==='social_npc').length,101);

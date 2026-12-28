@@ -1,4 +1,4 @@
-import {walkable,dist} from './engine.mjs?v=25';
+import {walkable,dist} from './engine.mjs?v=26';
 import {MAP_BOUNDS} from './city.mjs?v=21';
 const STEP=5,W=Math.ceil(MAP_BOUNDS.w/STEP)+1,H=Math.ceil(MAP_BOUNDS.h/STEP)+1;
 const id=(x,y)=>y*W+x,xy=i=>[i%W,Math.floor(i/W)],world=i=>xy(i).map(a=>a*STEP);

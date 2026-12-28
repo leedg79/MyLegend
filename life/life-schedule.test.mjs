@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as E from './engine.mjs';
-import {DB,calendar} from './life-schedule.mjs?v=22';
+import {DB,calendar} from './life-schedule.mjs?v=26';
 import {routePosition} from './navigation.mjs';
 import {PLACES,NPCS,EVENTS} from './data.mjs';
 const DAY=1440, epoch=Date.parse(DB.referenceDate+'T00:00:00Z');
