@@ -150,7 +150,9 @@ P.aimsafe={k:1};
 P.dl8={drop:8};
 P.dsprint={gap:1,xMax:50,range:30,n:3,lead:1.2};
 P.fastT={third:.003,box:.008};
-P.gk1={stop:15,minL:2.5,half:5,chase:5};
+P.gk1={stop:15,minL:2.5,half:5,chase:5,pressD:24};
+P.psafe={k:1.25};
+P.gk1v1={k:.8,maxD:18,half:4};
 P.gkfix={far:3,stand:3,wide:1.5}; // gkfix: see flag
 P.box3={limit:3,passMin:.5}; // box3: seconds a holder may keep the ball in the opponent box; forced passes need success >= passMin and must not go to the keeper
 P.dview={a0:Math.PI/3,side:.7,back:.3,near:4,sense:8,behind:2.09,pref:.25,maxTurn:3,minPressure:.7,okSucc:.55}; // dview: view range factor front/side/back, always-known radius, opponents behind (>120deg) beyond `sense` unknown, pass preference +pref per body turn (max maxTurn turns), no look-turn under pressure < minPressure s
@@ -300,6 +302,8 @@ export const FLAGS={
  space:{on:false,domain:'tactics',desc:'free-space based position search for attackers (clearance from defenders, spacing from holder and team-mates)'},
  lift:{on:false,domain:'tactics',desc:'attacking team shape raised to the real depth profile, role depth caps, wingers level with midfielders'},
  sprint:{on:false,domain:'decision',desc:'ball holder with free corridor ahead dribbles at top speed towards goal'},
+ psafe:{on:false,domain:'decision',desc:'failed-pass loss x P.psafe.k in the pass value (safer pass choice, higher completion)'},
+ gk1v1:{on:false,domain:'physics',desc:'keeper reach x P.gk1v1.k on shots taken with no outfield defender between shooter and goal within maxD m (one-on-one conversion)'},
  aimsafe:{on:false,domain:'decision',desc:'shot value x probability that the kick error leaves the ball between the posts: aim away from the posts when the error is large'},
  dl8:{on:false,domain:'tactics',desc:'opposing midfielder/forward on the ball: back line drops P.dl8.drop m below the opponent most advanced outfield player (reference), presser excluded'},
  dsprint:{on:false,domain:'tactics',desc:'defenders beaten by the ball carrier turn and sprint at full speed to his goal side (P.dsprint) instead of back-pedalling at line speed'},
