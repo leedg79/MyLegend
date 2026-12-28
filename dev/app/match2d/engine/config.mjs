@@ -138,7 +138,7 @@ P.dyn={refA:62,refD:42,pull:.0015,gap:{DLP:3,CM:6,W:12,ST:12},limitMargin:1.5};
 // lift (flag): attacking team shape is raised by m metres once the ball passes `from` (full effect after `ramp` more metres; real slot profile is 5-9 m higher than the engine); role caps = real 90th percentile of touches (x, attack direction); wingers stay level with the midfielders when the ball is beyond wFrom
 P.lift={lead:.6,leadMax:8,stepK:8,catchGap:2,catchSpeed:7,m:10,from:35,ramp:25,cap:{FB:80,DLP:77,DM:77,CM:88},wFrom:55,wMargin:0};
 // sprint (flag): ball holder with an open corridor (width +-half, length len, nobody able to intercept) runs at top speed towards goal until stop metres from goal centre
-P.sprint={scanFree:.15,len:18,half:7,margin:4,stop:14,etaK:.9,etaPlus:.5};
+P.sprint={scanFree:.15,len:18,half:7,margin:4,stop:14,etaK:1.2,etaPlus:1.5};
 // reflex: multipliers for physical, immediate reactions only (ball-observation delay, trap/control settle time, body-turn time, team plan interval s); shot/pass/dribble deliberation (scan) is unchanged
 P.reflex={obs:.7,ctrl:.75,turn:.8,plan:.9}; // 2D game: mild (obs/ctrl/turn x.8-.85, plan interval unchanged)
 P.otp={xMax:72,backMax:-1.5,backP:.9,base:.2,k:.45,R:8,pm:.1,max:.85,wait:.05,sSafe:.85,sThr:.65,fwd:6,faceA:Math.PI/3,maxA:Math.PI*.75,thrBonus:.01,sig:1.25}; // otp: one-touch pass chance on reception (opponent distance R m), thresholds, accuracy penalty
@@ -146,10 +146,11 @@ P.tml={r:1.6,f:.35}; // tmlane: team-mate on the pass line intercepts: success x
 P.pre={thr:.45,reach:1.7,turnRate:5,open:10,fw:.08,away:4,minTa:.25}; // pre: receiver scan while the pass is in flight
 P.fin={cutXg:.01,wx:60,minAy:12,pressD:1.6,dur:4,cutX:88,cutY:13,byX:95,byTo:98,byY:18,step:6,minS:.3,takeD:5,cbSucc:.4,xSucc:.25,afTake:1.8,sx:42,backD:3.5,thr:.5,lay:.6,spr:.55,holdRoles:['target','dlf','f9'],runX:80,runX2:92,runAy:12,postX:94,nearY:3.2,farY:4,cbA:[84,0],cbB:[81,9]}; // fin: final-third plays by role
 P.trap={r:3.5,opp:9,fw:.25,cont:.35,edge:1,vMin:2.5,vMax:5.5}; // trap: first touch/movement away from opponents on reception
+P.aimsafe={k:1};
 P.dl8={drop:8};
 P.dsprint={gap:1,xMax:50,range:30,n:3,lead:1.2};
 P.fastT={third:.003,box:.008};
-P.gk1={stop:15,minL:2.5,half:5};
+P.gk1={stop:15,minL:2.5,half:5,chase:5};
 P.gkfix={far:3,stand:3,wide:1.5}; // gkfix: see flag
 P.box3={limit:3,passMin:.5}; // box3: seconds a holder may keep the ball in the opponent box; forced passes need success >= passMin and must not go to the keeper
 P.dview={a0:Math.PI/3,side:.7,back:.3,near:4,sense:8,behind:2.09,pref:.25,maxTurn:3,minPressure:.7,okSucc:.55}; // dview: view range factor front/side/back, always-known radius, opponents behind (>120deg) beyond `sense` unknown, pass preference +pref per body turn (max maxTurn turns), no look-turn under pressure < minPressure s
@@ -299,6 +300,7 @@ export const FLAGS={
  space:{on:false,domain:'tactics',desc:'free-space based position search for attackers (clearance from defenders, spacing from holder and team-mates)'},
  lift:{on:false,domain:'tactics',desc:'attacking team shape raised to the real depth profile, role depth caps, wingers level with midfielders'},
  sprint:{on:false,domain:'decision',desc:'ball holder with free corridor ahead dribbles at top speed towards goal'},
+ aimsafe:{on:false,domain:'decision',desc:'shot value x probability that the kick error leaves the ball between the posts: aim away from the posts when the error is large'},
  dl8:{on:false,domain:'tactics',desc:'opposing midfielder/forward on the ball: back line drops P.dl8.drop m below the opponent most advanced outfield player (reference), presser excluded'},
  dsprint:{on:false,domain:'tactics',desc:'defenders beaten by the ball carrier turn and sprint at full speed to his goal side (P.dsprint) instead of back-pedalling at line speed'},
  fastT:{on:false,domain:'decision',desc:'extra carry/hold cost in the opponent third (P.fastT.third) and box (P.fastT.box): quicker decisions, earlier shots'},
