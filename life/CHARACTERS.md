@@ -1,11 +1,11 @@
 # LEGEND LIFE — Character DB 1.0.0
 
-Data-only development phase. `characters.json` is the long-term character reference, separate from the running prototype's `data.mjs`. Do not load it into the current engine until the schedule/life-event phase. No new save structure is introduced.
+`characters.json` is the long-term character reference. Since LIFE v0.3.0, `life-schedule.mjs` reads it directly and stores evolving NPC state in the optional `life` field of the existing save.
 
 ## Structure
 - `people[].id`: stable identity; NPC IDs correspond to v0.2.1. `player` is an optional Gio player template, not a sixth autonomous NPC. For a customized player, father relation resolves to the selected player.
 - `profile`, `personality`, `goal`, `relationshipStyle`: persistent characterization; future role/skills and emotional state are not overwritten here.
-- `initial`: initial city, home venue ID and phase. The Micu family shares `davidHome` in the new data; the prototype's `ccHome` is retained as an existing location reference, not a separate canonical household. The current engine is unchanged.
+- `initial`: initial city, home venue ID and phase. The Micu family shares `davidHome` in the new data; the prototype's `ccHome` is retained as an existing location reference, not a separate canonical household. The LIFE schedule engine uses the shared household; the old venue remains available for appointments.
 - `phases[]`: role, city, location preferences, habits; future schedule engine decides actual hours, duties, free time, appointments, travel and presence. Locations are namespaced `city:place`; only Cádiz entries exist in the current map. Paris/Madrid and `role:` venue references are semantic placeholders, not navigable doors.
 - `history[]`: pre-start background (not replayed as scheduled events).
 - `milestones[]`: globally unique event IDs, default target year, policy, prerequisites, optional phase change, choices and qualitative factors. No probability, evaluation thresholds, automatic event firing, or fixture results implied. Null dates are deliberately unknown. A phase with city null follows the actual career/job location selected by the future engine.
@@ -20,4 +20,4 @@ Recent user discussion overrides older character bibles and the old compressed n
 To extend: add a stable ID and profile, initial phase, namespaced locations, background and milestones as needed; link both ends of any internal family/friendship; use external references for unsimulated people. The existing v0.2.1 engine still requires explicitly registering playable NPCs until a generic loader is built.
 
 ## Validation
-From the repository root run `node life/characters.test.mjs`. This checks JSON, identity and venue links against live prototype modules, reciprocal relationships, life-phase links, event dependencies and cycles, independent anchors and selected canonical invariants. It does not execute multi-year simulation or alter the prototype save. Those belong to the next implementation phase.
+From the repository root run `node life/characters.test.mjs`. This checks JSON, identity and venue links against live prototype modules, reciprocal relationships, life-phase links, event dependencies and cycles, independent anchors and selected canonical invariants. It does not execute multi-year simulation or alter the prototype save. For execution and migration tests use `node life/life-schedule.test.mjs`.

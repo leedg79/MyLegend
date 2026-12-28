@@ -1,6 +1,7 @@
-import {LAND,ROADS,PLACES,BLOCKS,NPCS} from './data.mjs?v=21';
+import {routePosition} from './navigation.mjs?v=22';
+import {LAND,ROADS,PLACES,BLOCKS,NPCS} from './data.mjs?v=22';
 import {MAP_BOUNDS,DISTRICTS,BEACHES,SCENERY,pointIn} from './city.mjs?v=21';
-import {npcLocation,place} from './engine.mjs?v=21';
+import {npcLocation,npcStatus,place} from './engine.mjs?v=22';
 import {ATLAS as BASE} from './art-test/atlas.mjs?v=3';
 import {LANDMARKS} from './landmarks.mjs?v=21';
 import {AXIS,project as proj,geometry,frontDepth} from './projection.mjs?v=21';
@@ -54,7 +55,11 @@ export function drawWorld(g,w,h,s,motion={},route=[]){
  if(route.length){g.save();g.setLineDash([5,7]);line(g,[[s.x,s.y],...route].map(p=>P(...proj(...p))),'#f9e19b',3.5);g.restore();}
  const visible=city.filter(o=>{const [x,y]=P(o.cx,o.baseY);return x+o.width*zoom/2>=-30&&x-o.width*zoom/2<=w+30&&y>=-30&&y-o.height*zoom<=h+30;});
  const actors=[...decorations.map(a=>({...a,type:'prop'})),{x:s.x,y:s.y,type:'player'}];
- for(const n of NPCS){const p=place(npcLocation(s,n.id));if(p&&p.open&&!p.private)actors.push({x:p.door[0]+3,y:p.door[1]+2,n,type:'npc'});}
+ for(const n of NPCS){
+  const status=npcStatus(s,n.id);if(status?.city!=='cadiz')continue;
+  if(status.transit){const from=place(status.from),to=place(status.destination);const pos=from&&to&&routePosition(from.door,to.door,status.progress);if(pos)actors.push({x:pos[0],y:pos[1],n,type:'npc'});}
+  else{const p=place(status.place);if(p&&p.open&&!p.private)actors.push({x:p.door[0]+3,y:p.door[1]+2,n,type:'npc'});}
+ }
  const slots=Array.from({length:visible.length+1},()=>[]);
  for(const a of actors){const [x,y]=proj(a.x,a.y),[sx,sy]=P(x,y);if(sx<-100||sx>w+100||sy<-50||sy>h+100)continue;let lo=0,hi=visible.length,normal=0;
   visible.forEach((o,i)=>{if(y>=o.front[1])normal=i+1;if(x<o.cx-o.width/2-4||x>o.cx+o.width/2+4)return;if(y>=frontDepth(o,x)-.1)lo=Math.max(lo,i+1);else hi=Math.min(hi,i);});

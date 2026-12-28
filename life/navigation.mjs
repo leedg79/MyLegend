@@ -1,4 +1,4 @@
-import {walkable,dist} from './engine.mjs?v=21';
+import {walkable,dist} from './engine.mjs?v=22';
 import {MAP_BOUNDS} from './city.mjs?v=21';
 const STEP=5,W=Math.ceil(MAP_BOUNDS.w/STEP)+1,H=Math.ceil(MAP_BOUNDS.h/STEP)+1;
 const id=(x,y)=>y*W+x,xy=i=>[i%W,Math.floor(i/W)],world=i=>xy(i).map(a=>a*STEP);
@@ -14,4 +14,27 @@ export function findRoute(start,end){
  const [x,y]=xy(u);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;const v=id(nx,ny);if(!grid[v]||done[v]||!clear(world(u),world(v)))continue;const c=cost[u]+Math.hypot(dx,dy);if(c>=cost[v])continue;cost[v]=c;prev[v]=u;heap.push([c+Math.hypot(tx-nx,ty-ny),v]);}}
  if(!done[to])return [];let path=[];for(let n=to;n!==from&&n!==-1;n=prev[n])path.push(world(n));path.push(world(from));path.reverse();path.push(end);
  const result=[];let anchor=start;for(let i=0;i<path.length;){let j=i;while(j+1<path.length&&clear(anchor,path[j+1]))j++;result.push(path[j]);anchor=path[j];i=j+1;}return result;
+}
+
+// Reuse the same walkable routes for NPC transit; compute once per venue pair.
+const npcRoutes=new Map();
+export function routePosition(start,end,progress){
+ const key=start.join(',')+'>'+end.join(',');
+ if(!npcRoutes.has(key)){
+  const path=findRoute(start,end);
+  const points=path.length?[start,...path]:[];
+  const lengths=points.slice(1).map((p,i)=>dist(p,points[i]));
+  npcRoutes.set(key,{points,lengths,total:lengths.reduce((a,b)=>a+b,0)});
+ }
+ const {points,lengths,total}=npcRoutes.get(key);
+ if(!points.length)return null;
+ let d=Math.max(0,Math.min(1,progress))*total;
+ for(let i=0;i<lengths.length;i++){
+  if(d<=lengths[i]||i===lengths.length-1){
+   const f=lengths[i]?Math.min(1,d/lengths[i]):0;
+   return [points[i][0]+(points[i+1][0]-points[i][0])*f,points[i][1]+(points[i+1][1]-points[i][1])*f];
+  }
+  d-=lengths[i];
+ }
+ return end;
 }
