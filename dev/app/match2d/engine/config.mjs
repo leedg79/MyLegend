@@ -154,6 +154,7 @@ P.gk1={stop:15,minL:2.5,half:5,chase:5,pressD:24};
 P.plong={from:20,to:30,cost:.015};
 P.plan={xMin:70,wideY:16,dur:4,shotD:27,minS:.35,alt:.12,altK:.004,altMax:.6,readS:.5,readK:.9}; // plan: a take-on in the opponent final third fixes the next play (wide W: cross while opposing CBs are not all in the box, cut-back when they are; inside W/AM/ST: shot); creativity/vision/judgment raise the chance to choose otherwise
 P.drib2={CB:.15,FB:.3,WB:.8,W:1.5,sprintFrom:52.5}; // drib2: per-role dribble preference (multiplier of carry value); CB/FB take no free-run sprint carry in their own half
+P.nd.rzone={buf:.5,bufX:5,gap:3}; // rzone: role zones (roles.mjs) replace the 5-lane clamp; buf = extra lateral lanes, bufX = vertical buffer in m, gap = minimum lateral gap (m) between same-line players when defending
 P.cbcap={margin:5}; // cbcap: when not attacking the back line stays at least margin m behind the most advanced opposing outfield player
 P.safe2={thr:.8,bonus:.012,pen:.03,mid:[10,20],midBonus:.006,l2:[20,30],l2Cost:.02,l3Cost:.06,loftCost:.03,loftMin:22,switchDy:20,thruCost:.05,thruMin:12,pmRoles:['DLP','Regista','BPD','AM','CAM','CM'],thruSure:.9}; // safe2: safe-pass preference (bonus above thr, penalty below), 10-20 m ground passes favoured, 20-30 m and >30 m ground passes costlier, through balls (behind the line) only for playmaker roles
 P.ireach={k:.95};
@@ -310,6 +311,7 @@ export const FLAGS={
  sprint:{on:false,domain:'decision',desc:'ball holder with free corridor ahead dribbles at top speed towards goal'},
  plan:{on:false,domain:'decision',desc:'take-on in the final third has a decided next play (cross/cut-back/shot)'},
  drib2:{on:false,domain:'decision',desc:'role dribble preference: CB/FB much lower, wing-back slightly lower, winger higher'},
+ rzone:{on:false,domain:'tactics',desc:'role activity zones (lane path x vertical range) and same-line left-right order kept when defending'},
  cbcap:{on:false,domain:'tactics',desc:'back line never higher than (most advanced opposing outfield player - P.cbcap.margin)'},
  safe2:{on:false,domain:'decision',desc:'safer pass choice: success bonus/penalty, 10-20 m ground passes favoured, 20-30 m (and >30 m) ground passes costlier, through balls only for playmakers'},
  plong:{on:false,domain:'decision',desc:'extra cost P.plong.cost on ground passes between P.plong.from and P.plong.to m (fewer 20-30 m ground passes)'},

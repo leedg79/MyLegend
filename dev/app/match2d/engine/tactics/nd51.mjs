@@ -3,6 +3,7 @@
 import {P} from '../config.mjs';
 import {sOf} from '../core/settings.mjs';
 import {clamp,d,local,point,eta} from '../core/common35.mjs';
+import {ROLES} from '../../roles.mjs?v=m2d32';
 const BUSY=['receive','looseRecover','restart','claim','turn','press','cover'];
 const free=p=>!p.air&&!p.slideState&&!BUSY.includes(p.target?.task)&&p.role!=='GK';
 const setL=(p,T,lx,ly,task,cap)=>{const q=local({x:lx,y:ly},T);p.target={x:clamp(q.x,.5,104.5),y:clamp(q.y,.5,67.5),task,speedCap:cap};};
@@ -26,6 +27,10 @@ export function lanesOf(p,x){const L=p.home?local(p.home,p.team).y<34?'L':'R':'L
  if(r==='CB')return L==='L'?[2,3]:[3,4];
  if(r==='FB')return x>52.5?(L==='L'?[1,1]:[5,5]):(L==='L'?[1,2]:[4,5]);
  return null;}
+// rzone: role activity zone (lane path by x, lateral tolerance, vertical range) from roles.mjs; right side mirrors. Returns local y band and x range.
+const roleZone=(p,x)=>{const def=ROLES[p.role]?.[p.roleId]??Object.values(ROLES[p.role]??{})[0];if(!def?.zone)return null;const Zn=def.zone,h=local(p.home,p.team).y,side=Math.abs(h-34)<5?'C':h<34?'L':'R';
+ const f=clamp((x-Zn.x[0])/Math.max(1,Zn.x[1]-Zn.x[0]),0,1)*3,i=Math.min(2,Math.floor(f)),w=f-i;let lane=Zn.lane[i]*(1-w)+Zn.lane[i+1]*w;
+ if(side==='R')lane=11-lane;else if(side==='C'&&Zn.lane[0]===5)lane=5.5;const W=6.8;return {y0:(lane-.5-Zn.tol)*W,y1:(lane-.5+Zn.tol)*W,x0:Zn.x[0],x1:Zn.x[1]};};
 const LINE=r=>r==='ST'||r==='W'||r==='AM'?1:r==='CM'||r==='DM'||r==='DLP'?2:r==='CB'||r==='FB'?3:0;
 function zoneHard(m,T,own,att){const Z=P.nd.zoneHard,W=68/5,b=local(m.ball,T),H=0,band0=Z.band,H0=H;
  const chase=new Set(own.slice().sort((a,c)=>Math.hypot(a.x-m.ball.x,a.y-m.ball.y)-Math.hypot(c.x-m.ball.x,c.y-m.ball.y)).slice(0,att?1:2));
@@ -34,11 +39,16 @@ function zoneHard(m,T,own,att){const Z=P.nd.zoneHard,W=68/5,b=local(m.ball,T),H=
  const cbMin=Math.min(...own.filter(z=>z.role==='CB').map(z=>local(z,T).x),999);
  for(const p of own){const t=p.target;const hp=Math.max(-1,Math.min(1,sOf(m,p,'hold'))),band=band0*(1-.5*hp),slack=-hp*3;if(!t||['receive','claim','restart','press','looseRecover'].includes(t.task)||p===m.owner||chase.has(p))continue;
   const lt=local(t,T),ln=lanesOf(p,lt.x);if(!ln)continue;let x=lt.x,y=lt.y;
+  if(m.f48?.rzone){const rz=roleZone(p,lt.x);if(rz){const B=P.nd.rzone.buf;y=clamp(y,rz.y0-B*W,rz.y1+B*W);x=clamp(x,rz.x0-P.nd.rzone.bufX,rz.x1+P.nd.rzone.bufX);}}
+  else
   y=Math.max((ln[0]-1)*W+.5-Math.max(0,slack),Math.min(ln[1]*W-.5+Math.max(0,slack),y));
   const l=LINE(p.role);if(l&&lm[l]!=null){const base=lm[l];x=Math.max(base-band,Math.min(base+band,x));}
   if(p.role==='FB'&&cbMin<999)x=Math.max(x,cbMin);
   if(p.role==='FB'&&!att){const w=own.find(z=>z.role==='W'&&(local(z.home,T).y<34)===(local(p.home,T).y<34));if(w){const wx=local(w,T).x;if(x>wx)x=wx;}}
-  if(x!==lt.x||y!==lt.y){p.target={...t,...point(x,y,T)};m.ndzN=(m.ndzN||0)+1;}}}
+  if(x!==lt.x||y!==lt.y){p.target={...t,...point(x,y,T)};m.ndzN=(m.ndzN||0)+1;}}
+ if(m.f48?.rzone&&!att){const G=P.nd.rzone.gap,grp={};for(const p of own){if(!p.target||p===m.owner||chase.has(p)||['receive','claim','restart','press','looseRecover'].includes(p.target.task)||!['CB','FB','CM','DM','W'].includes(p.role))continue;(grp[p.role]??=[]).push(p);}
+  for(const ps of Object.values(grp)){if(ps.length<2)continue;const cy=p=>{const z=roleZone(p,local(p.target,T).x);return z?(z.y0+z.y1)/2:local(p.home,T).y;};ps.sort((a,c)=>cy(a)-cy(c));
+   for(let i=0;i<ps.length-1;i++){const a=ps[i],c=ps[i+1],ay=local(a.target,T).y,cy=local(c.target,T).y;if(ay>cy-G){const mid=(ay+cy)/2;a.target={...a.target,...point(local(a.target,T).x,mid-G/2,T)};c.target={...c.target,...point(local(c.target,T).x,mid+G/2,T)};m.ndzO=(m.ndzO||0)+1;}}}}}
 
 
 // ---- ndl: centre-backs do not go further than halfway + 10 m (back pass: +5 more), 3-man line shares 35 m, 1st-3rd line at most 50 m

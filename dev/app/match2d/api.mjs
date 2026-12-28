@@ -7,12 +7,13 @@ import { player } from './engine/engine.mjs';
 import { lineup } from './engine/tactics.mjs';
 import { applyAttrs } from './engine/core/attr.mjs';
 import { setTactic } from './engine/core/settings.mjs';
-import { ROLES, roleFor } from './roles.mjs?v=m2d31';
+import { ROLES, roleFor } from './roles.mjs?v=m2d32';
+import { pickRoles } from './roles-ai.mjs?v=m2d32';
 import { physique43 } from './engine/match/match43.mjs';
 import { AICoach } from './coach.mjs';
 import { choosePreset, PRESETS } from './presets.mjs';
 
-export const FLAGS = 'all,dabs,acc,dint,dmark,dpress,dpos,lead,gkabs,wshot,bdir,snap,reflex,gkup,swr,dview,gkb,crnd,otp,tmlane,pre,pat,trap,fpl,box3,gkfix,fastT,sprint,gk1,dsprint,dl8,plong,safe2,cbcap,gk1v1,plan,drib2';
+export const FLAGS = 'all,dabs,acc,dint,dmark,dpress,dpos,lead,gkabs,wshot,bdir,snap,reflex,gkup,swr,dview,gkb,crnd,otp,tmlane,pre,pat,trap,fpl,box3,gkfix,fastT,sprint,gk1,dsprint,dl8,plong,safe2,cbcap,gk1v1,plan,drib2,rzone';
 export const DT = 0.05;
 const INJ_FOUL = 0.025;                 // 파울 한 번당 피해 선수의 부상 확률
 export const HALF = 45 * 60;            // 한 하프 = 시계 45분
@@ -91,9 +92,32 @@ export class Match2D {
     this._cursor = 0;
     this._rs = ((cfg.seed >>> 0) ^ 0x9e3779b9) >>> 0;   // 카드·부상 전용 난수(엔진 난수열과 분리)
     this.cards = {}; this.men = [11, 11]; this.heroOut = null; this._injT = 0;
+    this._assignAiRoles();
     this.coach = new AICoach(this);
     this._dist = Object.fromEntries(all.map(z => [z.id, 0]));
     this._last = Object.fromEntries(all.map(z => [z.id, [z.x, z.y]]));
+  }
+
+  _applyRole(z, id) {
+    const r = roleFor(id, z.role);
+    z.roleName = r.name; z.roleId = r.id;
+    z.attackRole = r.attackRole; z.defenseRole = r.defenseRole;
+    z.baseTraits = { ...(r.traits ?? {}) };
+    z.traits = { ...z.baseTraits };
+    z.pm = ['dlp', 'bpd', 'ap', 'wp', 'treq'].includes(r.id);
+  }
+
+  // AI 감독: 롤이 정해지지 않은 선수에게 능력·주 발·구역 겹침을 보고 롤을 배정한다(주인공은 그대로)
+  _assignAiRoles() {
+    for (const t of [0, 1]) {
+      const zs = this.p.filter(z => z.team === t);
+      const slots = zs.map(z => {
+        const hy = t ? 68 - z.home.y : z.home.y;
+        return { engineRole: z.role, side: Math.abs(hy - 34) < 5 ? 'C' : hy < 34 ? 'L' : 'R', foot: z.person?.foot ?? 'right', attrs: z.person?.attrs, fixedId: z.person?.hero || z.person?.role ? z.roleId : null };
+      });
+      const ids = pickRoles(slots);
+      zs.forEach((z, i) => { if (!slots[i].fixedId && z.role !== 'GK') this._applyRole(z, ids[i]); });
+    }
   }
 
   _wear(z, person) {
