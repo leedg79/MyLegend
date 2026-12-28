@@ -151,6 +151,8 @@ P.dl8={drop:8};
 P.dsprint={gap:1,xMax:50,range:30,n:3,lead:1.2};
 P.fastT={third:.003,box:.008};
 P.gk1={stop:15,minL:2.5,half:5,chase:5,pressD:24};
+P.plong={from:20,to:30,cost:.015};
+P.ireach={k:.95};
 P.psafe={k:1.25};
 P.gk1v1={k:.8,maxD:18,half:4};
 P.gkfix={far:3,stand:3,wide:1.5}; // gkfix: see flag
@@ -302,6 +304,8 @@ export const FLAGS={
  space:{on:false,domain:'tactics',desc:'free-space based position search for attackers (clearance from defenders, spacing from holder and team-mates)'},
  lift:{on:false,domain:'tactics',desc:'attacking team shape raised to the real depth profile, role depth caps, wingers level with midfielders'},
  sprint:{on:false,domain:'decision',desc:'ball holder with free corridor ahead dribbles at top speed towards goal'},
+ plong:{on:false,domain:'decision',desc:'extra cost P.plong.cost on ground passes between P.plong.from and P.plong.to m (fewer 20-30 m ground passes)'},
+ ireach:{on:false,domain:'defence',desc:'defender ball-touch (interception) range x P.ireach.k'},
  psafe:{on:false,domain:'decision',desc:'failed-pass loss x P.psafe.k in the pass value (safer pass choice, higher completion)'},
  gk1v1:{on:false,domain:'physics',desc:'keeper reach x P.gk1v1.k on shots taken with no outfield defender between shooter and goal within maxD m (one-on-one conversion)'},
  aimsafe:{on:false,domain:'decision',desc:'shot value x probability that the kick error leaves the ball between the posts: aim away from the posts when the error is large'},

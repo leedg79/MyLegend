@@ -84,7 +84,7 @@ export class Decision48{
   if(DV&&p.turnCtl!==p.controlAt){p.turnCtl=p.controlAt;p.turnN=0;}
   const hid=DV?m.p.filter(e=>e.team===t&&e!==p&&e.role!=='GK'&&d(p,e)<vis&&!seeM(e)):[];
   const es=m.p.filter(e=>e.team!==t&&d(p,e)<vis&&seeE(e)),mates=m.p.filter(e=>e.team===t&&e!==p&&d(p,e)<vis&&seeM(e)),all=m.p.filter(e=>e.team!==t),dir=t?-1:1,actions=[];
-  const add=(a,s,v,c)=>{const ls=loss(a.q,t)*(m.f48?.psafe&&a.type==='pass'?P.psafe.k:1);actions.push({...a,success:s,value:s*v-(1-s)*ls-c,cost0:c,sv:v,ls});};
+  const add=(a,s,v,c)=>{if(m.f48?.plong&&a.type==='pass'&&!a.loft&&a.length>=P.plong.from&&a.length<=P.plong.to)c+=P.plong.cost;const ls=loss(a.q,t)*(m.f48?.psafe&&a.type==='pass'?P.psafe.k:1);actions.push({...a,success:s,value:s*v-(1-s)*ls-c,cost0:c,sv:v,ls});};
   const KD=!!m.f48?.kdir;
   const CR=m.f48?.contact?P.decision.contact.radius:0;
   const pressure=Math.min(4,...es.map(e=>eta(e,p))),g={x:t?0:105,y:34},me=local(p,t),box=inOwnBox(p,t),ownThird=me.x<35,tempo=tempoOf(m,t);
