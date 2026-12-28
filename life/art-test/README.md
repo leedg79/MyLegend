@@ -5,3 +5,8 @@ Separate sprite-based art test, no Three.js, no WebGL, no external runtime libra
 - Fixed 2:1 isometric projection, Canvas 2D painterly scene composition, baked pavement and shoreline, painter sorting, local collision, touch joystick, keyboard, zoom, three room previews. Buildings and street are fictional test arrangements inspired by Cádiz, not a surveyed map. Three rooms support entering/exiting; remaining buildings exterior previews. No existing LIFE save changes.
 - Browser test: Chromium headless desktop engine at 844×390, 667×375, 932×430 CSS pixels with mobile touch/DPR2 emulation. Movement, catalog 23 sprites, room transitions and no JavaScript errors verified. First run 33/49/45 FPS respectively; real iPhone Safari hardware and thermal performance remain unverified.
 - Serve with HTTP (for example `python -m http.server 8080` from the repository root); open `/life/art-test/`.
+
+## Art Test 03
+- Depth sorting and NPC names are updated in this public build; the existing public atlas remains until public upload of the new reference-derived sprites is explicitly approved. Reference photographs are not bundled into this public test.
+- Individual building ground corners calibrated from artwork; logical collision and entrance coordinates use the same ground footprint. Scene ordering checks the projected front edge at each actor's horizontal position. Buildings genuinely in front of the player become translucent to preserve visibility.
+- `node life/art-test/depth.test.mjs`: 60 front/back cases, collision and entrance reachability. Chromium mobile emulation at 390×740 portrait and 844×390 landscape: 23 catalog sprites, walking, room changes, no JS errors. Real iPhone Safari remains unverified.

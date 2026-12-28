@@ -1,4 +1,4 @@
-import {LAND,PLACES,BLOCKS,NPCS,EVENTS,TOPICS,VERSION} from './data.mjs';
+import {LAND,PLACES,BLOCKS,NPCS,EVENTS,TOPICS,VERSION} from './data.mjs?v=2';
 export const KEY='legend-life-v1';
 export const place=id=>PLACES.find(p=>p.id===id);
 export const npc=id=>NPCS.find(n=>n.id===id);
@@ -6,10 +6,12 @@ export const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 export const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 export function inside(x,y,poly=LAND){let yes=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [a,b]=poly[i],[c,d]=poly[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)yes=!yes;}return yes;}
 export const solids=[...PLACES.filter(p=>!p.open).map(p=>[p.x,p.y,p.w,p.h]),...BLOCKS];
-export function walkable(x,y,r=2.2){return [[x-r,y],[x+r,y],[x,y-r],[x,y+r]].every(([a,b])=>inside(a,b))&&!solids.some(([a,b,w,h])=>x+r>a&&x-r<a+w&&y+r>b&&y-r<b+h);}
-export function newState(){return {schema:1,version:VERSION,x:122,y:116,minute:8*60,inside:'home',relations:Object.fromEntries(NPCS.map(n=>[n.id,n.start])),met:['father'],completed:[],memories:[],appointments:[],lastTalk:{},journal:[],training:0};}
+const grid=new Map(),cell=48;for(const b of solids){for(let x=Math.floor(b[0]/cell);x<=Math.floor((b[0]+b[2])/cell);x++)for(let y=Math.floor(b[1]/cell);y<=Math.floor((b[1]+b[3])/cell);y++){const k=x+','+y;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(b);}}
+function nearby(x,y,r){const all=new Set();for(let a=Math.floor((x-r)/cell);a<=Math.floor((x+r)/cell);a++)for(let b=Math.floor((y-r)/cell);b<=Math.floor((y+r)/cell);b++)for(const obj of grid.get(a+','+b)||[])all.add(obj);return [...all];}
+export function walkable(x,y,r=2.2){return [[x-r,y],[x+r,y],[x,y-r],[x,y+r]].every(([a,b])=>inside(a,b))&&!nearby(x,y,r).some(([a,b,w,h])=>x+r>a&&x-r<a+w&&y+r>b&&y-r<b+h);}
+export function newState(){const [x,y]=place('home').door;return {schema:1,version:VERSION,x,y,minute:8*60,inside:'home',relations:Object.fromEntries(NPCS.map(n=>[n.id,n.start])),met:['father'],completed:[],memories:[],appointments:[],lastTalk:{},journal:[],training:0};}
 export function valid(s){return !!s&&s.schema===1&&Number.isFinite(s.x)&&Number.isFinite(s.y)&&Number.isFinite(s.minute)&&s.minute>=0&&typeof s.relations==='object'&&['met','completed','memories','appointments','journal'].every(k=>Array.isArray(s[k]))&&(!s.inside||!!place(s.inside))&&NPCS.every(n=>Number.isFinite(s.relations[n.id]));}
-export function restore(storage){try{const s=JSON.parse(storage.getItem(KEY));return valid(s)?{...newState(),...s}:newState();}catch{return newState();}}
+export function restore(storage){try{const s=JSON.parse(storage.getItem(KEY));if(!valid(s))return newState();const result={...newState(),...s};if(s.version!==VERSION||!walkable(result.x,result.y)){const p=place(result.inside)||place('home');[result.x,result.y]=p.door;result.version=VERSION;}return result;}catch{return newState();}}
 export function save(s,storage){try{storage.setItem(KEY,JSON.stringify(s));return true;}catch{return false;}}
 export function day(s){return Math.floor(s.minute/1440);}
 export function clock(s){const t=s.minute%1440;return [Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,'0')).join(':');}

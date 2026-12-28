@@ -1,10 +1,11 @@
-import {ATLAS} from './atlas.mjs';
-import {places,npcs,props,PLAYER,door,distance,walkable,move,project} from './map.mjs';
+import {ATLAS} from './atlas.mjs?v=3';
+import {places,buildings,npcs,props,PLAYER,door,distance,walkable,move,project} from './map.mjs?v=3';
+import {orderScene,obscuresPlayer} from './depth.mjs?v=3';
 const $=id=>document.getElementById(id),canvas=$('world'),g=canvas.getContext('2d',{alpha:false});
 const images={};for(const [k,a] of Object.entries(ATLAS)){const img=new Image();img.src=a.file;images[k]=img;}
 await Promise.all(Object.values(images).map(img=>img.decode()));
 let width=1,height=1,dpr=1,zoom=.85,scale=1,room=null,position={...PLAYER},camera={x:PLAYER.x-.75,z:PLAYER.z-1.15},lastDir=0,moving=false,frame=0,walkClock=0;
-const names={people:['도현','루시아 (CC)','이네스','아버지','다비드','안젤리나'],buildings:places.map(p=>p.name),props:['오렌지 나무','가로등','벤치','꽃 화분','카페 테이블','분수','화단','볼라드'],rooms:['도현의 집','카페','태권도장']};
+const names={people:['도현','루시아 (CC)','이네스','아버지','다비드','앙헬리나'],buildings:places.map(p=>p.name),props:['오렌지 나무','가로등','벤치','꽃 화분','카페 테이블','분수','화단','볼라드'],rooms:['도현의 집','카페','태권도장']};
 function drawSprite(ctx,set,index,x,y,w,h=0,flip=false){const r=ATLAS[set].rects[index];if(!r)return;const [sx,sy,sw,sh]=r;h=h||w*sh/sw;ctx.save();ctx.translate(x,y);if(flip)ctx.scale(-1,1);ctx.drawImage(images[set],sx,sy,sw,sh,-w/2,-h,w,h);ctx.restore();}
 function heightSprite(ctx,set,index,x,y,h,flip=false){const r=ATLAS[set].rects[index];drawSprite(ctx,set,index,x,y,h*r[2]/r[3],h,flip);}
 function resize(){const r=canvas.getBoundingClientRect();width=r.width;height=r.height;dpr=Math.min(devicePixelRatio||1,1.5);canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);scale=Math.min(1.15,Math.max(.58,height/450))*zoom;}
@@ -25,16 +26,21 @@ for(let z=-11;z<7;z++)for(let x=-10;x<10;x++){
 }
 for(let i=-10;i<10;i++){path(b,diamond(i,5.8,.91,.14),'#f5e4b9','#b29d75');path(b,diamond(i,-2.07,.91,.14),'#eee1c1','#b6a27e');}
 for(let i=-10;i<10;i++){path(b,diamond(i,7.03,.98,.23),'#d5b991','#9d855f');const [x,y]=P(i,7.25);const [xx,yy]=P(i+.98,7.25);path(b,[[x,y],[xx,yy],[xx,yy+12],[x,y+12]],'#8b806d');}
-function toPoint(x,z){const [px,py]=project(x,z),[cx,cy]=project(camera.x,camera.z);return [width/2+(px-cx)*scale,height*.61+(py-cy)*scale];}
+function toPoint(x,z){return screenPoint(...project(x,z));}
+function screenPoint(px,py){const [cx,cy]=project(camera.x,camera.z);return [width/2+(px-cx)*scale,height*.61+(py-cy)*scale];}
 function shadow(x,y,w,h){g.save();g.fillStyle='#33382c30';g.beginPath();g.ellipse(x+4*scale,y+1*scale,w*scale,h*scale,0,0,Math.PI*2);g.fill();g.restore();}
 function label(text,x,y){g.font='600 '+Math.max(10,11*scale)+'px system-ui';g.textAlign='center';const w=g.measureText(text).width+12;g.fillStyle='#213d40d9';g.beginPath();g.roundRect(x-w/2,y-15,w,17,5);g.fill();g.fillStyle='#fff0da';g.fillText(text,x,y-3);}
 const pairs=[[0,1],[2,3],[4,5],[6,7],[8,9],[10,11],[12,13],[14,15]];
 function playerSprite(x,y,H){shadow(x,y,15,5);if(moving){let pair=pairs[lastDir];let flip=lastDir===1; // generated southeast row faced southwest, so mirror in game
 heightSprite(g,'walk',pair[frame%2],x,y-(frame%2?1.8:0)*scale,H,flip);}else if(lastDir===0||lastDir===1||lastDir===7){heightSprite(g,'people',0,x,y,H,lastDir===7);}else{heightSprite(g,'walk',pairs[lastDir][0],x,y,H,lastDir===1);}}
 function renderWorld(){const [cx,cy]=project(camera.x,camera.z);const sky=g.createLinearGradient(0,0,0,height);sky.addColorStop(0,'#88b1b3');sky.addColorStop(1,'#629c9f');g.fillStyle=sky;g.fillRect(0,0,width,height);g.drawImage(bg,width/2-(bx+cx)*scale,height*.61-(by+cy)*scale,bg.width*scale,bg.height*scale);
-const objects=[...places.map(p=>({...p,type:'building',depth:p.x+p.z+(p.w+p.d)/2})),...props.map(p=>({...p,type:'prop',depth:p.x+p.z})),...npcs.map(p=>({...p,type:'npc',depth:p.x+p.z})),{...position,type:'player',depth:position.x+position.z}].sort((a,b)=>a.depth-b.depth);
+const objects=orderScene(buildings,[...props.map(p=>({...p,type:'prop'})),...npcs.map(p=>({...p,type:'npc'})),{...position,type:'player'}]);
 for(const o of objects){const [x,y]=toPoint(o.x,o.z);
-if(o.type==='building'){const [sx,sy]=toPoint(o.x+o.w/2,o.z+o.d/2);const w=(o.w+o.d)*43*.94*scale;const r=ATLAS.buildings.rects[o.sprite],h=w*r[3]/r[2];if(sx+w/2<0||sx-w/2>width||sy-h>height||sy<0)continue;shadow(sx,sy,w/scale*.40,12);drawSprite(g,'buildings',o.sprite,sx,sy,w);const near=distance(position,door(o))<1.55;if(near)label(o.name,sx,sy+17*scale);}
+if(o.type==='building'){const geo=o.geometry,[sx,sy]=screenPoint(geo.x,geo.y),w=geo.width*scale,h=geo.height*scale;
+if(sx+w/2<0||sx-w/2>width||sy-h>height||sy<0)continue;
+const [fx,fy]=screenPoint(...geo.front);shadow(fx,fy,w/scale*.35,10);
+g.save();if(obscuresPlayer(geo,position))g.globalAlpha=.42;drawSprite(g,'buildings',o.sprite,sx,sy,w,h);g.restore();
+const entrance=door(o);if(distance(position,entrance)<1.55){const [ex,ey]=toPoint(entrance.x,entrance.z);label(o.name,ex,ey+17*scale);}}
 else if(o.type==='prop'){if(x< -120||x>width+120||y<-120||y>height+160)continue;shadow(x,y,15,5);drawSprite(g,'props',o.sprite,x,y,o.w*scale);}
 else if(o.type==='npc'){shadow(x,y,14,4);heightSprite(g,'people',o.sprite,x,y,67*scale);if(distance(position,o)<1.55)label(o.name,x,y-75*scale);}
 else{playerSprite(x,y,73*scale);}}

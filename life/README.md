@@ -13,3 +13,26 @@ Five NPC schedules, 10 prototype scenes grouped over the GIO00–19 range, per-c
 ## Tests
 `node life/engine.test.mjs` — pure JS state, relationship, event duplication, collision, all 15 doors reachable via walkable flood-fill, event gating, appointment overlap and expiry, save/recovery. 
 iPhone landscape responsive CSS supplied with safe area handling, flex transcript scrolling and compact choices. Local Playwright browser launch was blocked by missing Chromium executable; actual viewport/device verification is not certified.
+
+## v0.2.0 — Cádiz city map
+The primary playable app remains `/life/`. It now uses the approved 2.5D sprite artwork, rather than its earlier low-poly block renderer. The art-test sandbox remains under `/life/art-test/`.
+
+- Six north-up compressed districts connect the old town, Puerta de Tierra, Santa María del Mar, Victoria, La Laguna/Carranza, and Cortadura. 22 usable place entrances, 30 decorative urban buildings, coastal roads, parks, street furniture, pavement and beach strips.
+- Historic landmarks are independent original game sprites: Ramón de Carranza stadium (2018 name), cathedral, Puerta de Tierra, Mercado Central, modern residential building, and training pitch. The stadium is inspired by the 2018 steep blue/yellow stands, not a measured reconstruction. Cathedral/gate/market are likewise artistic approximations.
+- Existing public SD character sprites are used in the map and dialogue portraits until separate approval is granted for the revised reference-derived atlas. Previous Hio directional walk cycle is retained. No reference photos are shipped. Public access to third-party sites is not required for map rendering or navigation. Existing optional DEV scene CG paths remain unchanged.
+- Click 지도, choose a pin or a place, then 길 따라 이동 (collision-aware walking) or 직접 이동 (manual joystick/WASD). The walking mode may be interrupted by joystick or keyboard. Zoom controls allow closer inspection of buildings. Entrances use the visual street facades; buildings that genuinely obstruct the player fade.
+- Original relationship, event, appointment and time systems remain in place. The existing LIFE-only save key is preserved. Older coordinates are migrated to the revised home/active venue entrance; progress, relationships, memories and appointments are retained. The root/DEV game is not modified.
+
+### Geographic basis and limitations
+- 2017 Cádiz municipal tourist map: https://turismo.cadiz.es/sites/default/files/documentos/PLANO%20CADIZ%20PDF.pdf
+- 2016 provincial beach catalogue: https://www.dipucadiz.es/export/sites/default/transicion-ecologica-y-desarrollo-urbano-sostenible/.galeria_de_ficheros/docu_playas/CATALOGO-DE-PLAYAS-2016.pdf
+- September 2018 Carranza stadium feature: https://aegreenkeepers.com/wp-content/uploads/2018/11/AF_GREENKEEPERS_N_68_sep_2018_WEB-1.pdf (p.23)
+- Stadium location/2018 naming: https://es.wikipedia.org/wiki/Estadio_Nuevo_Mirandilla
+- Real landmarks and coastal order are referenced, but road coordinates, distances, the fictional school, homes, café, dojo, shop, and city practice field are gameplay approximations. No surveyed map or official club training facility is reproduced.
+- Existing story venue activities remain prototypes. Three approved interior illustrations (home, cafe, dojo) are actual room sprites; other venues use exterior/open-space art previews rather than complete custom interior rooms or a football match simulation.
+
+### Verification
+`node life/engine.test.mjs` and `node life/navigation.test.mjs`: existing story state, walkability, all 22 routes, migration; `node life/art-test/depth.test.mjs`: 60 facade tests. Chromium mobile touch emulation at 390×740 and 844×390: home exit, map selection, physical automated walking to the stadium, entry, art and JS checks. Real iPhone/Safari hardware and sustained performance not yet verified.
+
+### Interior design direction
+Building entry will use scene CGs and character portraits with conversation and activity choices rather than explorable floorplans. Per-venue CG integration is a future step.
