@@ -1,11 +1,11 @@
-import {walkable,dist} from './engine.mjs?v=2';
-import {MAP_BOUNDS} from './city.mjs?v=2';
+import {walkable,dist} from './engine.mjs?v=21';
+import {MAP_BOUNDS} from './city.mjs?v=21';
 const STEP=5,W=Math.ceil(MAP_BOUNDS.w/STEP)+1,H=Math.ceil(MAP_BOUNDS.h/STEP)+1;
 const id=(x,y)=>y*W+x,xy=i=>[i%W,Math.floor(i/W)],world=i=>xy(i).map(a=>a*STEP);
 let grid;
-function prepare(){if(grid)return;grid=new Uint8Array(W*H);for(let y=0;y<H;y++)for(let x=0;x<W;x++)grid[id(x,y)]=walkable(x*STEP,y*STEP)?1:0;}
+function prepare(){if(grid)return;grid=new Uint8Array(W*H);for(let y=0;y<H;y++)for(let x=0;x<W;x++)grid[id(x,y)]=walkable(x*STEP,y*STEP,3.0)?1:0;}
 function closest(p){let best=-1,d=Infinity;const x=Math.round(p[0]/STEP),y=Math.round(p[1]/STEP);for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const a=x+dx,b=y+dy;if(a<0||b<0||a>=W||b>=H)continue;const n=id(a,b),dd=dist(p,world(n));if(grid[n]&&dd<d&&clear(p,world(n))){d=dd;best=n;}}return best;}
-function clear(a,b){const len=dist(a,b),n=Math.max(1,Math.ceil(len/2));for(let i=0;i<=n;i++)if(!walkable(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n))return false;return true;}
+function clear(a,b){const len=dist(a,b),n=Math.max(1,Math.ceil(len/2));for(let i=0;i<=n;i++)if(!walkable(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n,i===0||i===n?2.2:3.0))return false;return true;}
 class Heap{constructor(){this.a=[]} push(v){let a=this.a,i=a.push(v)-1;while(i){const p=(i-1)>>1;if(a[p][0]<=v[0])break;a[i]=a[p];i=p}a[i]=v} pop(){let a=this.a,top=a[0],last=a.pop();if(a.length){let i=0;while(i*2+1<a.length){let c=i*2+1;if(c+1<a.length&&a[c+1][0]<a[c][0])c++;if(a[c][0]>=last[0])break;a[i]=a[c];i=c}a[i]=last}return top}}
 export function findRoute(start,end){
  prepare();if(clear(start,end))return [end];const from=closest(start),to=closest(end);if(from<0||to<0)return [];

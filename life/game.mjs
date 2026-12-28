@@ -1,8 +1,9 @@
-import {VERSION,PLACES,NPCS,BG} from './data.mjs?v=2';
-import * as E from './engine.mjs?v=2';
-import {drawWorld,drawInterior,drawMap,portrait,ready,mapHit,adjustZoom} from './render.mjs?v=2';
-import {districtAt,DISTRICTS} from './city.mjs?v=2';
-import {findRoute} from './navigation.mjs?v=2';
+import {VERSION,PLACES,NPCS,BG} from './data.mjs?v=21';
+import * as E from './engine.mjs?v=21';
+import {drawWorld,drawInterior,drawMap,portrait,ready,mapHit,adjustZoom} from './render.mjs?v=21';
+import {districtAt,DISTRICTS} from './city.mjs?v=21';
+import {findRoute} from './navigation.mjs?v=21';
+import {project,screenDelta} from './projection.mjs?v=21';
 const $=id=>document.getElementById(id), world=$('world'),g=world.getContext('2d');
 let s=E.restore(localStorage),active=null, panelType='',destination=null,toastTimer=0,moveTime=0;
 const keys=new Set();let joy=[0,0],pid=null,route=[],autoWalk=false,dir=0,motionClock=0,motion={};
@@ -44,10 +45,10 @@ function loop(now){
  if(!active&&!panelType&&!s.inside){
   let x=joy[0]+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),y=joy[1]+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0),mag=Math.max(1,Math.hypot(x,y));x/=mag;y/=mag;
   let dx=0,dy=0;
-  if(Math.abs(x)+Math.abs(y)>.08){autoWalk=false;dx=(x/.866+y)*dt*32;dy=(y-x/.866)*dt*32;}
+  if(Math.abs(x)+Math.abs(y)>.08){autoWalk=false;[dx,dy]=screenDelta(x,y,64*dt);}
   else if(autoWalk&&route.length){const target=route[0],d=E.dist([s.x,s.y],target),step=Math.min(d,dt*46);if(d<.8){route.shift();if(!route.length){autoWalk=false;notify('목적지에 도착했습니다.');update();}}else{dx=(target[0]-s.x)*step/d;dy=(target[1]-s.y)*step/d;}}
   if(dx||dy){const before=[s.x,s.y];if(E.move(s,dx,dy)&&E.dist(before,[s.x,s.y])>.001){
-   const sx=(s.x-before[0]-(s.y-before[1]))*.866,sy=(s.x-before[0]+s.y-before[1])*.5;dir=(Math.round(Math.atan2(sx,sy)/(Math.PI/4))+8)%8;motionClock+=dt;motion={dir,moving:true,frame:Math.floor(motionClock*6)%2};acc+=dt;
+   const [sx,sy]=project(s.x-before[0],s.y-before[1]);dir=(Math.round(Math.atan2(sx,sy)/(Math.PI/4))+8)%8;motionClock+=dt;motion={dir,moving:true,frame:Math.floor(motionClock*6)%2};acc+=dt;
    if(acc>=1){E.advance(s,1);acc-=1;}if(now-updated>150){update();updated=now;}moveTime+=dt;if(moveTime>3){persist();moveTime=0;}
   }else if(autoWalk){autoWalk=false;notify('장애물 때문에 이동을 중단했습니다.');update();}}
  }

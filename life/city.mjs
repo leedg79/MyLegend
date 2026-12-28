@@ -1,8 +1,11 @@
+import {toWorld,transformPolygon,transformLine} from './geo.mjs?v=21';
+import {doorFor} from './projection.mjs?v=21';
 // Original compressed gameplay geography, north up. Coordinates are fictional game units.
 // Cádiz municipal 2017 tourist map is used as a geographic guide only.
 // Old city NW, Puerta de Tierra at the neck, Victoria and Carranza southeast.
 export const MAP_BOUNDS={w:760,h:1120};
-export const LAND=[[52,136],[70,78],[115,37],[191,20],[280,33],[340,53],[398,101],[435,151],[440,214],[405,265],[430,305],[470,352],[505,414],[525,465],[567,495],[607,555],[645,620],[674,710],[697,808],[720,909],[743,1014],[738,1090],[624,1090],[590,1005],[552,937],[520,850],[480,779],[453,710],[416,638],[390,568],[358,510],[342,455],[319,402],[302,348],[269,315],[215,311],[168,304],[120,288],[78,257],[48,223],[38,180]];
+const GEO_LAND=[[52,136],[70,78],[115,37],[191,20],[280,33],[340,53],[398,101],[435,151],[440,214],[405,265],[430,305],[470,352],[505,414],[525,465],[567,495],[607,555],[645,620],[674,710],[697,808],[720,909],[743,1014],[738,1090],[624,1090],[590,1005],[552,937],[520,850],[480,779],[453,710],[416,638],[390,568],[358,510],[342,455],[319,402],[302,348],[269,315],[215,311],[168,304],[120,288],[78,257],[48,223],[38,180]];
+export const LAND=transformPolygon(GEO_LAND);
 export const DISTRICTS=[
  {id:'old',name:'구시가지',es:'Casco antiguo',x:210,y:174},
  {id:'gate',name:'푸에르타 데 티에라',es:'Puerta de Tierra',x:365,y:345},
@@ -13,7 +16,7 @@ export const DISTRICTS=[
 ];
 export const districtAt=(x,y)=>y<312?DISTRICTS[0]:y<401?DISTRICTS[1]:y<545?DISTRICTS[2]:y<755?DISTRICTS[3]:y<960?DISTRICTS[4]:DISTRICTS[5];
 const R=(n,p,w=12,kind='street')=>({n,p,w,kind});
-export const ROADS=[
+const GEO_ROADS=[
  R('Paseo de Santa Bárbara',[[78,147],[89,92],[143,59],[210,47],[284,61],[350,91]],13,'coast'),
  R('Alameda Apodaca',[[210,47],[284,61],[350,91],[397,139]],15,'coast'),
  R('Calle Ancha',[[102,131],[154,131],[218,131],[282,131],[352,131],[394,139]],14),
@@ -30,6 +33,25 @@ export const ROADS=[
  R('Avenida de la Bahía',[[452,376],[476,441],[491,486],[535,542],[560,602],[591,660],[618,720],[648,780],[680,843],[700,908],[716,980]],17,'main'),
  ...[[407,388,376,410,452,376],[430,435,390,462,476,441],[460,484,420,521,491,486],[480,545,442,578,535,542],[515,605,470,636,560,602],[548,661,494,696,591,660],[577,717,522,752,618,720],[603,775,548,813,648,780],[632,833,574,873,680,843],[661,895,601,934,700,908],[683,960,626,994,716,980]].map((a,i)=>R(i===8?'Avenida José León de Carranza':'Barrio · '+(i+1),[[a[2],a[3]],[a[0],a[1]],[a[4],a[5]]],12))
 ];
+const street=(r,p)=>({...r,p});
+export const ROADS=GEO_ROADS.map(r=>{
+ const points=transformLine(r.p);
+ if(r.n==='Avenida de Andalucía')return street(r,[[400,346],[400,800],[438,800],[438,908],[400,908],[400,1040]]);
+ if(r.n==='Paseo Marítimo')return street(r,[[368,365],[352,365],[352,645],[326,645],[326,942],[352,942],[352,1050]]);
+ if(r.n==='Avenida de la Bahía')return street(r,[[452,376],[447,376],[447,800],[438,800],[438,908],[447,908],[447,970]]);
+ if(r.n.startsWith('Barrio')||r.n==='Avenida José León de Carranza'){
+  const oldY=r.p[1][1],y=oldY===717?770:oldY===775?800:oldY===833?908:oldY===895?935:oldY;const x1=y>=645&&y<=942?326:352,x2=y>=800&&y<=908?438:447;
+  return street(r,[[x1,y],[400,y],[x2,y]]);
+ }
+ if(r.n==='Calle Ancha')return street(r,[[102,131],[394,131],[394,139]]);
+ if(r.n==='Calle de la Rosa')return street(r,[[78,209],[411,209],[411,205]]);
+ if(r.n==='Calle Hospital de Mujeres')return street(r,[[95,259],[347,259],[347,251]]);
+ if(r.n==='Calle Sagasta')return street(r,[[145,64],[145,280],[168,280]]);
+ if(r.n==='Calle San Francisco')return street(r,[[282,61],[282,310]]);
+ if(r.n==='Campo del Sur')return street(r,[[78,209],[95,254],[168,280],[218,292],[272,292],[272,310],[342,310],[368,365]]);
+ if(r.n==='Puerta de Tierra')return street(r,[[342,318],[400,318],[400,388]]);
+ return street(r,points);
+});
 const P=(id,name,es,x,y,w,h,door,opts={})=>({id,name,es,x,y,w,h,door,...opts});
 export const PLACES=[
  P('home','도현의 집','Casa de Hio',157,147,36,43,[175,138],{sprite:0,private:true,room:0,fictional:true}),
@@ -56,11 +78,12 @@ export const PLACES=[
  P('flower','꽃집','Floristería',107,221,28,28,[122,213],{sprite:2,fictional:true})
 ] ;
 // Entrances face the visible street facade rather than the rear wall.
-for(const p of PLACES)if(!p.open)p.door=[p.x+p.w+5,Math.round(p.y+p.h*.68)];
+for(const p of PLACES){const [cx]=toWorld(p.x+p.w/2,p.y+p.h/2);p.x=cx-p.w/2;p.door=p.open?toWorld(...p.door):doorFor(p);}
 // Larger scenic beach strips follow the coast; they are not independent collision blockers.
-export const BEACHES=[[[38,180],[48,223],[78,257],[95,253],[75,208],[65,179]],
+const GEO_BEACHES=[[[38,180],[48,223],[78,257],[95,253],[75,208],[65,179]],
  [[319,402],[342,455],[358,510],[390,568],[409,558],[376,499],[359,435],[340,397]],
  [[390,568],[416,638],[453,710],[480,779],[520,850],[552,937],[590,1005],[624,1090],[646,1090],[615,999],[574,925],[541,843],[504,768],[477,704],[439,632],[409,562]]];
+export const BEACHES=GEO_BEACHES.map(transformPolygon);
 export const pointIn=(x,y,poly=LAND)=>{let yes=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [a,b]=poly[i],[c,d]=poly[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)yes=!yes;}return yes;};
 export function segDist(x,y,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy)));return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy);}
 const overlapping=(a,b,pad=0)=>a[0]<b[0]+b[2]+pad&&a[0]+a[2]+pad>b[0]&&a[1]<b[1]+b[3]+pad&&a[1]+a[3]+pad>b[1];
@@ -70,7 +93,7 @@ const reserved=PLACES.map(p=>[p.x,p.y,p.w,p.h]);
 export const BLOCKS=[];
 let seed=2018;const rand=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
 for(let y=52;y<1080;y+=19)for(let x=57;x<740;x+=19){
- const old=y<315,w=old?13+Math.floor(rand()*6):15+Math.floor(rand()*5),h=old?14+Math.floor(rand()*6):16+Math.floor(rand()*5),xx=x+Math.floor(rand()*4),yy=y+Math.floor(rand()*4),b=[xx,yy,w,h];
+ const old=y<315,w=old?13+Math.floor(rand()*6):15+Math.floor(rand()*5),h=old?14+Math.floor(rand()*6):16+Math.floor(rand()*5),xx=x,yy=y,b=[xx,yy,w,h];
  const points=[[xx-6,yy-6],[xx+w+6,yy-6],[xx-6,yy+h+6],[xx+w+6,yy+h+6]];
  if(!points.every(p=>pointIn(...p))||points.some(p=>BEACHES.some(q=>pointIn(...p,q))))continue;
  if(reserved.some(p=>overlapping(b,p,4))||BLOCKS.some(p=>overlapping(b,p,2)))continue;

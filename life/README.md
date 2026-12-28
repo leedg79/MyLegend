@@ -36,3 +36,8 @@ The primary playable app remains `/life/`. It now uses the approved 2.5D sprite 
 
 ### Interior design direction
 Building entry will use scene CGs and character portraits with conversation and activity choices rather than explorable floorplans. Per-venue CG integration is a future step.
+
+## v0.2.1 — Facade-aligned street projection
+- Existing artwork is preserved. The ground and urban streets share a measured asymmetric projection (32.7° / 12.1°), fitted to the building base edges. The coastline retains its natural shape, and the overview remains north-up.
+- Shared footprint geometry aligns ground shadows, doorway positions, collision and depth sorting; screen-based joystick and keyboard inputs use the inverse projection. The southern street grid is regularized, preserving 22 destinations across six districts, with 36 decorative buildings. Existing v0.2.0 outdoor save coordinates migrate to the updated grid.
+- `node life/projection.test.mjs`, `node life/navigation.test.mjs`, and `node life/engine.test.mjs` passed, including 54 aligned urban road segments, all 22 destination routes and save migration. Chromium mobile viewport checks (390×740 and 844×390) passed at home, Alameda and stadium; real iPhone/Safari hardware is not verified. Individual sprite angles remain approximate.

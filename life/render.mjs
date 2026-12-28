@@ -1,8 +1,10 @@
-import {LAND,ROADS,PLACES,BLOCKS,NPCS} from './data.mjs?v=2';
-import {MAP_BOUNDS,DISTRICTS,BEACHES,SCENERY,pointIn} from './city.mjs?v=2';
-import {npcLocation,place} from './engine.mjs?v=2';
+import {LAND,ROADS,PLACES,BLOCKS,NPCS} from './data.mjs?v=21';
+import {MAP_BOUNDS,DISTRICTS,BEACHES,SCENERY,pointIn} from './city.mjs?v=21';
+import {npcLocation,place} from './engine.mjs?v=21';
 import {ATLAS as BASE} from './art-test/atlas.mjs?v=3';
-import {LANDMARKS} from './landmarks.mjs?v=2';
+import {LANDMARKS} from './landmarks.mjs?v=21';
+import {AXIS,project as proj,geometry,frontDepth} from './projection.mjs?v=21';
+import {toGeo} from './geo.mjs?v=21';
 const ATLAS={...Object.fromEntries(Object.entries(BASE).map(([k,a])=>[k,{...a,file:'art-test/'+a.file}])),landmarks:LANDMARKS};
 const images={};for(const [key,a] of Object.entries(ATLAS)){if(key==='people'||key==='walk'||key==='buildings'||key==='props'||key==='rooms'||key==='landmarks'){const img=new Image();img.src=a.file;images[key]=img;}}
 export const ready=Promise.all(Object.values(images).map(im=>im.decode()));
@@ -30,18 +32,7 @@ for(const r of ROADS){const main=r.kind==='main';line(b,r.p,main?'#9a9990':r.kin
 line(b,LAND,'#b5a385',2,true);b.restore();
 const structures=[...PLACES.filter(p=>!p.open).map(p=>({...p,type:'building'})),...BLOCKS.map(([x,y,w,h,sprite],i)=>({id:'block-'+i,x,y,w,h,type:'building',sprite:sprite<6?sprite:undefined,landmarkArt:sprite===6?4:undefined}))];
 const decorations=[...SCENERY,...PLACES.filter(p=>p.kind==='park').flatMap(p=>[.18,.82].flatMap(a=>[.19,.52,.84].map(f=>({x:p.x+p.w*a,y:p.y+p.h*f,sprite:0})))),...PLACES.filter(p=>p.kind==='plaza'&&p.w>0).flatMap(p=>[{x:p.x+p.w*.5,y:p.y+p.h*.5,sprite:5},{x:p.x+7,y:p.y+7,sprite:3},{x:p.x+p.w-7,y:p.y+p.h-7,sprite:2}])];
-const proj=(x,y)=>[(x-y)*.866,(x+y)*.5];
-const oldBase=[[8,377,102,439,320,388],[10,332,134,392,351,357],[10,305,137,365,339,326],[3,367,110,435,404,367],[8,338,102,401,343,344],[7,369,87,433,329,386]];
-const lmBase=[[5,310,182,450,550,328],[3,416,112,487,446,431],[2,382,100,430,461,380],[2,245,207,416,535,288],[3,400,102,479,329,421],[2,222,207,382,538,222]];
-function geometry(p){
- const set=p.landmarkArt!==undefined?'landmarks':'buildings',i=p.landmarkArt??p.sprite??0,r=ATLAS[set].rects[i],q=(set==='landmarks'?lmBase:oldBase)[i];
- const width=(p.w+p.h)*.866*.96,k=width/r[2],height=r[3]*k;
- const [cx,cy]=proj(p.x+p.w/2,p.y+p.h/2);
- const ox=cx-(q[0]+q[4])*k/2,oy=cy-(q[1]+q[5])*k/2;
- return {...p,set,i,cx:ox+width/2,baseY:oy+height,width,height,left:[ox+q[0]*k,oy+q[1]*k],front:[ox+q[2]*k,oy+q[3]*k],right:[ox+q[4]*k,oy+q[5]*k]};
-}
 const city=structures.map(geometry).sort((a,b)=>a.front[1]-b.front[1]);
-function frontDepth(o,x){if(x<=o.left[0])return o.left[1];if(x>=o.right[0])return o.right[1];const [a,b]=x<o.front[0]?[o.left,o.front]:[o.front,o.right];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);}
 function sprite(g,set,i,x,y,w,h=0,flip=false){const r=ATLAS[set].rects[i];h=h||w*r[3]/r[2];g.save();g.translate(x,y);if(flip)g.scale(-1,1);g.drawImage(images[set],...r,-w/2,-h,w,h);g.restore();}
 function spriteHeight(g,set,i,x,y,h,flip=false){const r=ATLAS[set].rects[i];sprite(g,set,i,x,y,h*r[2]/r[3],h,flip);}
 const npcIndex={father:3,cc:1,ines:2,david:4,angelina:5};
@@ -59,7 +50,7 @@ export function drawWorld(g,w,h,s,motion={},route=[]){
  pH=64*zoomFactor;const [cx,cy]=camera,P=(x,y)=>[w/2+(x-cx)*zoom,h*.59+(y-cy)*zoom];
  const water=g.createLinearGradient(0,0,w,h);water.addColorStop(0,'#90c3c5');water.addColorStop(1,'#427f91');g.fillStyle=water;g.fillRect(0,0,w,h);
  // Draw a single pre-baked surface; transformed from the same navigation coordinates.
- g.save();g.setTransform(g.getTransform().multiply(new DOMMatrix([.866*zoom,.5*zoom,-.866*zoom,.5*zoom,w/2-cx*zoom,h*.59-cy*zoom])));g.drawImage(ground,0,0,GW,GH);g.restore();
+ g.save();g.setTransform(g.getTransform().multiply(new DOMMatrix([AXIS.xx*zoom,AXIS.xy*zoom,AXIS.yx*zoom,AXIS.yy*zoom,w/2-cx*zoom,h*.59-cy*zoom])));g.drawImage(ground,0,0,GW,GH);g.restore();
  if(route.length){g.save();g.setLineDash([5,7]);line(g,[[s.x,s.y],...route].map(p=>P(...proj(...p))),'#f9e19b',3.5);g.restore();}
  const visible=city.filter(o=>{const [x,y]=P(o.cx,o.baseY);return x+o.width*zoom/2>=-30&&x-o.width*zoom/2<=w+30&&y>=-30&&y-o.height*zoom<=h+30;});
  const actors=[...decorations.map(a=>({...a,type:'prop'})),{x:s.x,y:s.y,type:'player'}];
@@ -71,8 +62,8 @@ export function drawWorld(g,w,h,s,motion={},route=[]){
  }
  const playerPlane=proj(s.x,s.y);
  for(let i=0;i<slots.length;i++){
-  slots[i].sort((a,b)=>a.x+a.y-b.x-b.y).forEach(a=>{if(a.type==='player')player(g,a.sx,a.sy,motion);else if(a.type==='npc'){npcSprite(g,a.sx,a.sy,a.n);if(Math.hypot(a.x-s.x,a.y-s.y)<25)label(g,a.n.name,a.sx,a.sy-66);}else{const sizes=[23,8,18,14,18,20,22,7],sw=sizes[a.sprite]*zoom;shadow(g,a.sx,a.sy,sw*.32,4);sprite(g,'props',a.sprite,a.sx,a.sy,sw);}});
-  const o=visible[i];if(!o)continue;const [x,y]=P(o.cx,o.baseY),[fx,fy]=P(...o.front);shadow(g,fx,fy,o.width*zoom*.26,5);
+  slots[i].sort((a,b)=>proj(a.x,a.y)[1]-proj(b.x,b.y)[1]).forEach(a=>{if(a.type==='player')player(g,a.sx,a.sy,motion);else if(a.type==='npc'){npcSprite(g,a.sx,a.sy,a.n);if(Math.hypot(a.x-s.x,a.y-s.y)<25)label(g,a.n.name,a.sx,a.sy-66);}else{const sizes=[23,8,18,14,18,20,22,7],sw=sizes[a.sprite]*zoom;shadow(g,a.sx,a.sy,sw*.32,4);sprite(g,'props',a.sprite,a.sx,a.sy,sw);}});
+  const o=visible[i];if(!o)continue;const [x,y]=P(o.cx,o.baseY);poly(g,o.screen.map(v=>P(v[0]+1.4,v[1]+1.5)),'#6157442c');
   const [px,py]=playerPlane,behind=px>=o.cx-o.width/2-3&&px<=o.cx+o.width/2+3&&py<frontDepth(o,px)-.1&&py>=o.baseY-o.height&&py-pH/zoom<o.baseY;
   g.save();if(behind)g.globalAlpha=.42;sprite(g,o.set,o.i,x,y,o.width*zoom,o.height*zoom);g.restore();
  }
@@ -91,8 +82,7 @@ let mapPins=[];
 export function mapHit(x,y){let best=null,d=20;for(const a of mapPins){const dd=Math.hypot(a.x-x,a.y-y);if(dd<d){d=dd;best=a.id;}}return best;}
 export function drawMap(canvas,s,route=[],selected=null){
  const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2),w=r.width,h=r.height;canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);const g=canvas.getContext('2d');g.scale(d,d);
- const k=Math.min((w-22)/GW,(h-26)/GH),ox=(w-GW*k)/2,oy=(h-GH*k)/2,P=(x,y)=>[ox+x*k,oy+y*k];g.fillStyle='#518994';g.fillRect(0,0,w,h);g.drawImage(ground,ox,oy,GW*k,GH*k);
- for(const o of structures){const [x,y]=P(o.x,o.y);g.fillStyle=o.landmark?'#bd9b68':'#b2a28c';g.fillRect(x,y,o.w*k,o.h*k);}
+ const k=Math.min((w-22)/GW,(h-26)/GH),ox=(w-GW*k)/2,oy=(h-GH*k)/2,P=(x,y)=>{const [gx,gy]=toGeo(x,y);return [ox+gx*k,oy+gy*k]};g.fillStyle='#518994';g.fillRect(0,0,w,h);poly(g,LAND.map(p=>P(...p)),'#deceb0','#ccbc9b',1);for(const p of BEACHES)poly(g,p.map(v=>P(...v)),'#e4cd9b');for(const r of ROADS){const pts=[];for(let i=0;i<r.p.length-1;i++){const a=r.p[i],b=r.p[i+1],n=Math.max(1,Math.ceil(Math.abs(b[1]-a[1])/20));for(let j=0;j<n;j++)pts.push(P(a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n));}pts.push(P(...r.p.at(-1)));line(g,pts,'#a9a18f',Math.max(1,r.w*k));line(g,pts,'#f0e6d0',Math.max(.7,(r.w-3)*k));}for(const o of city)poly(g,o.polygon.map(p=>P(...p)),o.landmark?'#bd9b68':'#b2a28c');
  if(route.length)line(g,[[s.x,s.y],...route].map(p=>P(...p)),'#bd7835',2.6);
  const font=Math.min(11,Math.max(8,k*16));g.font='700 '+font+'px system-ui';g.fillStyle='#f5eed9';g.textAlign='left';g.fillText('N ↑',10,16);
  // Pins plus separately readable place list; names can overlap at city-map scale.

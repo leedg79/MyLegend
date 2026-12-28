@@ -20,4 +20,4 @@ for(const p of PLACES){
 const old={...newState(),version:'0.1.0',x:122,y:116,inside:'home',training:4,memories:[{npc:'father',id:'test',text:'기억'}]};
 const restored=restore({getItem:()=>JSON.stringify(old)});
 assert.deepEqual([restored.x,restored.y],home.door);assert.equal(restored.training,4);assert.equal(restored.memories.length,1);
-console.log('PASS: '+reached+' physical destination routes, 6 districts, 30 decorative buildings, save migration');
+console.log('PASS: '+reached+' physical destination routes, 6 districts, ' + BLOCKS.length + ' decorative buildings, save migration');
