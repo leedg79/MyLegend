@@ -151,6 +151,7 @@ export class Decision48{
    if(!a.loft&&!thru){if(a.length>=S.mid[0]&&a.length<=S.mid[1])dv+=S.midBonus;else if(a.length>S.l2[0]&&a.length<=S.l2[1])dv-=S.l2Cost;else if(a.length>S.l2[1])dv-=S.l3Cost;}
    if(a.loft&&!thru&&!a.cross&&!(a.length>=S.loftMin&&Math.abs(a.q.y-p.y)>=S.switchDy)&&!(a.lead<4&&a.length<S.loftMin&&false))dv-=S.loftCost;
    if(thru&&!(pmR&&s0>=S.thruSure*.8))dv-=S.thruCost;a.value+=dv;}}
+  if(m.f48?.drib2&&p.role!=='GK'){const DR=P.drib2[p.attackRole==='WB'?'WB':p.role];if(DR!=null&&DR!==1)for(const a of actions)if(a.type==='carry')a.value=a.value>=0?a.value*DR:a.value/DR;}
   if(m.f48?.swr&&p.role!=='GK'&&!p.pm){const me=local(p,t),S=P.swr;for(const a of actions){if(a.type!=='pass'||!a.q)continue;const u=local(a.q,t);if(Math.abs(u.y-me.y)>S.dy&&!(u.x>88.5&&Math.abs(u.y-34)<20.16)&&a.success<S.sure)a.value=-9;}}
   if(m.f48?.shw){const W=P.decision.shotWeight[p.role]??1;if(W!==1)for(const a of actions)if(a.type==='shot'&&a.value>0)a.value*=W;}
   if(m.f48?.sc){const C0=P.decision.scC0,GKp=all.find(e=>e.role==='GK'&&e.team!==t);for(const a of actions){if(a.type!=='pass'||!a.q)continue;const u=local(a.q,t);if(u.x<75)continue;const gd=Math.hypot(g.x-a.q.x,g.y-a.q.y);if(gd>30)continue;
@@ -186,7 +187,7 @@ export class Decision48{
    p.turn41={until:m.t+tt,face:Math.atan2(tg.y-p.y,tg.x-p.x)};p.turned41=false;p.target={x:p.x,y:p.y,task:'turn'};m.next=m.t+tt;p.turnN=(p.turnN??0)+1;
    m.audit35.push({t:m.t,id:p.id,type:'turn',value:0,success:1,for:'look',tau:tt});return;}
   // sprint: with nobody in front (keeper excluded) the ball holder runs at top speed towards goal, unless a shot is the best action
-  if(m.f48?.sprint&&p.role!=='GK'&&best.type!=='shot'&&best.type!=='clear'){const SP=P.sprint,gx=g.x-p.x,gy=g.y-p.y,gl=Math.hypot(gx,gy)||1,G1=!!m.f48?.gk1,L=Math.min(SP.len,gl-(G1?P.gk1.stop:SP.stop));
+  if(m.f48?.sprint&&p.role!=='GK'&&best.type!=='shot'&&best.type!=='clear'&&!(m.f48?.drib2&&['CB','FB'].includes(p.role)&&me.x<P.drib2.sprintFrom)){const SP=P.sprint,gx=g.x-p.x,gy=g.y-p.y,gl=Math.hypot(gx,gy)||1,G1=!!m.f48?.gk1,L=Math.min(SP.len,gl-(G1?P.gk1.stop:SP.stop));
    const chased=G1&&gl<P.gk1.pressD&&es.some(e=>e.role!=='GK'&&Math.hypot(e.x-p.x,e.y-p.y)<P.gk1.chase&&((e.x-p.x)*gx+(e.y-p.y)*gy)/gl<P.gk1.chase);
    if(G1&&((L<=P.gk1.minL&&gl<P.gk1.stop+P.gk1.minL+1&&gl>P.gk1.stop-3)||chased)){const sh=actions.find(a=>a.type==='shot'&&a.value>0);if(sh&&!es.some(e=>{if(e.role==='GK')return false;const rx=e.x-p.x,ry=e.y-p.y,pr=rx*gx/gl+ry*gy/gl,pp=Math.abs(-rx*gy/gl+ry*gx/gl);return pr>-1&&pr<gl&&pp<P.gk1.half;})){best=sh;m.gk1Stat=(m.gk1Stat??0)+1;}}
    else if(L>(G1?P.gk1.minL:5)){const ux=gx/gl,uy=gy/gl,q=point(p.x+ux*L,p.y+uy*L),vt=p.vmax43??7.2;let free=true;for(const e of es){if(e.role==='GK')continue;const rx=e.x-p.x,ry=e.y-p.y,pr=rx*ux+ry*uy,pp=Math.abs(-rx*uy+ry*ux);if(pr>-2&&pr<L+SP.margin&&pp<SP.half){free=false;break;}if(eta(e,q)<L/(vt*.9)*SP.etaK+SP.etaPlus){free=false;break;}}
@@ -198,6 +199,21 @@ export class Decision48{
     else if(close){const ps=actions.filter(a=>a.type==='pass'&&a.success>=RN.passMin).sort((a,b)=>b.value-a.value)[0],sh=actions.find(a=>a.type==='shot');if(sh&&sh.value>0&&(!ps||sh.value>ps.value))best=sh;else if(ps)best=ps;}}}
   if(m.f48?.pat&&!(m.combo48&&m.combo48.via===p.id)){const cp=patPlan(m,p,t,actions,best,es,mates,dir);if(cp)best=cp;}else if(m.f48?.combo){const cp=comboPlan(m,p,t,actions,best,es,mates,g,dir);if(cp)best=cp;}
   if(m.f48?.fpl&&p.role!=='GK'){const fo=finPlan(m,p,t,actions,best,es,turnTime);if(fo)best=fo;}
+  // plan: a run in the opponent final third carries its next play with it (cross / cut-back / shot); creativity, vision and judgment raise the chance to choose otherwise
+  if(m.f48?.plan&&best&&p.role!=='GK'&&['W','ST','AM'].includes(p.role)){const PL=P.plan,pl=p.plan51,valid=pl&&pl.ctl===p.controlAt&&m.t<pl.until&&m.t>pl.t0+.05;
+   if(valid&&best.type!=='shot'){let ch=null;const ab=(((p.creativity??75)-75)+((p.vision??75)-75)+((p.judgment??75)-75));
+    if(pl.kind==='shot'){const gd=d(p,g);if(gd<=PL.shotD&&gd>=6){const fy=p.y>34?30.9:37.1,q={x:g.x,y:fy};ch={type:'shot',q,speed:shotSpeed43(p,gd)*.95,tau:turnTime(p,q),xg:.05,success:.05,value:1,plan:1};}}
+    else{const cs=actions.filter(a=>a.type==='pass'&&a.r&&a.r.role!=='GK'&&a.success>=PL.minS);
+     const pool=pl.kind==='cross'?cs.filter(a=>a.cross||(()=>{const u=local(a.q,t);return u.x>88.5&&Math.abs(u.y-34)<12;})()):cs.filter(a=>{const u=local(a.q,t);return u.x>=80&&u.x<me.x-1&&Math.abs(u.y-34)<14;});
+     ch=pool.sort((a,x)=>x.success-a.success)[0]??null;if(ch)ch={...ch,plan:1};}
+    // the plan has been read (no playable cross/cut-back, or a defender is on him): a good player cancels it; a macro player carries on
+    const read=!ch||(ch.type==='shot'?pressure<.5:ch.success<PL.readS);
+    if(ch&&m.random()<clamp(PL.alt+PL.altK*ab+(read?PL.readK*Math.max(0,ab)/50:0),0,PL.altMax))ch=null;
+    p.plan51=null;if(ch){best=ch;m.planN=(m.planN??0)+1;}}
+   else if(best.type==='carry'&&!best.touchMove&&me.x>=PL.xMin&&!valid){const wide=Math.abs(me.y-34)>PL.wideY,INS=['InsideForward','InvertedWinger','WingForward','Winger-Inside'];let kind='shot';
+    if(p.role==='W'&&wide&&!INS.includes(p.attackRole)){const cbN=all.filter(e=>e.role==='CB').length,cbIn=all.filter(e=>e.role==='CB'&&local(e,t).x>88.5&&Math.abs(local(e,t).y-34)<20.16).length;kind=cbIn>=Math.max(1,cbN)?'cutback':'cross';}
+    p.plan51={kind,ctl:p.controlAt,t0:m.t,until:m.t+PL.dur};m.planSet=(m.planSet??0)+1;}}
+
   // defensive safety rule: in the own box, or the own third under pressure, clear when there is no safe pass
   if(p.role!=='GK'&&(box&&pressure<1.6||(ownThird&&pressure<.8))){
    const safe=actions.some(a=>a.type==='pass'&&a.success>=(m.f48?.clr?(box?P.decision.clearThreshold.box:P.decision.clearThreshold.third):(box?P.decision.clearThreshold.boxOld:P.decision.clearThreshold.thirdOld))&&(a.r?.role==='GK'||local(a.q,t).x>=me.x-6)&&!(a.r?.role!=='GK'&&inOwnBox(a.q,t)));
