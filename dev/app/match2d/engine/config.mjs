@@ -146,6 +146,7 @@ P.tml={r:1.6,f:.35}; // tmlane: team-mate on the pass line intercepts: success x
 P.pre={thr:.45,reach:1.7,turnRate:5,open:10,fw:.08,away:4,minTa:.25}; // pre: receiver scan while the pass is in flight
 P.fin={cutXg:.01,wx:60,minAy:12,pressD:1.6,dur:4,cutX:88,cutY:13,byX:95,byTo:98,byY:18,step:6,minS:.3,takeD:5,cbSucc:.4,xSucc:.25,afTake:1.8,sx:42,backD:3.5,thr:.5,lay:.6,spr:.55,holdRoles:['target','dlf','f9'],runX:80,runX2:92,runAy:12,postX:94,nearY:3.2,farY:4,cbA:[84,0],cbB:[81,9]}; // fin: final-third plays by role
 P.trap={r:3.5,opp:9,fw:.25,cont:.35,edge:1,vMin:2.5,vMax:5.5}; // trap: first touch/movement away from opponents on reception
+P.dsprint={gap:1,xMax:50,range:30,n:3,lead:1.2};
 P.fastT={third:.003,box:.008};
 P.gk1={stop:15,minL:2.5,half:5};
 P.gkfix={far:3,stand:3,wide:1.5}; // gkfix: see flag
@@ -297,6 +298,7 @@ export const FLAGS={
  space:{on:false,domain:'tactics',desc:'free-space based position search for attackers (clearance from defenders, spacing from holder and team-mates)'},
  lift:{on:false,domain:'tactics',desc:'attacking team shape raised to the real depth profile, role depth caps, wingers level with midfielders'},
  sprint:{on:false,domain:'decision',desc:'ball holder with free corridor ahead dribbles at top speed towards goal'},
+ dsprint:{on:false,domain:'tactics',desc:'defenders beaten by the ball carrier turn and sprint at full speed to his goal side (P.dsprint) instead of back-pedalling at line speed'},
  fastT:{on:false,domain:'decision',desc:'extra carry/hold cost in the opponent third (P.fastT.third) and box (P.fastT.box): quicker decisions, earlier shots'},
  gk1:{on:false,domain:'decision',desc:'no field defender between holder and keeper: sprint (needs sprint) to P.gk1.stop m from goal, then shoot at once'},
  gkfix:{on:false,domain:'decision',desc:'keeper far (>P.gkfix.far m) from his goal line when a ball heads for goal: drop back to P.gkfix.stand m from the line on the ball path instead of freezing in place and sliding sideways to the goal-line crossing point'},
