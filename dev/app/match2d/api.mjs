@@ -1,7 +1,7 @@
 // LEGEND 2D 경기 — 엔진(engine/) 위에 얹는 얇은 계층.
 // 선수 만들기(포메이션·역할·능력치), 전반/후반 진행, 이벤트 → 기록 집계, 지침 반영을 맡는다.
 import './shim.mjs';
-import { TakeOnStats } from './takeon-stats.mjs';
+import { TakeOnStats } from './takeon-stats.mjs?v=strict1228';
 import { Match48 } from './engine/match48.mjs';
 import { player } from './engine/engine.mjs';
 import { lineup } from './engine/tactics.mjs';

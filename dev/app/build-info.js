@@ -1,1 +1,1 @@
-window.LEGEND_BUILD='2026-12-28 19:36 · stats1228';
+window.LEGEND_BUILD='2026-12-28 · strict1228';

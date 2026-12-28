@@ -1,16 +1,20 @@
 import assert from 'node:assert/strict';
 import { Match2D, newStats } from '../app/match2d/api.mjs';
 import { TakeOnStats } from '../app/match2d/takeon-stats.mjs';
-const a={id:'a',team:0,x:0,y:0,target:{task:'carry',x:8,y:0}},d={id:'d',team:1,x:2,y:0};
+const a={id:'a',team:0,x:0,y:0,target:{task:'carry',x:8,y:0}},d={id:'d',team:1,x:1,y:0};
 const g={m:{t:0,p:[a,d],owner:a},byId:{a,d},stats:{a:newStats(),d:newStats()}};
 let t=new TakeOnStats(g);
-t.before(a); t.before(a); assert.equal(g.stats.a.dribbles,1);
-a.x=3.2;t.after(a,[]);assert.equal(g.stats.a.dribbleSuccess,1);
-t.before(a);assert.equal(g.stats.a.dribbles,1);
-t.reset();a.x=0;t.before(a);g.m.owner=d;t.after(a,[]);
+function step(x,events=[],owner=a){t.before(a);a.x=x;g.m.t+=.05;g.m.owner=owner;t.after(a,events);}
+step(.1);assert.equal(g.stats.a.dribbles,0,'nearby defender alone is not a take-on');
+step(.2,[{type:'tackleFail',by:'d',from:'a'}]);assert.equal(g.stats.a.dribbles,1);
+step(3);assert.equal(g.stats.a.dribbleSuccess,1);
+a.x=.1;step(.2,[{type:'tackleFail',by:'d',from:'a'}]);assert.equal(g.stats.a.dribbles,1,'same defender in same possession');
+t.reset();a.x=0;g.m.owner=a;step(.1,[{type:'poke',by:'d',from:'a'}],d);
 assert.equal(g.stats.a.dribbleFailed,1);assert.equal(g.stats.a.dribbleLost,1);assert.equal(g.stats.a.possessionLost,1);
-t.reset();a.x=0;g.m.owner=a;t.before(a);g.m.owner=null;t.after(a,[{type:'foul',on:'a'}]);assert.equal(g.stats.a.dribbleFouled,1);
-t.reset();a.x=0;d.x=20;g.m.owner=a;t.before(a);assert.equal(g.stats.a.dribbles,3);
+// Quick rebound cannot reset the duel.
+g.m.owner=a;a.x=0;step(.1,[{type:'tackleFail',by:'d',from:'a'}]);assert.equal(g.stats.a.dribbles,2);
+t.reset();a.x=0;g.m.owner=a;step(.1,[{type:'foul',by:'d',on:'a'}],null);assert.equal(g.stats.a.dribbleFouled,1);
+t.reset();a.x=0;a.target={task:'carry',x:0,y:5};step(.01,[{type:'tackleFail',by:'d',from:'a'}]);assert.equal(g.stats.a.dribbles,3,'sideways excluded');
 const keys='speed accel agility stamina strength balance jump passing longPass firstTouch dribbling technique finishing longShots heading crossing weakFoot tackling interception marking pressing judgment vision composure positioning offBall determination reaction leadership patience anticipation creativity'.split(' ');
 const cfg={seed:19,teams:[0,1].map(side=>({name:'Team '+side,formation:'433',players:Array.from({length:11},(_,i)=>({id:side+'-'+i,name:'Player '+i,hero:side===0&&i===8,attrs:Object.fromEntries(keys.map(k=>[k,75]))}))}))};
 function run(observe) {
