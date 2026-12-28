@@ -68,7 +68,28 @@ def _season(f):
     return f['id'].split(':', 1)[0]
 
 
-def _add(f, pid, club, apps=1, mins=90, goals=0, assists=0, drib=0, rating=0.0):
+DETAIL_KEYS = ('dribbles', 'dribble_success', 'dribble_failed', 'dribble_fouled', 'dribble_lost', 'possession_lost')
+
+
+def _dribble_detail(row, stats):
+    # Keep the original seven array positions intact. No historical estimates.
+    measured = {k: stats[k] for k in DETAIL_KEYS if k in stats}
+    if not measured:
+        return
+    if len(row) == 7:
+        row.append({})
+    for k, v in measured.items():
+        row[7][k] = row[7].get(k, 0) + v
+    row[7]['measured_apps'] = row[7].get('measured_apps', 0) + 1
+
+
+def drill_view(row):
+    detail = row[7] if len(row) > 7 else {}
+    a, ok = detail.get('dribbles'), detail.get('dribble_success')
+    return {**detail, 'dribble_pct': round(100 * ok / a, 1) if a and ok is not None else None}
+
+
+def _add(f, pid, club, apps=1, mins=90, goals=0, assists=0, drib=0, rating=0.0, stats=None):
     seasons = state(ctx['d'])['seasons']
     comp_rows = seasons.setdefault(_season(f), {}).setdefault(f['competition'], {})
     row = comp_rows.get(pid)
@@ -83,6 +104,7 @@ def _add(f, pid, club, apps=1, mins=90, goals=0, assists=0, drib=0, rating=0.0):
     if f.get('tier')==2 and f['competition'] not in ('A','WORLD','OLYMPIC'):
         recent=state(ctx['d']).setdefault('national_recent',{}).setdefault(pid,[]);recent.append(round(rating,2));del recent[:-20]
     row[CLUB] = club
+    if stats is not None: _dribble_detail(row, stats)
 
 
 def _detail(f,pid,club,started,clean):
@@ -109,7 +131,7 @@ def _record_engine(f, side_clubs, sides, players):
                 save(ctx['d'],pid,f['date'],condition(ctx['d'],pid,p.a,f['date'])-loss(mins,p.a.get('stamina',50),activity(st,mins)))
             _detail(f,pid,club,st.get('starts'),st.get('clean_sheets'))
             _add(f, pid, club, st.get('appearances', 1), st.get('minutes', 90), st.get('goals', 0), st.get('assists', 0),
-                 st.get('dribble_success', 0), st.get('rating_sum', 0))
+                 st.get('dribble_success', 0), st.get('rating_sum', 0), stats=st)
 
 
 def record_lifecycle(f,lc):
@@ -121,7 +143,7 @@ def record_lifecycle(f,lc):
         st=p.stats
         if pid and st.get('appearances'):
             _detail(f,pid,r.club,started,st.get('clean_sheets'))
-            _add(f,pid,r.club,1,st.get('minutes',0),st.get('goals',0),st.get('assists',0),st.get('dribble_success',0),st.get('rating_sum',0))
+            _add(f,pid,r.club,1,st.get('minutes',0),st.get('goals',0),st.get('assists',0),st.get('dribble_success',0),st.get('rating_sum',0),stats=st)
 
 def _capture(*args, **kwargs):
     if ctx.get('hero_fam') is not None and 'familiarity' not in kwargs:
@@ -356,6 +378,7 @@ def sync_hero(d, hero_id, history):
         r[DRIB] += st.get('dribble_success', 0)
         r[RATING] += int(round((st.get('rating_sum') or 0) * 10))
         r[CLUB] = m.get('club') or r[CLUB]
+        _dribble_detail(r, st)
 
 
 # ---------------------------------------------------------------- views
@@ -371,12 +394,14 @@ def career(d, pid):
                 continue
             from national_team import category
             cat=category(dict(competition=code,tier=2 if code!='_all' else None))
-            t = by_club.setdefault((r[CLUB],cat), [0] * 6)
+            t = by_club.setdefault((r[CLUB],cat), [0] * 6 + [r[CLUB], {}])
             for i in range(6):
                 t[i] += r[i]
+            if len(r) > 7:
+                for k, v in r[7].items(): t[7][k] = t[7].get(k, 0) + v
         for (club,cat), t in by_club.items():
             out.append(dict(season=int(key), club=club, category=cat, apps=t[APPS], minutes=t[MINS], goals=t[GOALS], assists=t[ASSISTS],
-                            dribbles=t[DRIB], rating=round(t[RATING] / 10 / t[APPS], 2) if t[APPS] else None))
+                            dribbles=t[DRIB], dribble_detail=drill_view(t), rating=round(t[RATING] / 10 / t[APPS], 2) if t[APPS] else None))
     return out
 
 

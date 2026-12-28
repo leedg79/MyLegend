@@ -12,7 +12,7 @@
  const fmt = m => Math.floor(m) + '′';
 
  window.legendMatch2D = payload => new Promise((resolve, reject) => {
-  const worker = new Worker('app/match2d/worker.mjs?v=m2d28', { type: 'module' });
+  const worker = new Worker('app/match2d/worker.mjs?v=stats1228', { type: 'module' });
   const S = {
    frames: [], t0: null, playT: 0, speed: 1, mode: 'all', paused: true, ended: false, summary: null,
    people: [], ev: [], log: [], snaps: [], emitted: 0, h2t: null, instr: { shot: 3, dribble: 3, passRisk: 3, cross: 3, tackle: 3, press: 3 },
@@ -444,13 +444,13 @@
    const lg = S.log.filter(l => inPeriod(l.t) && l.t <= S.playT && teamOf(l.id ?? l.from) === T);
    if (S.tab === 'stats') {
     const sn = snapNow(), sum = k => [0, 1].map(t => sn.teams[t]?.[k] ?? 0);
-    const rows = [['슈팅', 'shots'], ['유효슈팅', 'shotsOn'], ['패스', 'passes'], ['패스 성공', 'passesOk'], ['태클', 'tackles'], ['파울', 'fouls'], ['골', 'goals']].map(([l, k]) => { const v = sum(k), tot = Math.max(1, v[0] + v[1]); return `<div class="m2d-row"><b>${v[0]}</b><div class="m2d-bar"><i style="width:${100 * v[0] / tot}%"></i></div><span>${l}</span><div class="m2d-bar r"><i style="width:${100 * v[1] / tot}%"></i></div><b>${v[1]}</b></div>`; }).join('');
+    const rows = [['슈팅', 'shots'], ['유효슈팅', 'shotsOn'], ['패스', 'passes'], ['패스 성공', 'passesOk'], ['드리블 시도','dribbles'], ['드리블 성공','dribbleSuccess'], ['드리블 실패','dribbleFailed'], ['돌파 중 피파울','dribbleFouled'], ['태클 성공', 'tackles'], ['태클 실패','tackleFails'], ['파울', 'fouls'], ['골', 'goals']].map(([l, k]) => { const v = sum(k), tot = Math.max(1, v[0] + v[1]); return `<div class="m2d-row"><b>${v[0]}</b><div class="m2d-bar"><i style="width:${100 * v[0] / tot}%"></i></div><span>${l}</span><div class="m2d-bar r"><i style="width:${100 * v[1] / tot}%"></i></div><b>${v[1]}</b></div>`; }).join('');
     body = `<div class="m2d-stats">${rows}</div>`;
    } else if (S.tab === 'players') {
     const sn = snapNow(), occ = sn.occ.filter(o => o.side === T).sort((x, y) => x.idx - y.idx || x.from - y.from);
     const row = o => { const s = o.stats ?? {}, cur = !!o.cur, pm = peopleMeta.find(p => p.id === o.slot); const mm = cur ? '' : ` <small>${Math.round(o.from)}′–${Math.round(o.to)}′</small>`; const nm = cur && pm ? pm.call : o.call;
-     return `<tr class="${o.person === 'hero' ? 'is-hero' : ''}${cur ? '' : ' gone'}"><td>${esc(nm)}${mm}</td><td>${s.goals ?? 0}</td><td>${s.assists ?? 0}</td><td>${s.shots ?? 0}</td><td>${s.shotsOn ?? 0}</td><td>${s.passes ?? 0}</td><td>${s.passes ? Math.round(100 * s.passesOk / s.passes) : '—'}</td><td>${s.keyPasses ?? 0}</td><td>${s.tackles ?? 0}</td><td>${s.interceptions ?? 0}</td><td>${s.fouls ?? 0}</td><td>${Math.round(s.distance ?? 0)}</td></tr>`; };
-    body = `<table class="m2d-tbl"><tr><th>선수</th><th>골</th><th>도움</th><th>슈팅</th><th>유효</th><th>패스</th><th>성공%</th><th>키패스</th><th>태클</th><th>인터셉트</th><th>파울</th><th>이동(m)</th></tr>${occ.map(row).join('')}</table>`;
+     return `<tr class="${o.person === 'hero' ? 'is-hero' : ''}${cur ? '' : ' gone'}"><td>${esc(nm)}${mm}</td><td>${s.goals ?? 0}</td><td>${s.assists ?? 0}</td><td>${s.shots ?? 0}</td><td>${s.shotsOn ?? 0}</td><td>${s.passes ?? 0}</td><td>${s.passes ? Math.round(100 * s.passesOk / s.passes) : '—'}</td><td>${s.keyPasses ?? 0}</td><td>${s.dribbleSuccess ?? 0}/${s.dribbles ?? 0}</td><td>${s.dribbleFailed ?? 0}</td><td>${s.dribbles ? Math.round(100*s.dribbleSuccess/s.dribbles)+'%' : '—'}</td><td>${s.tackles ?? 0}/${(s.tackles ?? 0)+(s.tackleFails ?? 0)}</td><td>${s.interceptions ?? 0}</td><td>${s.fouls ?? 0}</td><td>${Math.round(s.distance ?? 0)}</td></tr>`; };
+    body = `<table class="m2d-tbl"><tr><th>선수</th><th>골</th><th>도움</th><th>슈팅</th><th>유효</th><th>패스</th><th>성공%</th><th>키패스</th><th>돌파 성공/시도</th><th>실패</th><th>성공률</th><th>태클 성공/시도</th><th>인터셉트</th><th>파울</th><th>이동(m)</th></tr>${occ.map(row).join('')}</table>`;
    } else if (S.tab === 'avg' || S.tab === 'net') {
     const pos = avgPos(T, inPeriod), by = {}; pos.forEach(o => by[o.p] = o);
     let lines = '';
@@ -520,8 +520,8 @@
    const sm = S.summary, f = $('.m2d-final'); f.classList.remove('hidden');
    const t = sm.teams, hero = { call: peopleMeta.find(p => p.hero)?.call ?? payload.teams[0].players[heroSlot].callName }, hs = (sm.occupants.find(o => o.person === 'hero') ?? {}).stats ?? {};
    f.innerHTML = `<h2>경기 종료</h2><div class="m2d-fs">${esc(team(0).name)} <b>${sm.score[0]} : ${sm.score[1]}</b> ${esc(team(1).name)}</div>
-    <div class="m2d-fgrid"><div><h4>팀 기록</h4><p>슈팅 ${t[0].shots} : ${t[1].shots}</p><p>유효슈팅 ${t[0].shotsOn} : ${t[1].shotsOn}</p><p>패스 ${t[0].passes} : ${t[1].passes}</p><p>점유 ${Math.round(100 * t[0].poss / Math.max(1, t[0].poss + t[1].poss))}% : ${Math.round(100 * t[1].poss / Math.max(1, t[0].poss + t[1].poss))}%</p></div>
-    <div><h4>${esc(hero.call)}</h4><p>골 ${hs.goals ?? 0} · 도움 ${hs.assists ?? 0}</p><p>슈팅 ${hs.shots ?? 0} (유효 ${hs.shotsOn ?? 0})</p><p>패스 ${hs.passesOk ?? 0}/${hs.passes ?? 0} · 키패스 ${hs.keyPasses ?? 0}</p><p>태클 ${hs.tackles ?? 0} · 이동 ${Math.round((hs.distance ?? 0) / 100) / 10}km</p></div></div>
+    <div class="m2d-fgrid"><div><h4>팀 기록</h4><p>슈팅 ${t[0].shots} : ${t[1].shots}</p><p>유효슈팅 ${t[0].shotsOn} : ${t[1].shotsOn}</p><p>패스 ${t[0].passes} : ${t[1].passes}</p><p>드리블 성공 ${t[0].dribbleSuccess} : ${t[1].dribbleSuccess}</p><p>점유 ${Math.round(100 * t[0].poss / Math.max(1, t[0].poss + t[1].poss))}% : ${Math.round(100 * t[1].poss / Math.max(1, t[0].poss + t[1].poss))}%</p></div>
+    <div><h4>${esc(hero.call)}</h4><p>골 ${hs.goals ?? 0} · 도움 ${hs.assists ?? 0}</p><p>슈팅 ${hs.shots ?? 0} (유효 ${hs.shotsOn ?? 0})</p><p>패스 ${hs.passesOk ?? 0}/${hs.passes ?? 0} · 키패스 ${hs.keyPasses ?? 0}</p><p>드리블 ${hs.dribbleSuccess ?? 0}/${hs.dribbles ?? 0} · 실패 ${hs.dribbleFailed ?? 0} · 피파울 ${hs.dribbleFouled ?? 0}</p><p>태클 ${hs.tackles ?? 0} · 이동 ${Math.round((hs.distance ?? 0) / 100) / 10}km</p></div></div>
     <button data-an2>경기 분석</button> <button data-next>다음으로</button>`;
    f.querySelector('[data-next]').onclick = () => { const out = { score: sm.score, stats: sm.stats, occupants: sm.occupants.map(o => ({ side: o.side, idx: o.idx, person: o.person, from: o.from, to: o.to, stats: o.stats })), teams: sm.teams, timeline: sm.timeline.filter(e => e.type === 'goal') }; cleanup(); resolve(out); };
    f.querySelector('[data-an2]').onclick = () => { f.classList.add('hidden'); openAnalysis(); };

@@ -4,7 +4,7 @@
 // 선수 DB(world_real.sqlite)는 공개 저장소에 없고, 사용자가 기기에서 불러온 파일(legend-db / worlddb)을 쓴다.
 import { loadPyodide } from '../vendor/pyodide/pyodide.mjs';
 import { idb, idbAll } from './idb.mjs?v=career1220a';
-import {nextDialogue,clearDialogueCache,workScript} from './dialogue-store.mjs?v=ui1228';
+import {nextDialogue,clearDialogueCache,workScript} from './dialogue-store.mjs?v=stats1228';
 
 const SLOT_COUNT = 10;
 const slotKey = n => 'slot-' + n;
@@ -130,6 +130,9 @@ async function boot() {
   const matchEngine = await fetch('engine/possession_engine.py?v=' + encodeURIComponent(ver));
   if (!matchEngine.ok) throw new Error('경기 엔진을 불러오지 못했습니다');
   py.FS.writeFile('/app/v44/engine/engine.py', new Uint8Array(await matchEngine.arrayBuffer()));
+  const perf = await fetch('engine/match_performance.py?v=' + encodeURIComponent(ver));
+  if (!perf.ok) throw new Error('경기 통계 모듈을 불러오지 못했습니다');
+  py.FS.writeFile('/app/v44/engine/performance.py', new Uint8Array(await perf.arrayBuffer()));
   progress('선수 DB 확인 중…');
   const world = await waitForWorldDb();
   progress('엔진 설치 중…');

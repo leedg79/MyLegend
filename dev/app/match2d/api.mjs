@@ -1,6 +1,7 @@
 // LEGEND 2D 경기 — 엔진(engine/) 위에 얹는 얇은 계층.
 // 선수 만들기(포메이션·역할·능력치), 전반/후반 진행, 이벤트 → 기록 집계, 지침 반영을 맡는다.
 import './shim.mjs';
+import { TakeOnStats } from './takeon-stats.mjs';
 import { Match48 } from './engine/match48.mjs';
 import { player } from './engine/engine.mjs';
 import { lineup } from './engine/tactics.mjs';
@@ -73,6 +74,7 @@ export class Match2D {
     this.halfStart = 0;
     this.stats = {};
     for (const z of all) this.stats[z.id] = newStats();
+    this.takeOns = new TakeOnStats(this);
     this.timeline = [];       // 중요 사건(골, 슈팅, 카드 …)
     this.log = [];            // 분석용 이벤트(패스·슈팅·태클)
     this.pendingPass = null;
@@ -137,8 +139,10 @@ export class Match2D {
   step() {
     if (this.ended) return false;
     const m = this.m;
-    const n = m.events.length;
+    const n = m.events.length, prior = m.owner;
+    this.takeOns.before(prior);
     m.step();
+    this.takeOns.after(prior, m.events.slice(n));
     { const o = m.ball.owner != null ? this.byId[m.ball.owner] : null; if (o) this.poss[o.team] += DT; }
     this._collect(m.events.slice(n));
     if (this._cursor++ % 20 === 0) for (const z of this.p) {   // 이동 거리(초당 1회 표본)
@@ -161,6 +165,9 @@ export class Match2D {
   substitute(slotId, b) {
     const z = this.byId[slotId], oc = this.occ.find(o => o.slot === slotId && o.to == null);
     const min = Math.min(90, this.minute);
+    if (this.takeOns.active?.id === slotId) this.takeOns.reset();
+    if (this.pendingPass?.from === slotId) this.pendingPass = null;
+    if (this.takeOns.loose?.id === slotId) this.takeOns.loose = null;
     oc.to = min; oc.stats = this.stats[slotId]; oc.dist = this._dist[slotId];
     this.archive.push(oc);
     this.stats[slotId] = newStats(); this._dist[slotId] = 0;
@@ -173,7 +180,7 @@ export class Match2D {
 
   // 분석 화면용: 지금까지의 누적 기록(시간 동기화에 쓰는 스냅샷)
   snapshot() {
-    const K = ['goals', 'assists', 'shots', 'shotsOn', 'passes', 'passesOk', 'keyPasses', 'tackles', 'interceptions', 'fouls', 'yellows', 'reds', 'saves'];
+    const K = ['goals', 'assists', 'shots', 'shotsOn', 'passes', 'passesOk', 'keyPasses', 'tackles', 'tackleFails', 'interceptions', 'fouls', 'yellows', 'reds', 'saves', 'dribbles', 'dribbleSuccess', 'dribbleFailed', 'dribbleFouled', 'dribbleLost', 'possessionLost', 'clearances', 'fouled', 'xg', 'xa', 'corners'];
     const sm = this.summary(), stats = {};
     for (const [id, st] of Object.entries(sm.stats)) { const o = {}; for (const k of K) o[k] = st[k] ?? 0; o.distance = st.distance ?? 0; stats[id] = o; }
     const sig = this.archive.length + ':' + this.occ.length;
@@ -206,6 +213,9 @@ export class Match2D {
   // 교체 없이 그라운드를 떠난다(퇴장, 교체 불가 부상). 엔진 선수 목록에서 빼면 남은 10명으로 경기가 이어진다.
   _leave(z, min, why) {
     const oc = this.occ.find(o => o.slot === z.id && o.to == null);
+    if (this.takeOns.active?.id === z.id) this.takeOns.reset();
+    if (this.pendingPass?.from === z.id) this.pendingPass = null;
+    if (this.takeOns.loose?.id === z.id) this.takeOns.loose = null;
     oc.to = Math.min(90, this.minute); oc.stats = this.stats[z.id]; oc.dist = this._dist[z.id];
     this.archive.push(oc);
     z.out = true; this.men[z.team]--;
@@ -233,6 +243,8 @@ export class Match2D {
   }
 
   _endHalf() {
+    this.takeOns.reset();
+    this.pendingPass = null;
     const m = this.m;
     if (this.half === 1) {
       this.timeline.push({ type: 'halftime', minute: 45, t: +m.t.toFixed(1), score: [...m.score] });
@@ -276,7 +288,7 @@ export class Match2D {
               this._passResult(pp, true, z);
             } else { this.stats[z.id].interceptions++; this._passResult(pp, false); }
             this.pendingPass = null;
-          }
+          } else if (pp) this.pendingPass = null;
           break;
         }
         case 'shot': {
@@ -288,6 +300,8 @@ export class Match2D {
           this._shot.assist = lp && lp.to === z.id && e.t - lp.t < 8 ? lp.from : null;
           if (this._shot.assist) this.stats[lp.from].keyPasses++;
           this._shotLog = { k: 'shot', t: e.t, m: min, id: z.id, x: z.x, y: z.y, team: z.team, on: false, xg: xgOf(z.x, z.y, z.team) };
+          S.xg += this._shotLog.xg;
+          if (this._shot.assist) this.stats[this._shot.assist].xa += this._shotLog.xg;
           this.log.push(this._shotLog);
           this._shotTl = { type: 'shot', minute: min, id: z.id, team: z.team, onTarget: false };
           this.timeline.push(this._shotTl);
@@ -314,6 +328,7 @@ export class Match2D {
           break;
         }
         case 'out': {
+          if (this.pendingPass) { this._passResult(this.pendingPass, false); this.pendingPass = null; }
           const sl = this._shotLog; if (sl && !sl.res && e.t - sl.t < 8) sl.res = 'miss';
           break;
         }
@@ -323,23 +338,25 @@ export class Match2D {
           const lr = this._lastRs;
           if (lr && lr.kind === k && Math.abs(lr.t - m.t) < 1.5) break;
           this._lastRs = { kind: k, t: m.t };
+          if (k === 'corner' && S) S.corners++;
           this.timeline.push({ type: 'restart', kind: k, minute: min, id: z.id, team: z.team });
           break;
         }
-        case 'footHit': case 'slideStart': if (S && e.type === 'footHit') S.tackles++; break;
+        case 'poke': if (S) S.tackles++; break;
         case 'tackleFail': if (S) S.tackleFails++; break;
-        case 'footMiss': case 'slideMiss': if (S) S.tackleFails++; break;
+        case 'footMiss': case 'slideMiss': break;
         case 'foul': {
           if (S) S.fouls++;
           this.timeline.push({ type: 'foul', minute: min, id: z?.id, team: z?.team });
           if (z && !z.out) this._discipline(z, e, min);
           const v = e.on ? this.byId[e.on] : null;
+          if (v) this.stats[v.id].fouled++;
           if (v && !v.out && this._rand() < INJ_FOUL) this._injure(v, min);
           break;
         }
         case 'clear': if (S) S.clearances++; break;
         case 'badTouch': if (S) S.badTouches++; break;
-        case 'header': if (S && !e.def === false) S.headers++; break;
+        case 'header': if (S && !e.def) S.headers++; break;
         default: break;
       }
     }
@@ -348,6 +365,7 @@ export class Match2D {
 
   _passResult(pp, ok, rz) {
     if (ok) this.stats[pp.from].passesOk++;
+    else this.stats[pp.from].possessionLost++;
     const l = this.log.findLast(x => x.k === 'pass' && x.from === pp.from && x.t === pp.t);
     if (l) { l.ok = ok; if (ok && rz) { l.to = rz.id; l.tx = rz.x; l.ty = rz.y; } }
   }
@@ -374,9 +392,9 @@ export class Match2D {
     // 팀 합계는 교체로 나간 선수까지 포함한다
     for (const o of occupants) {
       const T = out.teams[o.side], s = o.stats ?? {};
-      for (const k of ['shots', 'shotsOn', 'passes', 'passesOk', 'tackles', 'tackleFails', 'fouls', 'goals', 'saves']) T[k] = (T[k] ?? 0) + (s[k] ?? 0);
+      for (const k of ['shots', 'shotsOn', 'passes', 'passesOk', 'tackles', 'tackleFails', 'fouls', 'goals', 'saves', 'dribbles', 'dribbleSuccess', 'dribbleFailed', 'dribbleFouled', 'dribbleLost', 'possessionLost', 'fouled', 'clearances', 'xg', 'xa', 'corners', 'keyPasses', 'interceptions']) T[k] = (T[k] ?? 0) + (s[k] ?? 0);
     }
-    for (const T of out.teams) for (const k of ['shots', 'shotsOn', 'passes', 'passesOk', 'tackles', 'tackleFails', 'fouls', 'goals', 'saves']) T[k] ??= 0;
+    for (const T of out.teams) for (const k of ['shots', 'shotsOn', 'passes', 'passesOk', 'tackles', 'tackleFails', 'fouls', 'goals', 'saves', 'dribbles', 'dribbleSuccess', 'dribbleFailed', 'dribbleFouled', 'dribbleLost', 'possessionLost', 'fouled', 'clearances', 'xg', 'xa', 'corners', 'keyPasses', 'interceptions']) T[k] ??= 0;
     out.men = [...this.men]; if (this.heroOut) out.heroOut = this.heroOut; if (this.heroInjury) out.heroInjury = this.heroInjury;
     out.teams[0].preset = this.preset[0].name; out.teams[1].preset = this.preset[1].name;
     out.teams[0].poss = Math.round(this.poss[0]); out.teams[1].poss = Math.round(this.poss[1]);
@@ -385,7 +403,7 @@ export class Match2D {
 }
 
 export function newStats() {
-  return { passes: 0, passesOk: 0, keyPasses: 0, touches: 0, shots: 0, shotsOn: 0, goals: 0, assists: 0, ownGoals: 0, tackles: 0, tackleFails: 0, interceptions: 0, fouls: 0, yellows: 0, reds: 0, clearances: 0, saves: 0, badTouches: 0, headers: 0 };
+  return { passes: 0, passesOk: 0, keyPasses: 0, touches: 0, shots: 0, shotsOn: 0, goals: 0, assists: 0, ownGoals: 0, tackles: 0, tackleFails: 0, interceptions: 0, fouls: 0, yellows: 0, reds: 0, clearances: 0, saves: 0, badTouches: 0, headers: 0, dribbles: 0, dribbleSuccess: 0, dribbleFailed: 0, dribbleFouled: 0, dribbleLost: 0, possessionLost: 0, fouled: 0, xg: 0, xa: 0, corners: 0 };
 }
 
 // 슈팅 위치로 본 대략의 기대득점(분석 화면 표시용 근사식)

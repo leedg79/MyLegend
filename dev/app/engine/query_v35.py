@@ -149,13 +149,16 @@ def hero_matches(d, season=None, competition=None):
                          competition=r.get('competition'), club=r.get('club'), tier=TIER_KO[r.get('tier', 0)],
                          opponent=r.get('opponent'), score=r.get('score'), minutes=r.get('minutes', 0),
                          goals=st.get('goals', 0), assists=st.get('assists', 0), shots=st.get('shots'), passes=st.get('passes'),
-                         completed=st.get('completed'), key_pass=st.get('key_pass'), dribbles=st.get('dribbles'),
+                         completed=st.get('completed'), key_pass=st.get('key_pass'), dribbles=st.get('dribbles'), dribble_success=st.get('dribble_success'),
+                         dribble_failed=st.get('dribble_failed'), dribble_fouled=st.get('dribble_fouled'), dribble_lost=st.get('dribble_lost'),
                          tackles=st.get('tackles'), interceptions=st.get('interceptions'), rating=st.get('rating_sum')))
     mins = sum(r['minutes'] for r in rows)
-    tot = {k: sum((r[k] or 0) for r in rows) for k in ('goals', 'assists', 'shots', 'dribbles', 'tackles', 'interceptions', 'key_pass')}
+    tot = {k: sum((r[k] or 0) for r in rows) for k in ('goals', 'assists', 'shots', 'dribbles', 'dribble_success', 'dribble_failed', 'dribble_fouled', 'dribble_lost', 'tackles', 'interceptions', 'key_pass')}
+    for k in ('dribbles','dribble_success','dribble_failed','dribble_fouled','dribble_lost'):
+        if not any(r.get(k) is not None for r in rows): tot[k] = None
     totals = dict(apps=len(rows), minutes=mins, **tot,
                   rating=round(mean(r['rating'] for r in rows if r['rating'] is not None), 2) if any(r['rating'] is not None for r in rows) else None,
-                  per90={k: _per90(v, mins) for k, v in tot.items()})
+                  per90={k: _per90(v, mins) if v is not None else None for k, v in tot.items()})
     seasons = sorted({str(r.get('season')) for r in c.history or []})
     comps = sorted({r.get('competition') for r in c.history or [] if r.get('competition')})
     return dict(rows=list(reversed(rows)), totals=totals, filters=dict(seasons=seasons, competitions=comps))

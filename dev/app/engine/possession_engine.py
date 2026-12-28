@@ -71,7 +71,7 @@ def simulate(seed=1, mode='auto', quality=(72,72), style=('balanced','balanced')
             label=names.get(record[1].id) if record else names.get(a.slot)
             return dict(slot=a.slot, id=record[1].id if record else None, hero=is_hero,name=label)
         entry=dict(minute=min(90,round(t/60,3)),side=actor.team,actor=identity(actor),target=identity(recipient),action=action,outcome=outcome,zone=z,lane=l,score=[a['goals'] for a in totals],**extra)
-        entry['team_stats']=[{k:a[k] for k in ('possession_seconds','shots','on_target','passes','completed','tackles','fouls','corners')} for a in totals]
+        entry['team_stats']=[{k:a[k] for k in ('possession_seconds','shots','on_target','passes','completed','tackles','fouls','corners','dribbles','dribble_success','dribble_failed','dribble_fouled')} for a in totals]
         live_events.append(entry)
     threat = [[0,0] for _ in range(90)]
     xg_events = []
@@ -296,13 +296,13 @@ def simulate(seed=1, mode='auto', quality=(72,72), style=('balanced','balanced')
                 if rng.random()<min(.97,pr*boost):
                     if transition_dribble:event(p,'counter_progress_success')
                     event(p,'dribble_success');event(p,'ground_wins');zone=nz;lane=nl;last=None
-                elif attempt and rng.random()<.13:event(d,'fouls');event(p,'fouled')
+                elif attempt and rng.random()<.13:event(d,'fouls');event(p,'fouled');event(p,'dribble_fouled')
                 elif rng.random()<(.85 if attempt else .65):
-                    event(d,'ground_wins')
+                    event(p,'dribble_failed');event(p,'dribble_lost');event(d,'ground_wins')
                     if attempt:event(d,'tackle_success')
                     else:event(d,'duel_wins')
                     turnover(d,z,l)
-                else:event(d,'delays')
+                else:event(d,'delays');event(p,'dribble_failed')
         else:
             event(p,'shots'); xg=(B['corner_xg'] if setpiece else B['xg'][z]*(1 if l==1 else .65)*(1-.52*press));
             if not setpiece and st_covered[s][owner]:xg*=B['matched_striker_xg']

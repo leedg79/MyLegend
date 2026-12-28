@@ -180,7 +180,14 @@ def rating(s, result, clean, role):
     if s['passes'] >= 10:
         r += (s['passesOk'] / s['passes'] - .78) * 1.2
     r -= .15 * s['ownGoals'] + .03 * s['tackleFails'] + .04 * s['fouls'] + .2 * s['yellows'] + 1.3 * s['reds']
+    r += .04 * s.get('dribbleSuccess', 0) - .025 * s.get('possessionLost', 0)
     return round(max(4.5, min(9.8, r)), 2)
+
+
+STAT_MAP = dict(dribbles='dribbles', dribbleSuccess='dribble_success', dribbleFailed='dribble_failed',
+                dribbleFouled='dribble_fouled', dribbleLost='dribble_lost', possessionLost='possession_lost',
+                fouled='fouled', clearances='clearances', xg='xg', xa='xa', corners='corners',
+                keyPasses='key_pass', interceptions='interceptions')
 
 
 def convert(data, a20, formation):
@@ -202,9 +209,13 @@ def convert(data, a20, formation):
             clean = score[1 - side] == 0 and mins >= 60
             st = Counter(
                 appearances=1, minutes=mins, starts=int(o['from'] == 0), goals=s['goals'], assists=s['assists'], shots=s['shots'],
-                on_target=s['shotsOn'], passes=s['passes'], completed=s['passesOk'], key_passes=s['keyPasses'],
+                on_target=s['shotsOn'], passes=s['passes'], completed=s['passesOk'], key_pass=s['keyPasses'], key_passes=s['keyPasses'],
                 tackles=s['tackles'] + s['tackleFails'], tackle_success=s['tackles'], interceptions=s['interceptions'],
                 fouls=s['fouls'], yellow_cards=s['yellows'], red_cards=s['reds'], saves=s['saves'], distance=int(raw.get('distance', 0)), clean_sheets=int(clean))
+            # Old replay payloads lack these fields: preserve missing, not synthetic zeros.
+            for js, py in STAT_MAP.items():
+                if js in raw:
+                    st[py] = float(raw[js]) if js in ('xg','xa') else int(raw[js])
             st['rating_sum'] = rating(s, .35 * res, clean, roles[o['idx']])
             players[side].append(_P(side, o['idx'], a20.get(o['person'], {}), st))
             ids[side].append(o['person'])
@@ -214,8 +225,10 @@ def convert(data, a20, formation):
     for side in (0, 1):
         t = data.get('teams', [{}, {}])[side]
         c = Counter(goals=score[side], shots=int(t.get('shots', 0)), on_target=int(t.get('shotsOn', 0)),
-                    passes=int(t.get('passes', 0)), completed=int(t.get('passesOk', 0)), tackles=int(t.get('tackles', 0)),
-                    fouls=int(t.get('fouls', 0)), corners=0, possession_seconds=int(t.get('poss', 0)))
+                    passes=int(t.get('passes', 0)), completed=int(t.get('passesOk', 0)), tackles=int(t.get('tackles', 0))+int(t.get('tackleFails', 0)), tackle_success=int(t.get('tackles', 0)),
+                    fouls=int(t.get('fouls', 0)), possession_seconds=int(t.get('poss', 0)))
+        for js, py in STAT_MAP.items():
+            if js in t: c[py] = t[js]
         totals.append(c)
     return totals, players, ids
 

@@ -41,7 +41,7 @@
  function renderStats(p){
  const personal=(key)=>p.kind==='result'&&stats[key]==null&&stats.minutes!==0?'—':stats[key]||0;
  const t=p.team_stats||(p.kind==='briefing'?[{},{}]:null), num=(a,k)=>Number(a[k]||0), pct=(a,b)=>b?Math.round(100*a/b):0;
- const rows=[['점유율','possession_seconds'],['슈팅','shots'],['유효슈팅','on_target'],['패스','passes'],['패스 성공률','completed'],['코너킥','corners'],['태클','tackles'],['파울','fouls']];
+ const rows=[['점유율','possession_seconds'],['슈팅','shots'],['유효슈팅','on_target'],['패스','passes'],['패스 성공률','completed'],['코너킥','corners'],['드리블 시도','dribbles'],['드리블 성공','dribble_success'],['드리블 실패','dribble_failed'],['태클','tackles'],['파울','fouls']];
  get('.ml-teamstats').innerHTML='<h3>팀 경기기록</h3>'+(!t?'<small>기록 제공 없음</small>':rows.map(([label,k])=>{let a=num(t[0],k),b=num(t[1],k),suffix='';if(k==='possession_seconds'){const total=a+b;a=pct(a,total);b=total?100-a:0;suffix='%';}if(k==='completed'){a=pct(a,num(t[0],'passes'));b=pct(b,num(t[1],'passes'));suffix='%';}const share=a+b?a/(a+b):.5;return `<div class="ml-statrow"><div><b>${a}${suffix}</b><span>${label}</span><b>${b}${suffix}</b></div><i><em style="width:${share*100}%"></em></i></div>`;}).join(''));
  const threat=p.threat||[], events=p.xg_events||[], max=Math.max(1,...threat.flat());
  const bars=threat.map((v,i)=>v.map((n,j)=>`<rect x="${i*2}" y="${j?30:30-27*n/max}" width="1.6" height="${27*n/max}" fill="${j?'#cf8b85':'#91b9df'}"/>`).join('')).join('');
@@ -60,9 +60,9 @@
    return `<div class="ml-prev"><h2>경기 시작 · 프리뷰</h2>${meta}${teams}<div class="ml-prev-grid"><aside class="ml-prev-r">${rosterHtml(p,0)}</aside><div class="ml-prev-mid"><svg viewBox="0 0 105 68" preserveAspectRatio="xMidYMid meet">${pitchSvg(p)}</svg><p class="ml-prev-info"><b>${esc(p.formation||'')}</b> vs <b>${esc(p.opp_formation||'')}</b> · ${sel}</p><p class="ml-prev-ins">감독 지시: ${ins}</p></div><aside class="ml-prev-r">${rosterHtml(p,1)}</aside></div></div>`;
   }
   const st=p.stats||{},t=p.team_stats,r=p.report;
-  const teamLabels=[['슈팅','shots'],['유효슈팅','on_target'],['패스','passes'],['패스 성공','completed'],['코너킥','corners'],['태클','tackles'],['파울','fouls']];
+  const teamLabels=[['슈팅','shots'],['유효슈팅','on_target'],['패스','passes'],['패스 성공','completed'],['코너킥','corners'],['드리블 시도','dribbles'],['드리블 성공','dribble_success'],['드리블 실패','dribble_failed'],['태클','tackles'],['파울','fouls']];
   const teamRows=Array.isArray(t)?teamLabels.filter(([,k])=>t[0]?.[k]!=null&&t[1]?.[k]!=null).map(([label,k])=>row(label,t[0][k]+' : '+t[1][k])).join(''):'';
-  const personal=[['출전 시간','minutes'],['골','goals'],['도움','assists'],['슈팅','shots'],['유효슈팅','on_target'],['패스','passes'],['패스 성공','completed'],['드리블','dribbles'],['드리블 성공','dribble_success'],['태클','tackles'],['태클 성공','tackle_success'],['평점','rating_sum']].filter(([,k])=>st[k]!=null).map(([label,k])=>row(label,st[k])).join('');
+  const personal=[['출전 시간','minutes'],['골','goals'],['도움','assists'],['슈팅','shots'],['유효슈팅','on_target'],['패스','passes'],['패스 성공','completed'],['드리블','dribbles'],['드리블 성공','dribble_success'],['드리블 실패','dribble_failed'],['돌파 중 피파울','dribble_fouled'],['태클','tackles'],['태클 성공','tackle_success'],['평점','rating_sum']].filter(([,k])=>st[k]!=null).map(([label,k])=>row(label,st[k])).join('');
   const assessments=r?[['전술',r.tactics],['판단',r.judgment],['실행',r.execution],['종합',r.score]].filter(([,v])=>v!=null).map(([k,v])=>row(k,v)).join(''):'';
   return `<h2>경기 결과 리포트</h2>${meta}${teams}<div class="ml-report-columns"><section><h3>팀 기록</h3>${teamRows||'<p>팀 세부 기록 미수집</p>'}</section><section><h3>개인 기록</h3>${personal||'<p>기록 미수집</p>'}</section><section><h3>감독 평가</h3>${assessments||'<p>별도 평가 없음</p>'}</section></div>`;
  }

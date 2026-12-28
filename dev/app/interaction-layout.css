@@ -32,3 +32,26 @@
 .talk-unified .talk-footer .talk-choices button,.talk-unified .talk-footer .editorial-topics button{padding:4px 6px}
 .talk-unified .talk-message span{font-size:clamp(12px,1.6vw,14px)}
 .talk-unified .talk-portrait{max-width:none!important;max-height:100%!important;height:100%!important}
+
+/* C: centred portrait, right-hand choices, full-width dialogue. Phone layout stays unchanged. */
+.talk-unified.talk-meeting{
+  grid-template-columns:minmax(0,28fr) minmax(0,44fr) minmax(0,28fr);
+  grid-template-rows:minmax(0,66fr) minmax(0,34fr);
+}
+.talk-unified.talk-meeting figure{
+  grid-column:2;grid-row:1;width:100%;max-width:100%;height:100%;background:transparent;
+}
+.talk-unified.talk-meeting .talk-portrait{background:transparent!important;object-fit:contain!important;min-width:0}
+.talk-unified.talk-meeting .talk-transcript{grid-column:1/-1;grid-row:2}
+.talk-unified.talk-meeting .talk-footer{grid-column:3;grid-row:1;align-self:stretch;overflow-y:auto;overflow-x:hidden}
+.talk-unified.talk-meeting .talk-footer .talk-choices,.talk-unified.talk-meeting .talk-footer .editorial-topics{grid-template-columns:minmax(0,1fr)}
+.talk-unified.talk-meeting .talk-footer button{width:100%;min-height:36px!important;text-align:left;overflow-wrap:anywhere;padding:4px 6px}
+.talk-unified.talk-meeting .talk-message span{max-width:90%;box-sizing:border-box}
+.talk-unified.talk-meeting figcaption{background:#142233b8;border-radius:4px;padding:2px 6px;max-width:100%;overflow-wrap:anywhere;text-align:center}
+@media (orientation:portrait){
+ .talk-unified.talk-meeting{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,40fr) minmax(0,32fr) minmax(0,28fr)}
+ .talk-unified.talk-meeting figure{grid-column:1;grid-row:1}
+ .talk-unified.talk-meeting .talk-transcript{grid-column:1;grid-row:2}
+ .talk-unified.talk-meeting .talk-footer{grid-column:1;grid-row:3}
+ .talk-unified.talk-meeting .talk-footer .talk-choices,.talk-unified.talk-meeting .talk-footer .editorial-topics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
