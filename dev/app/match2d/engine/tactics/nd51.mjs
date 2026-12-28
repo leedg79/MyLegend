@@ -3,13 +3,13 @@
 import {P} from '../config.mjs';
 import {sOf} from '../core/settings.mjs';
 import {clamp,d,local,point,eta} from '../core/common35.mjs';
-import {ROLES} from '../../roles.mjs?v=m2d32';
+import {ROLES} from '../../roles.mjs?v=m2d33';
 const BUSY=['receive','looseRecover','restart','claim','turn','press','cover'];
 const free=p=>!p.air&&!p.slideState&&!BUSY.includes(p.target?.task)&&p.role!=='GK';
 const setL=(p,T,lx,ly,task,cap)=>{const q=local({x:lx,y:ly},T);p.target={x:clamp(q.x,.5,104.5),y:clamp(q.y,.5,67.5),task,speedCap:cap};};
 export function ndOverlay(m){
  const F=m.f48;if(F.ndk&&m.owner?.role==='GK')for(const z of m.p){if(z.role==='GK'||z.air||z.slideState)continue;z.target={x:z.home.x,y:z.home.y,task:'support',speedCap:z.vmax43??9};}
- const o0=m.owner,l0=m.p.find(z=>z.id===m.ball.last),att0=o0?o0.team:l0?l0.team:null;if(F.ndz&&att0!=null&&!m.restart)for(const T of [0,1])zoneHard(m,T,m.p.filter(z=>z.team===T&&z.role!=='GK'&&!z.air&&!z.slideState),T===att0);if(F.dmcap&&att0!=null&&!m.restart)for(const T of [0,1])dmCap(m,T,m.p.filter(z=>z.team===T&&z.role!=='GK'&&!z.air&&!z.slideState));if(F.fbret&&att0!=null&&!m.restart)for(const T of [0,1])if(T!==att0)fbReturn(m,T,m.p.filter(z=>z.team===T&&z.role!=='GK'&&!z.air&&!z.slideState));if(F.lanes&&att0!=null&&!m.restart)for(const T of [0,1])laneShift(m,T,m.p.filter(z=>z.team===T&&z.role!=='GK'&&!z.air&&!z.slideState),T===att0);if(m.t<(m.nd51At??0))return;m.nd51At=m.t+.25;
+ const o0=m.owner,l0=m.p.find(z=>z.id===m.ball.last),att0=o0?o0.team:l0?l0.team:null;if(F.sblock&&att0!=null&&!m.restart)for(const T of [0,1])if(att0!==T)shotBlock(m,T,m.p.filter(z=>z.team===T&&z.role!=='GK'&&!z.air&&!z.slideState));if(F.ndz&&att0!=null&&!m.restart)for(const T of [0,1])zoneHard(m,T,m.p.filter(z=>z.team===T&&z.role!=='GK'&&!z.air&&!z.slideState),T===att0);if(F.dmcap&&att0!=null&&!m.restart)for(const T of [0,1])dmCap(m,T,m.p.filter(z=>z.team===T&&z.role!=='GK'&&!z.air&&!z.slideState));if(F.fbret&&att0!=null&&!m.restart)for(const T of [0,1])if(T!==att0)fbReturn(m,T,m.p.filter(z=>z.team===T&&z.role!=='GK'&&!z.air&&!z.slideState));if(F.lanes&&att0!=null&&!m.restart)for(const T of [0,1])laneShift(m,T,m.p.filter(z=>z.team===T&&z.role!=='GK'&&!z.air&&!z.slideState),T===att0);if(m.t<(m.nd51At??0))return;m.nd51At=m.t+.25;
  const o=m.owner,b=m.ball,last=m.p.find(z=>z.id===b.last),att=o?o.team:last?last.team:null;if(att==null||m.restart)return;
  if(o){if(m.nd51Poss&&m.nd51Poss.team!==o.team)m.nd51Tr={team:m.nd51Poss.team,t0:m.t,lossX:local(m.nd51Poss.pos,m.nd51Poss.team).x};m.nd51Poss={team:o.team,pos:{x:o.x,y:o.y}};}
  for(const T of [0,1]){const own=m.p.filter(z=>z.team===T&&z.role!=='GK'&&!z.air&&!z.slideState);
@@ -50,6 +50,14 @@ function zoneHard(m,T,own,att){const Z=P.nd.zoneHard,W=68/5,b=local(m.ball,T),H=
   for(const ps of Object.values(grp)){if(ps.length<2)continue;const cy=p=>{const z=roleZone(p,local(p.target,T).x);return z?(z.y0+z.y1)/2:local(p.home,T).y;};ps.sort((a,c)=>cy(a)-cy(c));
    for(let i=0;i<ps.length-1;i++){const a=ps[i],c=ps[i+1],ay=local(a.target,T).y,cy=local(c.target,T).y;if(ay>cy-G){const mid=(ay+cy)/2;a.target={...a.target,...point(local(a.target,T).x,mid-G/2,T)};c.target={...c.target,...point(local(c.target,T).x,mid+G/2,T)};m.ndzO=(m.ndzO||0)+1;}}}}}
 
+
+// sblock: when the ball carrier is inside shooting range of our goal, one defender (CB/DM/FB/CM, the one who gets there fastest) stands 2-3 m in front of the ball on the ball-goal line to cut the shooting lane instead of dropping with the line.
+function shotBlock(m,T,own){const o=m.owner;if(!o||o.team===T||o.role==='GK')return;const S=P.sblock,g={x:T?105:0,y:34},gd=Math.hypot(o.x-g.x,o.y-g.y);if(gd>S.range||gd<S.min)return;
+ const dx=(g.x-o.x)/gd,dy=(g.y-o.y)/gd,q={x:o.x+dx*S.gap,y:o.y+dy*S.gap};
+ const pool=own.filter(z=>S.roles.includes(z.role)&&z.target&&!['receive','claim','restart','looseRecover'].includes(z.target.task));if(!pool.length)return;
+ const press=pool.find(z=>z.target.task==='press'&&Math.hypot(z.x-o.x,z.y-o.y)<S.gap+1.5);if(press)return;
+ let best=null,bt=1e9;for(const z of pool){const t=eta(z,q);if(t<bt){bt=t;best=z;}}if(!best||bt>S.maxEta)return;
+ best.target={x:q.x,y:q.y,task:'block',speedCap:best.vmax43??9};m.sbN=(m.sbN||0)+1;}
 
 // ---- ndl: centre-backs do not go further than halfway + 10 m (back pass: +5 more), 3-man line shares 35 m, 1st-3rd line at most 50 m
 function attackLine(m,T,own,o){const C=P.nd.cb,b=m.ball,bl=local(b,T),fwd=own.filter(p=>['ST','W','AM'].includes(p.role)),front=fwd.length?Math.max(...fwd.map(p=>local(p,T).x)):null;
