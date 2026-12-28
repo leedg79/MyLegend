@@ -1,0 +1,34 @@
+/* Single NPC, separate fixed transcript and response regions. */
+#modal:has(.talk-unified){width:min(97vw,1100px);max-width:97vw;height:96dvh;max-height:96dvh}
+.talk-cast.talk-unified{flex:1;min-height:0;display:grid;gap:6px;overflow:hidden;align-items:stretch;background-color:#142233;background-size:cover;background-position:center;border-radius:6px;padding:6px;box-sizing:border-box}
+.talk-unified.talk-call{grid-template-columns:minmax(0,30fr) minmax(0,70fr);grid-template-rows:minmax(0,1fr) minmax(0,42%)}
+.talk-unified.talk-meeting{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,52fr) minmax(0,23fr) minmax(0,25fr)}
+.talk-unified figure{grid-template-rows:minmax(0,1fr) auto!important;min-height:0;overflow:hidden;margin:0;gap:2px}
+.talk-call figure{grid-row:1/3;grid-column:1}
+.talk-meeting figure{grid-row:1;justify-self:center;width:min(45%,320px);height:100%;background:#13202f99;border-radius:6px}
+.talk-portrait{object-fit:contain!important;object-position:center!important}
+.talk-unified .talk-portrait{width:100%;height:100%;min-height:0;max-height:100%;border-color:transparent}
+.talk-unified .talk-transcript{min-height:0;overflow:auto;overscroll-behavior:contain;background:#0c1523c9;padding:5px 8px;border-radius:5px;display:flex;flex-direction:column;gap:5px;touch-action:pan-y}
+.talk-call .talk-transcript{grid-column:2;grid-row:1}
+.talk-call .talk-footer{grid-column:2;grid-row:2}
+.talk-meeting .talk-transcript{grid-row:2}
+.talk-meeting .talk-footer{grid-row:3}
+.talk-cast.talk-unified .talk-footer{min-height:0;max-height:none;overflow:auto;background:#101a27e8;padding:4px;border-radius:5px;touch-action:pan-y;display:block}
+.talk-unified .talk-footer .talk-choices,.talk-unified .talk-footer .editorial-topics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.talk-unified .talk-footer button{min-height:40px!important;font-size:clamp(11px,1.6vw,14px)!important;white-space:normal;line-height:1.2}
+.talk-unified .talk-footer button:last-child:nth-child(odd){grid-column:1/-1}
+.talk-unified .talk-message{flex:none}
+.city-visitors{display:flex;gap:4px;flex-wrap:wrap;max-height:96px;overflow:auto;touch-action:pan-y}
+.city-visitors .city-person{display:flex;flex-direction:column;align-items:center;gap:2px;padding:2px;width:65px;min-height:55px}
+.city-visitor-face{width:38px;height:38px;object-fit:contain}
+.city-person small{font-size:10px;white-space:normal;line-height:1.1}
+.city-pin .city-map-face{width:16px;height:16px;object-fit:contain;border-radius:50%;vertical-align:middle}
+.talk-unified.talk-meeting{grid-template-rows:minmax(0,45fr) minmax(0,25fr) minmax(0,30fr)}
+.talk-unified .talk-footer .talk-choices,.talk-unified .talk-footer .editorial-topics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.talk-unified .talk-footer button:last-child:nth-child(odd){grid-column:auto}
+.talk-unified .talk-message.npc{justify-content:flex-start}
+.talk-unified .talk-message.me{justify-content:flex-end}
+.talk-unified .talk-message span:after{display:none}
+.talk-unified .talk-footer .talk-choices button,.talk-unified .talk-footer .editorial-topics button{padding:4px 6px}
+.talk-unified .talk-message span{font-size:clamp(12px,1.6vw,14px)}
+.talk-unified .talk-portrait{max-width:none!important;max-height:100%!important;height:100%!important}

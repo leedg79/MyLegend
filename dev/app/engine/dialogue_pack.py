@@ -16,15 +16,29 @@ STOP={'rude','boundary','decline'}
 ATTITUDES = {'neutral','empathy','respect','listen','honesty','responsibility','rude','boundary','decline'}
 
 
+def conversation_policy(p,r,meeting_topic=None):
+    """Mirror the bubble-map rule; professional contact stays professional."""
+    group=p.get('group')
+    intimacy=r.get('intimacy',0) or 0
+    if group in ('PLY','CLUB') and intimacy<80:return 'work'
+    job=str(p.get('job') or '').strip()
+    private=group in ('FAM','FRD','CIV') and (not job or any(x in job for x in ('학생','지인','친구','가족','무직','주부','동급생','일반인','민간인','부모','형제','자매')))
+    if private:return 'social'
+    if meeting_topic in ('training','therapy','contract','finance','interview','advice','coach','injury','legal','nutrition','language','club_event'):return 'work'
+    return 'work' if intimacy<70 else 'mixed'
+
+
 def context(s,p,r,m,week,channel,meeting_topic=None,appointment=None):
     group=p.get('group')
     # The DB's raw specialty is not always a profession (e.g. agent "스페인 시장").
     job={'AGT':'에이전트','TUT':'교사','MOD':'모델','ACT':'배우','SNG':'가수','BIZ':'사업가','WFC':'축구선수'}.get(group,p.get('job'))
     if group=='PLY':job='유스선수' if '-youth-' in p['id'] else '축구선수'
-    return dict(person=p['id'],week=week,day=s.day,channel=channel,meeting_topic=meeting_topic,appointment=appointment,age=s.age,npc_age=p.get('age'),group=p.get('group'),job=job,intimacy=r.get('intimacy',0),trust=r.get('trust',0),respect=r.get('respect',0),status=r.get('status'),romantic=romance_allowed(s,p) and not s.story_restricted,story=bool(s.story_restricted),recent=[x['id'] for x in m.get('dialogue_used',[]) if 'id' in x],hobbies=p.get('hobbies') or [],count=m.get('event_count',len(m.get('events',[]))),flags=['player_athlete']+(['player_employed'] if getattr(s,'current_club','') else []),verified_facts=[],emotion={k:(m.get('emotion') or {}).get(k,0) for k in ('anger','hurt','positive')})
+    return dict(policy=conversation_policy(p,r,meeting_topic),person=p['id'],week=week,day=s.day,channel=channel,meeting_topic=meeting_topic,appointment=appointment,age=s.age,npc_age=p.get('age'),group=p.get('group'),job=job,intimacy=r.get('intimacy',0),trust=r.get('trust',0),respect=r.get('respect',0),status=r.get('status'),romantic=romance_allowed(s,p) and not s.story_restricted,story=bool(s.story_restricted),recent=[x['id'] for x in m.get('dialogue_used',[]) if 'id' in x],hobbies=p.get('hobbies') or [],count=m.get('event_count',len(m.get('events',[]))),flags=['player_athlete']+(['player_employed'] if getattr(s,'current_club','') else []),verified_facts=[],emotion={k:(m.get('emotion') or {}).get(k,0) for k in ('anger','hurt','positive')})
 
 
 def eligible(meta,ctx):
+    if ctx.get('policy')=='work' and meta.get('category')!='job':return False
+    if ctx.get('policy')=='social' and meta.get('category')=='job':return False
     if meta.get('category') not in CATEGORIES or ctx['channel'] not in meta.get('channels',[]):return False
     if meta.get('category') in DEEP and ctx['channel']!='sms' and not (ctx['channel']=='meeting' and ctx.get('meeting_topic') in DEEP_MEET):return False
     if any(k not in ctx.get('flags',[]) for k in meta.get('requires',[])):return False

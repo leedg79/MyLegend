@@ -96,7 +96,7 @@ async function meeting(id){
  const person=data.relationships.find(r=>r.id===a.person)?.name||a.person;
  const label=data.social_world.people[a.person]?.topics?.find(t=>t.id===a.topic)?.label||'만남';
  const intro=document.createElement('dialog');intro.className='meeting-preview';
- intro.innerHTML=`<h2>${esc(label)} · ${esc(person)}</h2><img alt="${esc(label)} 장소" src="app/meeting-cg/${topic}.webp"><p>${esc([a.time,a.place].filter(Boolean).join(' · '))}</p><button class="primary" data-start>만남 시작</button><button data-cancel>나중에</button>`;
+ intro.innerHTML=`<h2>${esc(label)} · ${esc(person)}</h2><img alt="${esc(label)} 장소" src="app/background_asset/${window.meetingBackground(a.person,topic)}.webp"><p>${esc([a.time,a.place].filter(Boolean).join(' · '))}</p><button class="primary" data-start>만남 시작</button><button data-cancel>나중에</button>`;
  document.body.append(intro);
  const img=intro.querySelector('img');img.onerror=()=>{if(img.dataset.fallback)img.hidden=true;else{img.dataset.fallback='1';img.src='app/meeting-cg/generic.webp';}};
  const go=await new Promise(resolve=>{intro.querySelector('[data-start]').onclick=()=>resolve(true);intro.querySelector('[data-cancel]').onclick=()=>resolve(false);intro.addEventListener('cancel',e=>{e.preventDefault();resolve(false);},{once:true});intro.showModal();});

@@ -103,6 +103,8 @@ export async function installDialogueFile(file, tx) {
   }catch(e){await remove(gen).catch(()=>{});throw e;}
 }
 function eligible(m,c){
+  if(c.policy==='work'&&m.category!=='job')return false;
+  if(c.policy==='social'&&m.category==='job')return false;
   return !['work','greeting','flow'].includes(m.category) && (!DEEP.has(m.category)||c.channel==='sms'||(c.channel==='meeting'&&DEEP_MEET.has(c.meeting_topic))) && (!m.requires?.length||m.requires.every(k=>c.flags?.includes(k))) && m.channels.includes(c.channel) && (!c.story||m.story_safe===true) && (!(m.category==='romance'||m.romantic)||c.romantic) && (!m.status?.length||m.status.includes(c.status)) && (!m.groups?.length||m.groups.includes(c.group)) && (!m.jobs?.length||m.jobs.includes(c.job)) && ['intimacy','trust','respect','age','npc_age'].every(k=>(c[k]||0)>=(m['min_'+k]||0));
 }
 export function clearDialogueCache(){}
@@ -118,6 +120,7 @@ async function fetchBody(pack,m,tx){
 function preferredPool(choices,ctx,seed){
   const favorite=choices.filter(m=>m.tags?.some(t=>ctx.hobbies?.some(h=>h&&(t.includes(h)||h.includes(t)))));
   const job=choices.filter(m=>m.category==='job'),deep=choices.filter(m=>DEEP.has(m.category));
+  if(ctx.policy==='mixed'&&job.length&&seed%10<7)return job;
   if(ctx.meeting_topic==='cafe'){
     const light=choices.filter(m=>m.category==='daily'||m.flow_group==='I02'||m.flow_group==='I14');
     if(light.length&&seed%4!==0)return light;

@@ -41,6 +41,7 @@ def session_state(s,p,r,ctx):
 def guards(g,s,p,r,ctx,name):
     from npc_catalogue import available
     import adult_relationships as ar
+    if ctx.get('policy')=='work':return False
     if g.get('mode')!='private' or g.get('npc_source_id')!=identity(p):return False
     if ctx['channel'] not in g.get('channels',[]) or ctx['story'] or not r.get('active',True) or not available(p,s):return False
     npc,hero=registers(s,p,r)
@@ -91,7 +92,7 @@ def guards(g,s,p,r,ctx,name):
 
 def prepare(s,p,r,m,ctx,token,name,encounter=False):
     from dialogue_pack import eligible
-    if ctx['channel'] not in ('call','meeting') or ctx['story']:return None
+    if ctx['channel'] not in ('call','meeting'):return None
     npc,hero=registers(s,p,r)
     rng=Random(f'{s.seed}:{ctx["week"]}:{ctx["count"]}:{p["id"]}:{ctx["channel"]}')
     count=ctx['count'];history=m.get('editorial_cooldowns') or {}
@@ -132,7 +133,7 @@ def prepare(s,p,r,m,ctx,token,name,encounter=False):
                 choices.append(dict(id='more',label='계속 듣기',silent=True,response=response,next='topic_or_soft_end'))
                 observation=v.get('cooldown_group',v['id'])
             except ValueError:pass
-        pool.append(dict(id=x['id'],topic=x['topic'],entry='start',nodes=[dict(id='start',lines=lines,choices=choices)]+follow_nodes,group=x.get('cooldown_group',x['id']),special=False,cooldown=8,observation=observation))
+        pool.append(dict(id=x['id'],topic=x['topic'],entry='start',nodes=[dict(id='start',lines=lines,choices=choices)]+follow_nodes,group=x.get('cooldown_group',x['id']),special=False,cooldown=8,observation=observation,work=any(v.get('category')=='job' and eligible(v,ctx) for v in x['source_meta'])))
     # Select distinct topics; bias special NPCs and hobbies but allow everyday subjects.
     rng.shuffle(pool);rng.shuffle(special)
     hobbies=p.get('hobbies') or []
@@ -150,6 +151,40 @@ def prepare(s,p,r,m,ctx,token,name,encounter=False):
     if special and rng.random()>=.60:
         common=next((i for i,q in enumerate(candidates) if not q['special']),None)
         if common is not None:candidates.insert(0,candidates.pop(common))
+    if ctx.get('policy') in ('work','mixed'):
+        # Keep professional topics dominant and never fall back to leisure when job records are missing.
+        work=[q for q in pool if q.get('work')]
+        group=p.get('group');job=str(ctx.get('job') or p.get('job') or '업무')
+        role_topics={
+            'PLY':['경기 준비','팀 훈련','전술 협력'],'WFC':['경기 준비','훈련 계획','경기 분석'],
+            'CLUB':['선수단 운영','훈련 방향','경기 준비'],'AGT':['계약 조건','이적 계획','커리어 관리'],
+            'DOC':['현재 몸 상태','훈련 후 회복','부상 예방'],'LAW':['계약 검토','업무 계획','위험 관리'],
+            'BIZ':['사업 계획','투자 검토','업무 일정'],'MED':['경기 인터뷰','취재 일정','기사 내용'],
+            'TUT':['학습 계획','수업 진행','학습 목표'],'MOD':['촬영 일정','업무 준비','프로젝트'],
+            'ACT':['촬영 일정','작품 준비','업무 계획'],'SNG':['공연 준비','연습 일정','음악 활동']}
+        topics=role_topics.get(group,[job+' 업무 계획',job+' 일정',job+' 진행 방향'])
+        if '자산' in job or '재무' in job:topics=['자산 현황','투자 계획','재무 관리']
+        if '감독' in job:topics=['선발 및 출전','전술 방향','경기력']
+        if '영양' in job:topics=['식단 구성','훈련 영양','회복 식사']
+        for idx,topic in enumerate(topics):
+            if any(q['topic']==topic for q in work):continue
+            key='role_work_'+str(idx)+'_'+str(group)
+            question=f'{topic}에 대해 어떤 부분부터 확인할까?' if npc=='casual' else f'{topic}에 대해 어떤 부분부터 확인할까요?'
+            choices=[
+                dict(id='details',label='현재 상황부터 확인하고 싶습니다.',response=['좋습니다. 현재 상황을 기준으로 검토해 보죠.'],next='topic_or_soft_end'),
+                dict(id='priority',label='우선순위를 정하고 싶습니다.',response=['그럼 먼저 필요한 항목부터 정리해 봅시다.'],next='topic_or_soft_end'),
+                dict(id='later',label='다음에 자세히 논의하겠습니다.',response=['알겠습니다. 준비되시면 다시 이야기하죠.'],next='topic_or_soft_end')]
+            if npc=='casual':
+                for option,response in zip(choices,['좋아. 현재 상황부터 살펴보자.','그래, 필요한 항목부터 정리해 보자.','알았어. 준비되면 다시 얘기하자.']):option['response']=[response]
+            if hero=='casual':
+                for option,label in zip(choices,['현재 상황부터 확인하고 싶어.','우선순위를 정하고 싶어.','다음에 자세히 얘기하자.']):option['label']=label
+            work.append(dict(id=key,topic=topic,entry='start',nodes=[dict(id='start',lines=[question],choices=choices)],group=key,special=False,work=True,cooldown=3))
+        # Up to five offered topics, at most one personal topic for a close professional.
+        seen_topics=set();unique=[]
+        for q in work:
+            if q['topic'] not in seen_topics:unique.append(q);seen_topics.add(q['topic'])
+        personal=[q for q in candidates if not q.get('work')]
+        candidates=unique[:4]+(personal[:1] if ctx.get('policy')=='mixed' else [])
     if not candidates:return None
     greeting=('어? 여기서 다 보네!' if npc=='casual' else '어, 여기서 뵙네요!') if encounter else ('여보세요? 무슨 일이야?' if npc=='casual' else '여보세요? 무슨 일이세요?') if ctx['channel']=='call' else ('왔어? 반가워.' if npc=='casual' else '오셨어요? 반가워요.')
     end=dict(npc='응, 다음에 봐.' if npc=='casual' else '네, 다음에 봐요.',player='나 이제 가 봐야겠다. 다음에 얘기하자.' if hero=='casual' else '저 이제 가 봐야겠어요. 다음에 또 얘기해요.')
@@ -168,6 +203,10 @@ def prepare(s,p,r,m,ctx,token,name,encounter=False):
         replies[0]='응, 별일 없었어. 만나서 좋다.' if npc=='casual' else '네, 별일 없었어요. 만나서 반가워요.'
     if encounter:replies=['그러게! 반갑다.' if npc=='casual' else '그러게요! 반가워요.']
     incoming=dict(greeting='여보세요? 지금 통화 괜찮아?' if npc=='casual' else '여보세요? 지금 통화 괜찮으세요?',openings=['응, 무슨 일이야?' if hero=='casual' else '네, 무슨 일이세요?'],reply='그냥 잘 지내나 궁금해서 전화했어.' if npc=='casual' else '그냥 잘 지내시는지 궁금해서 전화했어요.')
+    if ctx.get('policy')=='work':
+        opens=['업무에 관해 잠깐 이야기하고 싶어.' if hero=='casual' else '업무에 관해 잠깐 이야기하고 싶습니다.']
+        replies=['응, 어떤 부분부터 이야기할까?' if npc=='casual' else '네, 어떤 부분부터 이야기할까요?']
+        incoming=dict(greeting='안녕하세요. 업무 관련해서 연락드렸습니다.',openings=['네, 말씀해 주세요.'],reply='오늘 확인할 업무에 대해 이야기해 보죠.')
     public=dict(scene='pack',editorial=True,pack_token=token,greeting=greeting,openings=opens,incoming=incoming,opening_replies=replies,topics=candidates,closing=end,max_topics=3)
     return dict(ctx=ctx,token=token,editorial=public,player_name=name,relation_snapshot={k:r.get(k) for k in ('intimacy','trust','conflict','status','romance_interest','active')}),public
 def resolve(s,p,r,m,x,body,ctx):

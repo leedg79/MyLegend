@@ -15,7 +15,7 @@ for(const [width,height] of [[852,393],[667,375],[1024,768]]){
  const page=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:2});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.setContent('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body><dialog id="modal"></dialog></body></html>');
- for(const css of ['style.css','integration.css','app/web.css','app/story.css'])await page.addStyleTag({path:resolve(root,css)});
+ for(const css of ['style.css','integration.css','app/web.css','app/story.css','app/interaction-layout.css'])await page.addStyleTag({path:resolve(root,css)});
  await page.evaluate(f=>{
   window.data={player:{name:'테스트 선수'},relationships:[{id:'ST_ARIANA',name:'아리아나'}],social_world:{last:null},date:'2026-07-01'};
   window.busy=false;window.$=id=>document.getElementById(id);

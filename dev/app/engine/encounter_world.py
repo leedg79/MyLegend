@@ -30,19 +30,26 @@ def assignments(d,c,s):
         rng=Random(f'{s.seed}:{c.week}:{s.location}:{i}:visit')
         if rng.random()<.35:result[i]=rng.choice(places)
     return result
-def visit(d,c,s,activity,available_hours):
+def visitors(d,c,s):
+    result={k:[] for k in PLACES}
+    for i,k in assignments(d,c,s).items():
+        if d.get('life_visits',{}).get(k)!=c.week:
+            result[k].append(dict(id=i,name=s.profile(i)['name']))
+    return result
+
+def visit(d,c,s,activity,available_hours,person=None):
     if activity not in PLACES:raise ValueError('방문 가능한 장소가 아닙니다')
     if pending(d,c):raise ValueError('진행 중인 우연한 만남을 먼저 마쳐 주세요')
     visits=d.setdefault('life_visits',{})
     if visits.get(activity)==c.week:raise ValueError('이번 주 이미 방문했습니다')
     hours,cost=EVENTS[activity][5],EVENTS[activity][4]
     if available_hours<hours or s.cash<cost:raise ValueError('시간 또는 비용 부족')
+    choices=[x['id'] for x in visitors(d,c,s)[activity]]
+    if person is not None and person not in choices:raise ValueError('현재 이 장소에 없는 인물입니다')
     spend(s,'life_visit:'+activity,cost);s.hours_used+=hours;visits[activity]=c.week
-    choices=[i for i,k in assignments(d,c,s).items() if k==activity]
-    rng=Random(f'{s.seed}:{c.week}:{activity}:encounter')
-    if not choices or rng.random()>=.65:
+    if not choices:
         d.pop('life_encounter',None);return
-    i=rng.choice(choices);p=s.profile(i)
+    i=person or choices[0];p=s.profile(i)
     history=d.setdefault('life_encounter_history',{})
     history[i]=c.week
     d['life_encounter_history']={i:w for i,w in history.items() if c.week-w<8}

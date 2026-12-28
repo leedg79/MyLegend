@@ -5,6 +5,26 @@
   let log = [];          // transcript of the current conversation: {who:'npc'|'me', text}
   let talkTitle = '통화';
   let baseline = null;
+  let talkMode='call', talkBackground='';
+  const backgrounds={
+    cafe:'BG001_cafe',terrace:'BG002_terrace_cafe',lunch:'BG003_restaurant',dinner:'BG003_restaurant',date:'BG004_fine_dining',park:'BG005_park',beach:'BG006_beach',cinema:'BG007_cinema',shopping:'BG008_shopping_mall',clothing:'BG009_clothing_store',bar:'BG010_bar_lounge',travel:'BG011_resort',hotel:'BG012_hotel_room',airport:'BG013_airport',hobby:'BG014_city_street',street:'BG014_city_street',training:'BG015_football_training_ground',coach:'BG016_gym',indoor:'BG017_indoor_football',therapy:'BG018_rehabilitation',injury:'BG018_rehabilitation',massage:'BG019_massage_room',manager:'BG022_manager_office',director:'BG023_director_office',agent:'BG027_agent_office',finance:'BG028_financial_advisor',interview:'BG029_interview_room',press:'BG030_press_room',legal:'BG031_general_office',language:'BG032_meeting_room',nutrition:'BG032_meeting_room',advice:'BG032_meeting_room',contract:'BG032_meeting_room',family:'BG003_restaurant',spectator:'BG020_stadium_stands',club_event:'BG032_meeting_room'
+  };
+  function backgroundFor(id,topic){
+    if(backgrounds[topic]&&!['training','advice','contract','therapy'].includes(topic))return backgrounds[topic];
+    const r=data.relationships.find(r=>r.id===id)||{}, job=String(r.job||data.people_info?.[id]?.title||'');
+    const group=r.group, role=data.staff_world?.menus?.[id]?.role;
+    if(role==='manager'||job.includes('감독'))return backgrounds.manager;
+    if(role==='director'||job.includes('단장'))return backgrounds.director;
+    if(group==='AGT')return backgrounds.agent;
+    if(/자산|재무|투자/.test(job))return backgrounds.finance;
+    if(/의료|의사|재활|물리치료/.test(job))return backgrounds.injury;
+    if(/트레이너|체력|피지컬/.test(job))return backgrounds.coach;
+    if(/코치|훈련/.test(job)||group==='PLY')return backgrounds.training;
+    if(group==='MED'||job.includes('기자'))return backgrounds.interview;
+    if(group==='LAW')return backgrounds.legal;
+    return backgrounds[topic]||backgrounds.advice;
+  }
+  window.meetingBackground=(id,topic)=>backgroundFor(id,topic);
   function capture(id){baseline=window.interactionSnapshot(id);}
   function resultFooter(id,last){
     const original=baseline, title=talkTitle;
@@ -20,14 +40,16 @@
     const side = (who, pid, name) => `<figure class="${active === who ? 'speaking' : ''}">${portrait(pid, 'talk-portrait no-face-edit', name)}<figcaption>${esc(name)}</figcaption></figure>`;
     const messages = entries.map(e => `<div class="talk-message ${e.who === 'me' ? 'me' : 'npc'}"><span><small class="talk-speaker">${esc(e.who==='me'?data.player.name:nameOf(id))}</small>${esc(e.text)}</span></div>`).join('');
     if (talkTitle.includes('문자')) return `<div class="talk-cast sms-cast"><header>${portrait(id,'sms-avatar no-face-edit',nameOf(id))}<b>${esc(nameOf(id))}</b><small>${esc(data.date || '')} · 문자</small></header><div class="talk-transcript" role="log">${messages}</div><div class="talk-footer">${footer}</div></div>`;
-    return `<div class="talk-cast talk-three">${side('me', heroId(), data.player.name)}<section class="talk-middle"><div class="talk-transcript" role="log">${messages}</div><div class="talk-footer">${footer}</div></section>${side('npc', id, nameOf(id))}</div>`;
+    const meeting=talkMode==='meeting';
+    const bg=meeting&&talkBackground?` style="background-image:linear-gradient(#0b15202b,#0b152078),url('app/background_asset/${talkBackground}.webp')"`:'';
+    return `<div class="talk-cast talk-unified ${meeting?'talk-meeting':'talk-call'}"${bg}>${side('npc',id,nameOf(id))}<div class="talk-transcript" role="log">${messages}</div><div class="talk-footer">${footer}</div></div>`;
   }
   let generation = 0;
   function show(id, html) {
     const active = log.at(-1)?.who;
     const modal = $('modal');
     const cast = modal.querySelector('.talk-cast');
-    if (modal.open && cast && cast.dataset.person === id && cast.classList.contains('sms-cast') === talkTitle.includes('문자')) {
+    if (modal.open && cast && cast.dataset.person === id && cast.dataset.mode === talkMode && cast.dataset.bg === talkBackground) {
       modal.querySelector('h2').textContent=talkTitle+' · '+nameOf(id);
       const transcript = cast.querySelector('.talk-transcript');
       transcript.replaceChildren();
@@ -41,11 +63,10 @@
       }
       cast.querySelector('.talk-footer').innerHTML = html;
       cast.querySelector('.talk-footer').scrollTop=0;
-      cast.firstElementChild.classList.toggle('speaking',active === 'me');
-      cast.lastElementChild.classList.toggle('speaking',active === 'npc');
+      cast.firstElementChild.classList.toggle('speaking',active === 'npc');
     } else {
       modal.innerHTML = `<h2>${esc(talkTitle)} · ${esc(nameOf(id))}</h2>${talkCast(id, active, log, html)}`;
-      modal.querySelector('.talk-cast').dataset.person = id;
+      Object.assign(modal.querySelector('.talk-cast').dataset,{person:id,mode:talkMode,bg:talkBackground});
       if (!modal.open) modal.showModal();
     }
     const transcript = modal.querySelector('.talk-transcript');
@@ -59,6 +80,10 @@
     if (busy) return;
     const run = ++generation, send = window[callback];
     talkTitle = title;
+    talkMode=title.includes('문자')?'sms':title.includes('만남')?'meeting':'call';
+    const encounter=data.life_world?.encounter;
+    const placeTopic=encounter&&appointment===encounter.id?encounter.activity:data.social_world?.appointments?.find(a=>a.id===appointment)?.topic;
+    talkBackground=talkMode==='meeting'?backgroundFor(id,placeTopic):'';
     log = [];baseline=null;window._packClosing=null;
     show(id, '<p class="muted small">대화 준비 중…</p>');
     let p;
@@ -360,7 +385,7 @@
   // Read-only work preview followed by a single confirmed engine action.
   window.workDialog = async function(id,kind,source) {
     if (busy) return;
-    const run=++generation;talkTitle='업무 상담';log=[];baseline=null;
+    const run=++generation;talkTitle='업무 상담';talkMode='meeting';talkBackground=backgroundFor(id);log=[];baseline=null;
     show(id,'<p class="muted small">상담 준비 중…</p>');
     let p;
     try {p=await api(`work/${source}/${id}/${kind}`);} catch(e){if(run===generation){closeTalk();alert(e.message);}return;}

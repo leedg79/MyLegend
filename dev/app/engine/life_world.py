@@ -22,7 +22,7 @@ def person_options(s,role):
             and eligible(p:=s.profile(i),role) and (role in ('tutor','manager') or grade(p) is not None)]
 def public(d,c):
     s=c.social_state();e=state(s);w=sw.state(d);reserved=sum(sw.TOPICS[a['topic']][1] for a in w['appointments'] if a['week']==c.week and a['status']=='booked')
-    return dict(encounter=encounters.pending(d,c),hours_left=max(0,6-s.hours_used-reserved),happiness=round(e.happiness,1),stress=round(e.stress,1),status=round(e.status,1),arrears=round(e.arrears,2),staff=e.staff,tutor=e.tutor,training_multiplier=e.training_multiplier(),medical_effect=e.medical_effect(),staff_options={r:person_options(s,r) for r in ('coach','medical','legal','manager','tutor')},manager=d.get('life_manager'),activities=[dict(key=k,name=v,cost=EVENTS[k][4],hours=EVENTS[k][5],visit_allowed=k in encounters.PLACES) for k,v in ACTIVITIES.items()],offers=[dict(activity=k,label=ACTIVITIES.get(k,PASSIVE.get(k,k)),id=i,name=s.profile(i)['name'],job=s.profile(i)['job']) for k,ids in s.offers.items() if k in ACTIVITIES or k in PASSIVE for i in ids],referrals=[dict(id=i,name=s.profile(i)['name'],job=s.profile(i)['job'],purpose=a['purpose']) for i,a in s.referral_offers.items()],homes=[dict(grade=g,price=eur(p),monthly=eur(m)) for g,(p,m) in HOUSE.items()],cities=CITY,cars=[dict(model=k,grade=g,price=eur(p)) for k,(g,p) in CARS.items()],staff_fees={g:staff_fee(e.annual_salary,g) for g in 'ABC'},languages=s.languages)
+    return dict(visitors=encounters.visitors(d,c,s),encounter=encounters.pending(d,c),hours_left=max(0,6-s.hours_used-reserved),happiness=round(e.happiness,1),stress=round(e.stress,1),status=round(e.status,1),arrears=round(e.arrears,2),staff=e.staff,tutor=e.tutor,training_multiplier=e.training_multiplier(),medical_effect=e.medical_effect(),staff_options={r:person_options(s,r) for r in ('coach','medical','legal','manager','tutor')},manager=d.get('life_manager'),activities=[dict(key=k,name=v,cost=EVENTS[k][4],hours=EVENTS[k][5],visit_allowed=k in encounters.PLACES) for k,v in ACTIVITIES.items()],offers=[dict(activity=k,label=ACTIVITIES.get(k,PASSIVE.get(k,k)),id=i,name=s.profile(i)['name'],job=s.profile(i)['job']) for k,ids in s.offers.items() if k in ACTIVITIES or k in PASSIVE for i in ids],referrals=[dict(id=i,name=s.profile(i)['name'],job=s.profile(i)['job'],purpose=a['purpose']) for i,a in s.referral_offers.items()],homes=[dict(grade=g,price=eur(p),monthly=eur(m)) for g,(p,m) in HOUSE.items()],cities=CITY,cars=[dict(model=k,grade=g,price=eur(p)) for k,(g,p) in CARS.items()],staff_fees={g:staff_fee(e.annual_salary,g) for g in 'ABC'},languages=s.languages)
 def money_amount(raw):
     if isinstance(raw,bool):raise ValueError('금액 오류')
     try:amount=float(raw)
@@ -41,7 +41,7 @@ def act(d,c,action,b):
         if searches.get(k)==c.week:raise ValueError('이번 주 이미 탐색했습니다')
         searches[k]=c.week;s.offer(k,location=s.location or s.country)
     elif action=='life_visit':
-        encounters.visit(d,c,s,b.get('activity'),available)
+        encounters.visit(d,c,s,b.get('activity'),available,b.get('person'))
     elif action=='life_encounter':
         encounters.finish(d,c,s,b)
     elif action=='life_respond':
