@@ -1,12 +1,13 @@
 import {npcStatus as scheduledStatus} from './life-schedule.mjs?v=22';
-import {ensureSocial,advanceCausality,appraiseLife,recordOutcome,request,decide,profile,relation,moodLabel,pendingSocial,finishSocial,lastDecision,rememberDecision} from './social.mjs?v=24';
+import {ensureSocial,advanceCausality,appraiseLife,recordOutcome,request,decide,profile,relation,moodLabel,pendingSocial,finishSocial,lastDecision,rememberDecision} from './social.mjs?v=25';
 export {profile,relation,moodLabel,pendingSocial,lastDecision};
+export {psychology,recallMemory,knownFact,relationshipState,relationshipSignal,relationshipAgreement,setRelationshipWish} from './social.mjs?v=25';
 import {syncLife,canSchedule,reconcileAppointments,setLifeFact as setScheduleFact,addLifeCommitment} from './life-schedule.mjs?v=22';
-import {streetStatus,nearbyStreet,pollGreeting} from './street.mjs?v=24';
+import {streetStatus,nearbyStreet,pollGreeting} from './street.mjs?v=25';
 export {canSchedule,addLifeCommitment,nearbyStreet,pollGreeting};
 export function setLifeFact(s,key,value){const ok=setScheduleFact(s,key,value);if(ok)appraiseLife(s);return ok;}
 export const npcStatus=streetStatus;
-import {LAND,PLACES,BLOCKS,NPCS,EVENTS,TOPICS,VERSION} from './data.mjs?v=24';
+import {LAND,PLACES,BLOCKS,NPCS,EVENTS,TOPICS,VERSION} from './data.mjs?v=25';
 import {geometry,bounds,pointHits} from './projection.mjs?v=21';
 import {toWorld} from './geo.mjs?v=21';
 export const KEY='legend-life-v1';
@@ -21,7 +22,7 @@ function nearby(x,y,r){const all=new Set();for(let a=Math.floor((x-r)/cell);a<=M
 export function walkable(x,y,r=2.2){return [[x-r,y],[x+r,y],[x,y-r],[x,y+r]].every(([a,b])=>inside(a,b))&&!nearby(x,y,r).some(o=>pointHits(o.polygon,x,y,r));}
 export function newState(){const [x,y]=place('home').door;const s={schema:1,version:VERSION,x,y,minute:8*60,inside:'home',relations:Object.fromEntries(NPCS.map(n=>[n.id,n.start])),met:['father'],completed:[],memories:[],appointments:[],lastTalk:{},journal:[],training:0};syncLife(s);ensureSocial(s);return s;}
 export function valid(s){return !!s&&s.schema===1&&Number.isFinite(s.x)&&Number.isFinite(s.y)&&Number.isFinite(s.minute)&&s.minute>=0&&s.minute<=52596000&&typeof s.relations==='object'&&['met','completed','memories','appointments','journal'].every(k=>Array.isArray(s[k]))&&(!s.inside||!!place(s.inside))&&NPCS.every(n=>Number.isFinite(s.relations[n.id]));}
-export function restore(storage){try{const s=JSON.parse(storage.getItem(KEY));if(!valid(s))return newState();const result={...newState(),...s};if(!s.social)delete result.social;if(s.version!==VERSION){if(s.version==='0.2.0'&&!result.inside){[result.x,result.y]=toWorld(result.x,result.y);}else if(!['0.2.1','0.3.0','0.3.1'].includes(result.version)){const p=place(result.inside)||place('home');[result.x,result.y]=p.door;}result.version=VERSION;}if(!walkable(result.x,result.y)){const start=[result.x,result.y];let best=null,bestD=Infinity;for(let r=2;r<=26&&!best;r+=2)for(let i=0;i<16;i++){const a=i*Math.PI/8,x=start[0]+Math.cos(a)*r,y=start[1]+Math.sin(a)*r;if(walkable(x,y)&&r<bestD){best=[x,y];bestD=r;}}[result.x,result.y]=best||(place(result.inside)||place('home')).door;}syncLife(result);reconcileAppointments(result);ensureSocial(result);return result;}catch{return newState();}}
+export function restore(storage){try{const s=JSON.parse(storage.getItem(KEY));if(!valid(s))return newState();const result={...newState(),...s};if(!s.social)delete result.social;if(s.version!==VERSION){if(s.version==='0.2.0'&&!result.inside){[result.x,result.y]=toWorld(result.x,result.y);}else if(!['0.2.1','0.3.0','0.3.1','0.4.0'].includes(result.version)){const p=place(result.inside)||place('home');[result.x,result.y]=p.door;}result.version=VERSION;}if(!walkable(result.x,result.y)){const start=[result.x,result.y];let best=null,bestD=Infinity;for(let r=2;r<=26&&!best;r+=2)for(let i=0;i<16;i++){const a=i*Math.PI/8,x=start[0]+Math.cos(a)*r,y=start[1]+Math.sin(a)*r;if(walkable(x,y)&&r<bestD){best=[x,y];bestD=r;}}[result.x,result.y]=best||(place(result.inside)||place('home')).door;}syncLife(result);reconcileAppointments(result);ensureSocial(result);return result;}catch{return newState();}}
 export function save(s,storage){try{storage.setItem(KEY,JSON.stringify(s));return true;}catch{return false;}}
 export function day(s){return Math.floor(s.minute/1440);}
 export function clock(s){const t=s.minute%1440;return [Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,'0')).join(':');}
@@ -68,7 +69,7 @@ export function respond(s,d,index){
  let delta=0,reply=c.reply,appointment=c.appointment;
  if(d.kind==='event'){
   // Keep approved scene text and legacy affinity rewards exactly as authored.
-  delta=recordOutcome(s,'player',id,c.delta>0?'support':c.delta<0?'dismiss':'respect',{affinityDelta:c.delta||0,source:'story',key:'story:'+d.id})?.delta||0;
+  delta=recordOutcome(s,'player',id,c.delta>0?'support':c.delta<0?'dismiss':'respect',{affinityDelta:c.delta||0,source:'story',key:'story:'+d.id,topic:d.id,fact:c.memory?{key:c.memory,value:c.text}:undefined,detail:d.title})?.delta||0;
   s.completed.push(d.id);s.journal.push({id:d.id,title:d.title,chapter:d.chapter,at:s.minute});if(c.memory)s.memories.push({id:c.memory,npc:id,text:c.text,at:s.minute});
  }else if(!cooldown){
   let outcome=c.socialAction||(c.delta>0?'chat':'respect'),decision=null;

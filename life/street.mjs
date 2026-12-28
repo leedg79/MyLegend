@@ -1,9 +1,9 @@
-import {relation,mood,profile,decide} from './social.mjs?v=24';
+import {relation,mood,profile,decide} from './social.mjs?v=25';
 // Deterministic street layer. The existing life schedule remains the authority.
-import {NPCS,PLACES,ROADS} from './data.mjs?v=24';
+import {NPCS,PLACES,ROADS} from './data.mjs?v=25';
 import {npcStatus as scheduledStatus} from './life-schedule.mjs?v=22';
-import {walkable,dist} from './engine.mjs?v=24';
-import {routePosition} from './navigation.mjs?v=24';
+import {walkable,dist} from './engine.mjs?v=25';
+import {routePosition} from './navigation.mjs?v=25';
 
 const DAY=1440, MAX_CITIZENS=20, TALK_RADIUS=14;
 const venues=new Map(PLACES.map(p=>[p.id,p]));

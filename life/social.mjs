@@ -1,5 +1,8 @@
 // Character causality: source personality -> appraisal -> emotion/memory -> decision -> result.
 import {DB,npcStatus as scheduled,canSchedule,syncLife} from './life-schedule.mjs?v=22';
+import {ensurePsychology,applyPsychology,setPersonal,coordinates} from './psychology.mjs?v=25';
+import {recall} from './memory.mjs?v=25';
+import {pairState,progress,signal,agreement,describe} from './relationship.mjs?v=25';
 const source=new URL('./personality.json?v=24',import.meta.url);
 export const PERSONALITY=source.protocol==='file:'?JSON.parse(await (await import('node:fs/promises')).readFile(source,'utf8')):await fetch(source).then(r=>{if(!r.ok)throw Error('Personality DB '+r.status);return r.json()});
 export const IDS=['player','father','cc','ines','david','angelina'];
@@ -51,6 +54,8 @@ export function ensureSocial(s){
  const x=s.social;
  if(!x||typeof x!=='object'||!checked.has(x)||x.cursor>s.minute){
   if(!valid(x,s))s.social=empty(s);
+  ensurePsychology(s,IDS,s.social.relations);
+  for(let i=0;i<IDS.length;i++)for(let j=i+1;j<IDS.length;j++)pairState(s.social.psyche,IDS[i],IDS[j],s.social.relations[key(IDS[i],IDS[j])]);
   checked.add(s.social);
  }
  return s.social;
@@ -67,7 +72,7 @@ export function moodLabel(s,id){
 }
 function affect(s,id,deltas,t){
  if(id==='player')return;const e={...mood(s,id,t),at:t};
- for(const [k,v] of Object.entries(deltas))e[k]=clamp(e[k]+v);ensureSocial(s).emotions[id]=e;
+ for(const [k,v] of Object.entries(deltas))e[k]=clamp(e[k]+v);const l=ensureSocial(s);l.emotions[id]=e;setPersonal(l.psyche,id,t,deltas);
 }
 function recentBias(r,t){
  return r.memories.slice(-8).reduce((sum,m)=>sum+finite(m.valence)*Math.max(0,1-(t-m.at)/(14*DAY)),0);
@@ -76,12 +81,14 @@ function push(a,v,max){a.push(v);if(a.length>max)a.splice(0,a.length-max);}
 export function decide(s,actor,target,action,context={}){
  if(!between(actor,target))return {accepted:false,reason:'invalid',score:0};
  const r=relation(s,target,actor),p=profile(target,s.minute),m=mood(s,target),t=s.minute;
- const memory=recentBias(r,t),kind=action==='invite'?4:action==='call'?0:action==='romantic_interest'?-20:8;
+ const long=ensureSocial(s).psyche.edges[key(target,actor)];
+ const deep=long.accumulated.resentment*2**(-Math.max(0,t-long.accumulated.at)/(120*DAY));
+ const memory=recentBias(r,t)+Math.max(-2,Math.min(2,(long.memory.positive-long.memory.negative)/50)),kind=action==='invite'?4:action==='call'?0:action==='romantic_interest'?-20:8;
  const busy=!!context.busy;
  const adultBias=action==='romantic_interest'&&p.romance?((p.romance.adult_openness||50)-50)*.15+((p.romance.affection||50)-50)*.10:0;
- const score=clamp(28+adultBias+(action==='romantic_interest'?r.interest*.12:0)+r.affinity*.36+r.trust*.19+r.respect*.05-r.conflict*.55+(p.initiative-50)*.17+(p.empathy-50)*.11+(p.independence-50)*(action==='invite'?-.12:0)+(m.joy-35)*.17-m.anger*.18-m.anxiety*.12+memory*1.8+kind+jitter(actor+'|'+target+'|'+action+'|'+Math.floor(t/180),8)-(busy?45:0));
+ const score=clamp(28+adultBias+(action==='romantic_interest'?r.interest*.12:0)+r.affinity*.36+r.trust*.19+r.respect*.05-r.conflict*.55+(p.initiative-50)*.17+(p.empathy-50)*.11+(p.independence-50)*(action==='invite'?-.12:0)+(m.joy-35)*.17-m.anger*.18-m.anxiety*.12+memory*1.8-deep*.10+kind+jitter(actor+'|'+target+'|'+action+'|'+Math.floor(t/180),8)-(busy?45:0));
  const threshold=action==='invite'?41:action==='romantic_interest'?65:35;
- if(action==='romantic_interest'&&(!profile(actor,t).adult||!p.adult||!p.romance||relationship(target,actor)!=='acquaintance'||actor!=='player'||r.affinity<50||r.trust<45))return {accepted:false,score,reason:'boundary',memory};
+ if(action==='romantic_interest'&&(target==='player'||!romanceEligible(s,actor,target)||r.affinity<50||r.trust<45||t<long.route.blockedUntil||t<ensureSocial(s).psyche.edges[key(actor,target)].route.blockedUntil))return {accepted:false,score,reason:'boundary',memory};
  return {accepted:!busy&&score>=threshold,score,reason:busy?'busy':score>=threshold?'accept':r.conflict>25?'conflict':'hesitant',memory};
 }
 const outcomeSpec={
@@ -97,6 +104,10 @@ const outcomeSpec={
  cancelled:{a:0,t:-.5,r:0,c:.5,v:-.5,e:{sadness:2}},
  accepted:{a:0,t:1,r:.6,c:-.5,v:1,e:{joy:3,anxiety:-1}},
  conflict:{a:-1,t:-2,r:-1,c:3,v:-2,e:{anger:6,sadness:3}},
+ shared_interest:{a:2,t:1,r:2,c:-.5,v:2,e:{joy:5}},
+ jealousy:{a:0,t:-1,r:0,c:2,v:-2,e:{anxiety:5,sadness:3}},
+ reassure:{a:1,t:2,r:1,c:-2,v:2,e:{anxiety:-6,joy:3}},
+ betrayal:{a:-6,t:-15,r:-8,c:15,v:-5,e:{anger:15,sadness:15}},
  romantic_interest:{a:1,t:1,r:0,c:0,v:1,e:{joy:4,anxiety:2}}
 };
 // One directed appraisal plus the counterpart's independent response to that outcome.
@@ -109,20 +120,91 @@ export function recordOutcome(s,actor,target,outcome,opts={}){
  if(tag)push(l.recentKeys,tag,256);
  const spec=outcomeSpec[outcome],p=profile(target,t),r=relation(s,target,actor),back=relation(s,actor,target);
  const before={affinity:r.affinity,trust:r.trust,respect:r.respect,conflict:r.conflict};
- const scale=opts.scale??1,temper=spec.v<0?1+(100-p.stability)/200:1+(p.empathy-50)/180;
- const da=opts.affinityDelta??spec.a*scale;
+ const scale=Math.max(0,Math.min(3,finite(opts.scale,1))),temper=spec.v<0?1+(100-p.stability)/200:1+(p.empathy-50)/180;
+ const da=finite(opts.affinityDelta,spec.a*scale);
  const change=(edge,mult,affinity)=>{edge.affinity=clamp(edge.affinity+affinity);edge.trust=clamp(edge.trust+spec.t*scale*mult);edge.respect=clamp(edge.respect+spec.r*scale*mult);edge.conflict=clamp(edge.conflict+spec.c*scale*mult);edge.last=t;edge.positive=clamp(edge.positive+Math.max(0,spec.v)*scale);edge.negative=clamp(edge.negative+Math.max(0,-spec.v)*scale);push(edge.memories,{at:t,outcome,valence:spec.v*scale,source:opts.source||'social'},24);};
  change(r,temper,da);
  // Counterpart receives only a smaller observable relationship signal, not a simulated player feeling.
  const reverseAffinity=actor==='player'?da*.45:da*.65;
  change(back,.55,reverseAffinity);
- if(outcome==='romantic_interest'){r.interest=clamp(r.interest+Math.max(1,profile(target,t).romance.affection/35));}
+ if(outcome==='romantic_interest'){
+  r.interest=clamp(r.interest+Math.max(1,(profile(target,t).romance?.affection??50)/35));
+  // An explicit expression by the actor is evidence, not inferred player emotion.
+  back.interest=clamp(back.interest+5);
+  signal(l.psyche,actor,target,t,'interest',true);
+  // Receiving an expression is not a reciprocal signal.
+ }
  affect(s,target,Object.fromEntries(Object.entries(spec.e).map(([k,v])=>[k,v*scale*temper])),t);
  if(actor!=='player')affect(s,actor,Object.fromEntries(Object.entries(spec.e).map(([k,v])=>[k,v*scale*.45])),t);
+ const romantic=romanceEligible(s,actor,target);
+ if(romantic&&['shared_interest','betrayal','reassure'].includes(outcome)){
+  if(target!=='player')r.interest=clamp(r.interest+spec.v*scale*(p.empathy/100+.4));
+  if(actor!=='player')back.interest=clamp(back.interest+spec.v*scale*.35);
+ }
+ const evidence={outcome,romanticContext:romantic&&(r.interest>=8||outcome==='romantic_interest'),source:opts.source||'social',topic:opts.topic||outcome,valence:spec.v*scale,importance:opts.importance??(opts.source==='story'?4:Math.abs(spec.v*scale)),fact:opts.fact,detail:opts.detail};
+ applyPsychology(l.psyche,target,actor,t,evidence,p);
+ // The reverse edge records an observed encounter, with lower weight; private facts are not copied.
+ applyPsychology(l.psyche,actor,target,t,{...evidence,romanticContext:romantic&&back.interest>=8,fact:undefined,valence:spec.v*scale*.45},profile(actor,t));
+ refreshRoutes(s,actor,target);
  if(target!=='player'&&actor==='player')s.relations[target]=r.affinity;
  if(target==='player'&&actor!=='player')s.relations[actor]=back.affinity;
  const entry={at:t,actor,target,outcome,source:opts.source||'social',decision:opts.decision||null,before,after:{affinity:r.affinity,trust:r.trust,respect:r.respect,conflict:r.conflict},emotion:target==='player'?null:mood(s,target,t)};
  push(l.audit,entry,180);return {entry,delta:Math.round((r.affinity-before.affinity)*10)/10};
+}
+// Only explicitly eligible source characters, adults, and non-family pairs.
+export function romanceEligible(s,a,b){
+ if(!between(a,b)||!profile(a,s.minute).adult||!profile(b,s.minute).adult)return false;
+ if(relationship(a,b)!=='acquaintance'||relationship(b,a)!=='acquaintance')return false;
+ return a==='player'?!!profile(b,s.minute).romance:b==='player'?!!profile(a,s.minute).romance:!!(profile(a,s.minute).romance&&profile(b,s.minute).romance);
+}
+function refreshRoutes(s,a,b){
+ const q=ensureSocial(s).psyche,r=relation(s,a,b),back=relation(s,b,a),eligible=romanceEligible(s,a,b);
+ progress(q,a,b,s.minute,r,back,eligible);progress(q,b,a,s.minute,back,r,eligible);
+}
+export function psychology(s,a,b){
+ if(!between(a,b))return null;
+ const q=ensureSocial(s).psyche;return coordinates(q,a,b,s.minute,relation(s,a,b),profile(a,s.minute));
+}
+export function recallMemory(s,a,b,filter={}){
+ if(!between(a,b))return [];return recall(ensureSocial(s).psyche.edges[key(a,b)].memory,s.minute,filter);
+}
+export function knownFact(s,a,b,name){
+ if(!between(a,b))return null;const facts=ensureSocial(s).psyche.edges[key(a,b)].memory.facts;return Object.hasOwn(facts,name)?{...facts[name]}:null;
+}
+export function relationshipState(s,a,b){
+ if(!between(a,b))return null;
+ const q=ensureSocial(s).psyche,p=pairState(q,a,b,relation(s,a,b));
+ return {...describe(p,psychology(s,a,b),psychology(s,b,a)),since:p.since,history:p.history.map(x=>({...x})),proposal:p.proposal?{...p.proposal,consents:[...p.proposal.consents]}:null};
+}
+// For future authored dialogue nodes: a signal is explicitly expressed by its actor.
+// NPC signals require their own readiness; a player signal is an explicit input only.
+export function relationshipSignal(s,a,b,kind,accepted){
+ if(!romanceEligible(s,a,b)||typeof accepted!=='boolean')return false;
+ const q=ensureSocial(s).psyche,e=q.edges[key(a,b)],r=relation(s,a,b);
+ const levels=['interest','explore','flirt','confirm'],i=levels.indexOf(kind);if(i<0)return false;
+ if(accepted&&(s.minute<e.route.blockedUntil||i>0&&e.route.stage!==levels[i-1]&&e.route.stage!==kind))return false;
+ if(accepted&&a!=='player'&&(r.trust<30||r.conflict>=30||r.affinity<35))return false;
+ if(accepted&&e.route.signals[kind])return false;
+ if(!signal(q,a,b,s.minute,kind,accepted))return false;
+ if(accepted)r.interest=clamp(r.interest+[10,8,10,12][i]);
+ refreshRoutes(s,a,b);return true;
+}
+// Consent is directional and expires; separate explicit call for each participant.
+export function setRelationshipWish(s,a,b,wish){
+ if(!between(a,b)||!['acquaintance','friend','dating','partner','married','end','undecided'].includes(wish))return false;
+ if(['dating','partner','married'].includes(wish)&&!romanceEligible(s,a,b))return false;
+ const e=ensureSocial(s).psyche.edges[key(a,b)];e.route.wish=wish;e.route.explicitWish=wish!=='undecided';return true;
+}
+export function relationshipAgreement(s,a,b,kind,accept){
+ if(!between(a,b)||typeof accept!=='boolean')return false;
+ const q=ensureSocial(s).psyche,r=relation(s,a,b);
+ if(accept&&kind!=='end'&&a!=='player'&&(r.trust<45||r.conflict>=30))return false;
+ const p=pairState(q,a,b,r);
+ if(accept&&kind!=='end'&&p.proposal?.kind===kind&&p.proposal.consents.includes(b)){
+  const other=relation(s,b,a),route=q.edges[key(b,a)].route;
+  if(s.minute<route.blockedUntil||b!=='player'&&(other.trust<45||other.conflict>=30)||['dating','partner'].includes(kind)&&!['confirm','established'].includes(route.stage)){p.proposal=null;return false;}
+ }
+ return agreement(q,a,b,s.minute,r,romanceEligible(s,a,b),kind,accept);
 }
 export function rememberDecision(s,id,action,d){
  const l=ensureSocial(s);l.lastDecision[id]={...d,action,at:s.minute};return d;
@@ -177,6 +259,7 @@ function dailyTick(s,t){
  }
  // Player is never autonomously signed up for a meeting. Offer only when known/free.
  if(slot!==20)return;
+ for(let i=0;i<IDS.length;i++)for(let j=i+1;j<IDS.length;j++)refreshRoutes(s,IDS[i],IDS[j]);
  for(const n of NPC){
   if(!s.met.includes(n)||!free(n)||l.inbox.some(i=>i.npc===n&&i.status==='pending'&&i.expires>=t))continue;
   const r=relation(s,n,'player'),p=profile(n,t);

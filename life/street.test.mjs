@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import * as E from './engine.mjs?v=24';
-import {streetActor,streetActors,streetStatus,citizens,nearbyStreet,pollGreeting} from './street.mjs?v=24';
+import * as E from './engine.mjs?v=25';
+import {streetActor,streetActors,streetStatus,citizens,nearbyStreet,pollGreeting} from './street.mjs?v=25';
 import {npcStatus as scheduled} from './life-schedule.mjs?v=22';
-import {NPCS,PLACES} from './data.mjs?v=24';
+import {NPCS,PLACES} from './data.mjs?v=25';
 const DAY=1440, ids=NPCS.map(n=>n.id);
 const at=(d,h,m)=>d*DAY+h*60+m;
 const s=E.newState();E.exit(s);

@@ -1,8 +1,8 @@
 // Dependency-free integration smoke: production game/render modules with a
 // minimal DOM/canvas adapter. This proves event wiring, not pixel fidelity.
 import assert from 'node:assert/strict';
-import * as E from './engine.mjs?v=24';
-import {streetActor} from './street.mjs?v=24';
+import * as E from './engine.mjs?v=25';
+import {streetActor} from './street.mjs?v=25';
 const state=E.newState();E.exit(state);state.minute=9*60+33;
 const a=streetActor(state,'cc');state.x=a.x;state.y=a.y;
 const storage=new Map([[E.KEY,JSON.stringify(state)]]);
@@ -36,7 +36,7 @@ globalThis.addEventListener=()=>{};
 globalThis.requestAnimationFrame=fn=>{frame=fn;};
 globalThis.confirm=()=>false;
 get('loading').hidden=false;get('panel').hidden=true;get('dialog').hidden=true;
-await import('./game.mjs?v=24');
+await import('./game.mjs?v=25');
 assert(get('loading').hidden);
 assert.match(get('action').textContent,/상호작용|대화/);
 assert(frame);frame(performance.now()+20);assert(drawCalls>0);

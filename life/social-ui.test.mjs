@@ -1,8 +1,8 @@
 // Dependency-free integration smoke: production game/render modules with a
 // minimal DOM/canvas adapter. This proves event wiring, not pixel fidelity.
 import assert from 'node:assert/strict';
-import * as E from './engine.mjs?v=24';
-import {recordOutcome,pendingSocial} from './social.mjs?v=24';
+import * as E from './engine.mjs?v=25';
+import {recordOutcome,pendingSocial} from './social.mjs?v=25';
 const state=E.newState();state.met.push('cc');
 for(let i=0;i<18;i++)recordOutcome(state,'player','cc','support',{key:'seed'+i});
 let offer;
@@ -42,7 +42,7 @@ globalThis.addEventListener=()=>{};
 globalThis.requestAnimationFrame=fn=>{frame=fn;};
 globalThis.confirm=()=>false;
 get('loading').hidden=false;get('panel').hidden=true;get('dialog').hidden=true;
-await import('./game.mjs?v=24');
+await import('./game.mjs?v=25');
 assert(get('loading').hidden);
 assert.match(get('phoneBtn').textContent,/연락처 ·/);
 get('phoneBtn').onclick();
