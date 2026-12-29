@@ -155,6 +155,7 @@ P.plong={from:20,to:30,cost:.015};
 P.plan={xMin:70,wideY:16,dur:4,shotD:20,shotY:17,minS:.35,alt:.12,altK:.004,altMax:.6,readS:.5,readK:.9}; // plan: a take-on in the opponent final third fixes the next play (wide W: cross while opposing CBs are not all in the box, cut-back when they are; inside W/AM/ST: shot); creativity/vision/judgment raise the chance to choose otherwise
 P.drib2={CB:.15,FB:.3,WB:.8,W:1.5,sprintFrom:52.5}; // drib2: per-role dribble preference (multiplier of carry value); CB/FB take no free-run sprint carry in their own half
 P.nd.rzone={buf:.5,bufX:5,gap:3}; // rzone: role zones (roles.mjs) replace the 5-lane clamp; buf = extra lateral lanes, bufX = vertical buffer in m, gap = minimum lateral gap (m) between same-line players when defending
+P.boxdef={range:28,gap:3,n:2,near:4,maxEta:3,roles:['CB','FB','DM','DLP','CM']}; // boxdef: in the box area markers stand gap m goal-side of the attacker (stand-off) instead of 1-2 m; most advanced n unmarked attackers get a defender
 P.sblock={range:25,min:9,gap:2.5,maxEta:2.5,roles:['CB','DLP','DM','FB','CM']}; // sblock: shooting-lane block when the carrier is within range m of our goal
 P.escape={turns:3,dur:3.5,turnAng:1,xMax:75,carryPen:.1,shotPen:.0,bonus:.12,roleBonus:.03,safeS:.85,free:4,backMin:3}; // escape: after turns direction changes (or dur s) without a release, prefer a safe backward pass to an unmarked player
 P.lineup={ballX:38,margin:2,gapMax:34}; // lineup: ball in the middle third and no run/drop trigger -> the back line is not pulled down by the opposing forward (dl8/cbcap), it keeps its reference line (at most margin m goal-side of the most advanced opponent)
@@ -323,6 +324,7 @@ export const FLAGS={
  plan:{on:false,domain:'decision',desc:'take-on in the final third has a decided next play (cross/cut-back/shot)'},
  drib2:{on:false,domain:'decision',desc:'role dribble preference: CB/FB much lower, wing-back slightly lower, winger higher'},
  rzone:{on:false,domain:'tactics',desc:'role activity zones (lane path x vertical range) and same-line left-right order kept when defending'},
+ boxdef:{on:false,domain:'tactics',desc:'defence inside 28 m of our goal: stand-off markers (3 m goal-side) and cover for the most advanced unmarked attackers'},
  sblock:{on:false,domain:'tactics',desc:'defender cuts the shooting lane 2-3 m in front of a carrier inside 25 m of our goal'},
  escape:{on:false,domain:'decision',desc:'after 3 direction changes or 3.5 s on the ball outside the box, prefer a safe back pass to an unmarked teammate (GK, rear CB, DM/CB, CM/FB by role)'},
  lineup:{on:false,domain:'tactics',desc:'back line keeps its reference line while the ball is in the middle third and no drop trigger'},
