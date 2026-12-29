@@ -110,7 +110,7 @@ P.gkk={recvR:3.5,landR:5.5,lineR:2.5,minLen:8,maxLen:45,vMin:12,vMax:30,wideX:45
 P.cdef={zone:22,width:24,turn:1.75,press:2.5,prob:.85,minSpeed:7,maxSpeed:13};
 P.fref={k:.8,box:.4,t:.8};
 // gk4 (flag `gk4`, use with gk2/gk3): bolder keeper: longer lateral stretch reach, slide/dive claims on loose balls up to diveR m at speed < diveSp, smother at attacker's feet within smotherR m; keeper slides to the ball (no foul called)
-P.gk4={smotherR:3.2,smotherAdd:.2,diveR:4.8,diveAdd:.2,diveSp:22,reach:{r0:1.8,rg:7.5,capAdd:1.1,catchD:1.6,catchV:28}};
+P.gk4={smotherR:3.2,smotherAdd:.2,diveR:4.8,diveAdd:.2,diveSp:22,reach:{r0:1.6,rg:6,capAdd:.8,catchD:1.6,catchV:28}};
 // cbs (flag `cbs`): beyond the halfway line a centre-back never stands ahead of an opponent (no opponent behind the CB line): CB cap = max(half, deepest opponent x + margin)
 P.cbs={half:52.5,margin:1.0};
 // gk5 (flag `gk5`, with gk4): the keeper only comes out / dives / smothers when success is >= minP (.9); rush only close to the ball
