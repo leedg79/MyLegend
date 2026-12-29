@@ -113,10 +113,19 @@ export class Match48 extends Match47{
      for(const a of att){const la=local(a,T);if(la.x>bl.x+28)continue;let best=null,bd=1e9;for(const p of rest){if(!free.has(p.id))continue;const dd=Math.hypot(p.x-a.x,p.y-a.y);if(dd<bd){bd=dd;best=p;}}if(best){free.delete(best.id);set(best,Math.max(1,la.x-S.markGap),la.y+(34-la.y)*.1,T);}}}}}}
  // fkform: a free kick far enough from goal can be played long -> positions for a 30-50 m delivery; players are not frozen on the spot (+-jit m)
  pickThrower(r,own){if(!this.f48?.thrtk)return null;const sg=Math.sign(r.y-34)||1,fbs=own.filter(p=>p.role==='FB'&&Math.sign((p.home?.y??p.y)-34)===sg);if(!fbs.length)return null;const fb=fbs.sort((a,b)=>Math.hypot(a.x-r.x,a.y-r.y)-Math.hypot(b.x-r.x,b.y-r.y))[0];return Math.hypot(fb.x-r.x,fb.y-r.y)<=P.thrtk.maxD?fb:null;}
- afterThrowPlan(r){if(this.f48?.thrfm)this.throwForm(r);}
+ afterThrowPlan(r){if(this.f48?.thrfm)this.throwForm(r);if(this.f48?.thrmk)this.throwMark(r);}
  throwForm(r){const T=1-r.team,bl=local(r,T),own=this.p.filter(p=>p.team===T&&p.role!=='GK'&&p.target),lt=p=>local(p.target,T),grp=g=>own.filter(p=>g.includes(p.role)),bk=grp(['CB','FB']),md=grp(['DM','DLP','CM','AM']);if(!bk.length||!md.length)return;
   const m1=bk.reduce((a,p)=>a+lt(p).x,0)/bk.length,m2=md.reduce((a,p)=>a+lt(p).x,0)/md.length,sh=clamp(bl.x-(m1+m2)/2,-P.thrfm.max,P.thrfm.max);if(Math.abs(sh)<1)return;
-  for(const p of own){if(p.target.task==='restart'&&false)continue;const l=lt(p),lx=clamp(l.x+sh,['CB','FB'].includes(p.role)?P.thrfm.minBack:P.thrfm.minMid,P.thrfm.maxX),g=T?{x:105-lx,y:68-l.y}:{x:lx,y:l.y};p.target={...p.target,x:clamp(g.x,.5,104.5),y:clamp(g.y,.5,67.5)};}this.thrN=(this.thrN||0)+1;}
+  const top=Math.max(...own.map(p=>lt(p).x)),sh2=Math.min(sh,P.thrfm.maxX-top);
+  for(const p of own){const l=lt(p),lx=clamp(l.x+sh2,['CB','FB'].includes(p.role)?P.thrfm.minBack:P.thrfm.minMid,P.thrfm.maxX),g=T?{x:105-lx,y:68-l.y}:{x:lx,y:l.y};p.target={...p.target,x:clamp(g.x,.5,104.5),y:clamp(g.y,.5,67.5)};}this.thrN=(this.thrN||0)+1;}
+ // thrmk: after the lines are placed, every attacker that is level with / behind the ball (from the defenders' view) is man-marked goal-side, most advanced attacker first; this also covers attackers who are deeper than our back line
+ throwMark(r){const M=P.thrmk,T=1-r.team,bl=local(r,T),toAbs=(lx,ly)=>T?{x:105-lx,y:68-ly}:{x:lx,y:ly};
+  const def=this.p.filter(p=>p.team===T&&p.role!=='GK'&&p.target),att=this.p.filter(p=>p.team===r.team&&p.role!=='GK'&&p.id!==r.taker);
+  const at=a=>local(a.target?{x:a.target.x,y:a.target.y}:a,T),free=new Set(def.map(p=>p.id));
+  const threats=att.map(a=>({a,l:at(a)})).filter(o=>o.l.x<=bl.x+M.ahead).sort((u,v)=>u.l.x-v.l.x);
+  for(const o of threats){const gap=Math.hypot(o.l.x-bl.x,o.l.y-bl.y)<=M.near?M.gap:M.gapFar,q={x:Math.max(1.5,o.l.x-gap),y:o.l.y+(34-o.l.y)*.06};let best=null,bc=1e9;
+   for(const p of def){if(!free.has(p.id))continue;const lp=local(p.target,T),d=Math.hypot(lp.x-q.x,lp.y-q.y),c=d+(['CB','FB'].includes(p.role)?0:o.l.x<bl.x-4?M.deepPenalty:0);if(c<bc){bc=c;best=p;}}
+   if(!best||bc>M.maxCost)continue;free.delete(best.id);const g=toAbs(q.x,q.y);best.target={...best.target,x:clamp(g.x,.5,104.5),y:clamp(g.y,.5,67.5)};this.thrMk=(this.thrMk||0)+1;}}
  // fkwall: free kick inside P.fkwall.maxD m of the goal: defenders build a wall (<=25 m: 5, <=30 m: 3) 9.2 m from the ball on the ball-goal line; the others are laid out as at a corner (fastest ST/W stays up, FBs at the posts, the rest mark the attackers in the box); the kicking team's ST/W/AM/CM run into the box like at a corner
  fkWall(r){const F=P.fkwall,K=r.team,D=1-K,gx=K?0:105,gd=Math.hypot(gx-r.x,34-r.y);if(gd>F.maxD||local(r,D).x>=52.5)return;
   const toAbs=(T,lx,ly)=>T?{x:105-lx,y:68-ly}:{x:lx,y:ly},put=(p,T,lx,ly)=>{const g=toAbs(T,lx,ly),q={x:clamp(g.x,.5,104.5),y:clamp(g.y,.5,67.5),task:'restart'};r.layout.set(p.id,q);p.target=q;};

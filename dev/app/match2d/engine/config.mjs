@@ -158,7 +158,8 @@ P.nd.rzone={buf:.5,bufX:5,gap:3}; // rzone: role zones (roles.mjs) replace the 5
 P.ppath={step:.002,off:.025}; // ppath: pass cost by preference rank of the receiver role (k*step), unlisted role/other-side W: off
 P.fkwall={maxD:30,d5:25,wallD:9.2,gapW:.8,boxX:9,markGap:1.2,boxLine:22}; // fkwall: free kicks within maxD m of the goal (ball in the defending half)
 P.thrtk={maxD:40}; // thrtk: the full-back of the throw-in side takes the throw if he is within maxD m of the spot (else nearest outfield player)
-P.thrfm={max:25,minBack:6,minMid:12,maxX:80}; // thrfm: opponent throw-in -> the defending team shifts so that the mean of its back line and midfield line (the 1.5 line) is at the throw-in spot
+P.thrfm={max:25,minBack:6,minMid:12,maxX:92};
+P.thrmk={ahead:12,gap:2.2,gapFar:3.5,near:25,maxCost:32,deepPenalty:10}; // thrmk: throw-in defenders man-mark every attacker level with/behind the ball goal-side (gap m), nearest free defender, deep attackers first; maxCost = longest run (m); deepPenalty = extra cost for midfielders/forwards to take a deep attacker // thrfm: opponent throw-in -> the defending team shifts so that the mean of its back line and midfield line (the 1.5 line) is at the throw-in spot
 P.boxdef={box:20,eta:4,gap2:5.5,range:28,gap:2.5,n:2,near:4,maxEta:3,roles:['CB','FB','DM','DLP','CM']}; // boxdef: in the box area markers stand gap m goal-side of the attacker (stand-off) instead of 1-2 m; most advanced n unmarked attackers get a defender
 P.sblock={range:25,min:9,gap:2.5,maxEta:2.5,roles:['CB','DLP','DM','FB','CM']}; // sblock: shooting-lane block when the carrier is within range m of our goal
 P.escape={turns:3,dur:3.5,turnAng:1,xMax:75,carryPen:.1,shotPen:.0,bonus:.12,roleBonus:.03,safeS:.85,free:4,backMin:3}; // escape: after turns direction changes (or dur s) without a release, prefer a safe backward pass to an unmarked player
@@ -331,6 +332,7 @@ export const FLAGS={
  boxdef:{on:false,domain:'tactics',desc:'defence inside 28 m of our goal: stand-off markers (3 m goal-side) and cover for the most advanced unmarked attackers'},
  ppath:{on:false,domain:'decision',desc:'preferred pass targets by passer role in order (433): GK->CB/FB/ST, CB->FB/DM/GK/CM, FB->CB/W(same side)/CM/GK, DM->CM/CB/FB/W/GK/ST, CM->CM/DM/W/ST, W->FB/CM/ST, ST->CM/W'},
  thrtk:{on:false,domain:'rules',desc:'throw-ins are taken by the full-back of that side (within 40 m of the spot), otherwise the nearest outfield player'},
+ thrmk:{on:false,domain:'tactics',desc:'opponent throw-in: after the lines are placed, defenders man-mark attackers level with / behind the ball goal-side, deepest attacker first (covers attackers behind our back line)'},
  thrfm:{on:false,domain:'tactics',desc:'opponent throw-in: defending team shifts its lines so that the throw-in spot is at its 1.5 line (between back line and midfield)'},
  fkwall:{on:false,domain:'tactics',desc:'free kick within 30 m: wall of 3 (<=25 m: 5), others laid out like a corner (counter ST/W, FBs at posts, rest mark; attackers in the box)'},
  sblock:{on:false,domain:'tactics',desc:'defender cuts the shooting lane 2-3 m in front of a carrier inside 25 m of our goal'},
