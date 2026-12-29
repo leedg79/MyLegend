@@ -99,7 +99,7 @@ export class Match48 extends Match47{
   const rv=super.receiver41();if(this.f48?.pre)this.pre48();return rv;
  }
  // ---- fat
- prepare(r){super.prepare(r);if(this.f48?.fkform&&r.kind==='freeKick')this.fkForm(r);if(!this.f48?.setp||r.kind==='penalty'||(r.kind!=='freeKick'&&r.kind!=='corner'))return;const S=P.setp,set=(p,lx,ly,T)=>{const g=T?{x:105-lx,y:68-ly}:{x:lx,y:ly},q={x:clamp(g.x,.5,104.5),y:clamp(g.y,.5,67.5),task:'restart'};r.layout.set(p.id,q);p.target=q;};
+ prepare(r){super.prepare(r);if(this.f48?.fkwall&&r.kind==='freeKick')this.fkWall(r);if(this.f48?.fkform&&r.kind==='freeKick')this.fkForm(r);if(!this.f48?.setp||r.kind==='penalty'||(r.kind!=='freeKick'&&r.kind!=='corner'))return;const S=P.setp,set=(p,lx,ly,T)=>{const g=T?{x:105-lx,y:68-ly}:{x:lx,y:ly},q={x:clamp(g.x,.5,104.5),y:clamp(g.y,.5,67.5),task:'restart'};r.layout.set(p.id,q);p.target=q;};
   for(const T of [0,1]){const bl=local(r,T),mine=this.p.filter(p=>p.team===T&&p.role!=='GK'&&p.id!==r.taker);
    if(r.team===T){ // kicker side: cover holders
     if(bl.x<S.attackThird)continue;const cbh=this.p.filter(p=>p.team===T&&p.role==='CB').map(p=>local(p.home,T).x),cb=cbh.length?cbh.reduce((a,b)=>a+b)/cbh.length:30;
@@ -112,6 +112,24 @@ export class Match48 extends Match47{
     else{const att=this.p.filter(p=>p.team!==T&&p.role!=='GK'&&p.id!==r.taker).sort((a,b)=>local(a,T).x-local(b,T).x),free=new Set(rest.map(p=>p.id));
      for(const a of att){const la=local(a,T);if(la.x>bl.x+28)continue;let best=null,bd=1e9;for(const p of rest){if(!free.has(p.id))continue;const dd=Math.hypot(p.x-a.x,p.y-a.y);if(dd<bd){bd=dd;best=p;}}if(best){free.delete(best.id);set(best,Math.max(1,la.x-S.markGap),la.y+(34-la.y)*.1,T);}}}}}}
  // fkform: a free kick far enough from goal can be played long -> positions for a 30-50 m delivery; players are not frozen on the spot (+-jit m)
+ afterThrowPlan(r){if(this.f48?.thrfm)this.throwForm(r);}
+ throwForm(r){const T=1-r.team,bl=local(r,T),own=this.p.filter(p=>p.team===T&&p.role!=='GK'&&p.target),lt=p=>local(p.target,T),grp=g=>own.filter(p=>g.includes(p.role)),bk=grp(['CB','FB']),md=grp(['DM','DLP','CM','AM']);if(!bk.length||!md.length)return;
+  const m1=bk.reduce((a,p)=>a+lt(p).x,0)/bk.length,m2=md.reduce((a,p)=>a+lt(p).x,0)/md.length,sh=clamp(bl.x-(m1+m2)/2,-P.thrfm.max,P.thrfm.max);if(Math.abs(sh)<1)return;
+  for(const p of own){if(p.target.task==='restart'&&false)continue;const l=lt(p),lx=clamp(l.x+sh,['CB','FB'].includes(p.role)?P.thrfm.minBack:P.thrfm.minMid,P.thrfm.maxX),g=T?{x:105-lx,y:68-l.y}:{x:lx,y:l.y};p.target={...p.target,x:clamp(g.x,.5,104.5),y:clamp(g.y,.5,67.5)};}this.thrN=(this.thrN||0)+1;}
+ // fkwall: free kick inside P.fkwall.maxD m of the goal: defenders build a wall (<=25 m: 5, <=30 m: 3) 9.2 m from the ball on the ball-goal line; the others are laid out as at a corner (fastest ST/W stays up, FBs at the posts, the rest mark the attackers in the box); the kicking team's ST/W/AM/CM run into the box like at a corner
+ fkWall(r){const F=P.fkwall,K=r.team,D=1-K,gx=K?0:105,gd=Math.hypot(gx-r.x,34-r.y);if(gd>F.maxD||local(r,D).x>=52.5)return;
+  const toAbs=(T,lx,ly)=>T?{x:105-lx,y:68-ly}:{x:lx,y:ly},put=(p,T,lx,ly)=>{const g=toAbs(T,lx,ly),q={x:clamp(g.x,.5,104.5),y:clamp(g.y,.5,67.5),task:'restart'};r.layout.set(p.id,q);p.target=q;};
+  const att=this.p.filter(p=>p.team===K&&p.role!=='GK'&&p.id!==r.taker),pl=new Map();let h=0;
+  for(const p of att){if(['ST','W','AM','CM'].includes(p.role)){const lx=105-F.boxX-(h%4);put(p,K,lx,clamp(34+(local(p.home,K).y-34)*.45+(h%2?2:-2),8,60));h++;}}
+  const def=this.p.filter(p=>p.team===D&&p.role!=='GK'),n=gd<=F.d5?5:3,u={x:(gx-r.x)/(gd||1),y:(34-r.y)/(gd||1)},used=new Set();
+  const wall=def.slice().sort((a,b)=>Math.hypot(a.x-r.x,a.y-r.y)-Math.hypot(b.x-r.x,b.y-r.y)).slice(0,n);
+  wall.forEach((p,i)=>{const o=(i-(n-1)/2)*F.gapW,q={x:clamp(r.x+u.x*F.wallD-u.y*o,.5,104.5),y:clamp(r.y+u.y*F.wallD+u.x*o,.5,67.5),task:'restart'};r.layout.set(p.id,q);p.target=q;used.add(p.id);});
+  const rest=def.filter(p=>!used.has(p.id)),sg=Math.sign(r.y-34)||1,spd=q=>q.vmaxBase43??7,cnt=rest.filter(q=>q.role==='ST'||q.role==='W').sort((a,b)=>spd(b)-spd(a))[0];
+  if(cnt){put(cnt,D,40,34+(cnt.home.y>=34?4:-4));used.add(cnt.id);}
+  const fbs=rest.filter(q=>q.role==='FB'&&!used.has(q.id)).sort((a,b)=>(b.home.y-34)*sg-(a.home.y-34)*sg);if(fbs[0]){put(fbs[0],D,1,34+sg*2.8);used.add(fbs[0].id);}if(fbs[1]){put(fbs[1],D,1.5,34-sg*2.8);used.add(fbs[1].id);}
+  const free=rest.filter(q=>!used.has(q.id)),targets=att.filter(a=>a.target&&a.target.task==='restart'&&['ST','W','AM','CM'].includes(a.role)).sort((a,b)=>local(a.target,D).x-local(b.target,D).x);
+  for(const a of targets){let best=null,bd=1e9;for(const p of free){const dd=Math.hypot(p.x-a.target.x,p.y-a.target.y);if(dd<bd){bd=dd;best=p;}}if(!best)break;free.splice(free.indexOf(best),1);const la=local(a.target,D);put(best,D,Math.max(1,la.x-F.markGap),la.y+(34-la.y)*.1);}
+  for(const p of free){const lp=local(p,D);put(p,D,Math.min(lp.x,F.boxLine),lp.y);}this.fkwN=(this.fkwN||0)+1;}
  fkForm(r){const F=P.fkform,K=r.team,jt=()=>(this.random()*2-1)*F.jit,toAbs=(T,lx,ly)=>T?{x:105-lx,y:68-ly}:{x:lx,y:ly},put=(p,T,lx,ly)=>{const g=toAbs(T,lx,ly),q={x:clamp(g.x,.5,104.5),y:clamp(g.y,.5,67.5),task:'restart'};r.layout.set(p.id,q);p.target=q;};
   const gd=Math.hypot((K?0:105)-r.x,34-r.y);if(gd<F.minGoalD)return;
   for(const T of [0,1]){const bl=local(r,T);

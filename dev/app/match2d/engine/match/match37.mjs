@@ -22,7 +22,7 @@ export class Match37 extends Match36{
  const taker=this.p.find(p=>p.id===r.taker);
  this.t+=DT;
  if(this.t>=r.planAt){
- this.planAt=0;new Tactical37().plan(this,r);r.planAt=this.t+.5;
+ this.planAt=0;new Tactical37().plan(this,r);this.afterThrowPlan?.(r);r.planAt=this.t+.5;
  }
  taker.target={x:r.x,y:r.y};
  for(const p of this.p){

@@ -12,6 +12,11 @@ import {groundPlan,groundV0ForTime,loftLaunch,groundTime} from '../core/kin43.mj
 import {kickSigma} from '../execution/exec43.mjs';
 import {finPlan,behindRun} from './final-third.mjs';
 import {shotValue} from './decision-engine.mjs';
+// ppath: preferred pass targets by passer role, in order of preference (rank k adds cost k*step; not listed: off). FB -> W only on the same side. DLP counts as DM, AM as CM.
+const PPATH={GK:['CB','FB','ST'],CB:['FB','DM','GK','CM'],FB:['CB','W','CM','GK'],DM:['CM','CB','FB','W','GK','ST'],CM:['CM','DM','W','ST'],W:['FB','CM','ST'],ST:['CM','W']};
+const pRole=r=>r==='DLP'?'DM':r==='AM'?'CM':r;
+function pathCost(p,r){const a=PPATH[pRole(p.role)];if(!a)return 0;const t=pRole(r.role),k=a.indexOf(t);if(k<0)return P.ppath.off;if(p.role==='FB'&&t==='W'&&Math.sign((p.home?.y??p.y)-34)!==Math.sign((r.home?.y??r.y)-34))return P.ppath.off;return k*P.ppath.step;}
+
 export const tempoOf=(m,t)=>{const v=m.tactics[t]?.tempo??.5;return clamp(v,0,1);};
 const angDiff=(a,b)=>{let x=Math.abs(a-b)%(2*Math.PI);return x>Math.PI?2*Math.PI-x:x;};
 // seconds needed to turn the body from its facing to the direction of q
@@ -84,11 +89,11 @@ export class Decision48{
   if(DV&&p.turnCtl!==p.controlAt){p.turnCtl=p.controlAt;p.turnN=0;}
   const hid=DV?m.p.filter(e=>e.team===t&&e!==p&&e.role!=='GK'&&d(p,e)<vis&&!seeM(e)):[];
   const es=m.p.filter(e=>e.team!==t&&d(p,e)<vis&&seeE(e)),mates=m.p.filter(e=>e.team===t&&e!==p&&d(p,e)<vis&&seeM(e)),all=m.p.filter(e=>e.team!==t),dir=t?-1:1,actions=[];
-  const add=(a,s,v,c)=>{if(m.f48?.plong&&a.type==='pass'&&!a.loft&&a.length>=P.plong.from&&a.length<=P.plong.to)c+=P.plong.cost;const ls=loss(a.q,t)*(m.f48?.psafe&&a.type==='pass'?P.psafe.k:1);actions.push({...a,success:s,value:s*v-(1-s)*ls-c,cost0:c,sv:v,ls});};
+  let prk=0;const add=(a,s,v,c)=>{if(prk&&a.type==='pass')c+=prk;if(m.f48?.plong&&a.type==='pass'&&!a.loft&&a.length>=P.plong.from&&a.length<=P.plong.to)c+=P.plong.cost;const ls=loss(a.q,t)*(m.f48?.psafe&&a.type==='pass'?P.psafe.k:1);actions.push({...a,success:s,value:s*v-(1-s)*ls-c,cost0:c,sv:v,ls});};
   const KD=!!m.f48?.kdir;
   const CR=m.f48?.contact?P.decision.contact.radius:0;
   const pressure=Math.min(4,...es.map(e=>eta(e,p))),g={x:t?0:105,y:34},me=local(p,t),box=inOwnBox(p,t),ownThird=me.x<35,tempo=tempoOf(m,t);
-  for(const r of mates){if(r.role==='GK'&&p.role==='GK')continue;const off=Math.max(52.5,local(b,t).x,all.map(e=>local(e,t).x).sort((a,b)=>b-a)[1]??105);
+  for(const r of mates){if(r.role==='GK'&&p.role==='GK')continue;prk=m.f48?.ppath?pathCost(p,r):0;const off=Math.max(52.5,local(b,t).x,all.map(e=>local(e,t).x).sort((a,b)=>b-a)[1]??105);
    if(local(r,t).x>off+.05)continue;
    const candidates=[0,.7,1.4,2.2].map(h=>predict(r,h));
    if(r.role!=='GK'){for(const h of [4,8,12])for(const dy of [-4,0,4])candidates.push(point(r.x+dir*h,r.y+dy));if(r.target)for(const h of [.5,1])candidates.push(point(r.x+(r.target.x-r.x)*h,r.y+(r.target.y-r.y)*h));}
