@@ -43,7 +43,7 @@ _slot_summary = None
 COLD = ('competitions', 'npc_market', 'pstats', 'squad_detail', 'match_fitness', 'agents_world')
 SOCIAL = {'social_inbox', 'social_call', 'social_complete', 'talk_followup',
           'social_text', 'social_book', 'social_mission', 'social_bond',
-          'staff', 'people', 'player_people', 'work', 'inbox_read', 'inbox_decline'}
+          'staff', 'people', 'player_people', 'nation_meet', 'work', 'inbox_read', 'inbox_decline'}
 
 
 
@@ -789,7 +789,7 @@ def _media_week(d, before):
     e = economy_state(s)
     week = (c.history or [])[before['hist']:]
     club = cm.clubs().get(c.social_club_id, {})
-    info = dict(matches=week, tier_before=before['tier'], tier_after=m['tier'],
+    info = dict(matches=week, nt=d.pop('nt_news', []), tier_before=before['tier'], tier_after=m['tier'],
                 injury_days=s.injury_days if s.injured and not before['injured'] else 0,
                 offers_new=len(m.get('offers') or []) > before['offers'],
                 contract_new=bool(e.contract) and (e.contract or {}).get('end_year') != before['contract'],
@@ -1166,6 +1166,18 @@ def post(path, body_text):
             c = WeeklyCareer(**d['career'])
             v36.before_action(d, c, path, body)
             v36.quest_action(d, c, body)
+            d['career'] = asdict(c)
+        elif path == 'nation_meet':
+            d = _need_state()
+            c = WeeklyCareer(**d['career'])
+            import national_team as nt, player_people as pp
+            tid = str(body.get('team', ''))
+            own = tid == nt.team_id(d.get('profile', {}).get('nation') or c.social_state().country, tid.startswith('U23'))
+            pool = nt.roster(d, c, tid, str(c.social_state().date)) if own else []
+            if own and any(p['id'] == d.get('profile', {}).get('hero_id') for p in pool):
+                pp.register_national(d, c, tid, pool)       # 같은 대표팀 선수: 기본 친밀도 +30
+            else:
+                pp.register_manager(d, c, tid)
             d['career'] = asdict(c)
         elif path == 'player_people':
             d = _need_state()

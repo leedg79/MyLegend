@@ -193,10 +193,11 @@ STAT_MAP = dict(dribbles='dribbles', dribbleSuccess='dribble_success', dribbleFa
 def convert(data, a20, formation):
     """화면이 돌려준 결과 → (totals, players, ids). a20 = {선수 id: 20능력치}. 교체로 뛴 선수도 각자 한 줄."""
     score = [int(data['score'][0]), int(data['score'][1])]
-    roles = ENGINE_ROLE[formation]
+    fm = lambda side: formation[side] if isinstance(formation, (list, tuple)) else formation
     players, ids = [[], []], [[], []]
     occ = data.get('occupants') or []
     for side in (0, 1):
+        roles = ENGINE_ROLE[fm(side)]
         res = (score[side] > score[1 - side]) - (score[side] < score[1 - side])
         mine = sorted([o for o in occ if o['side'] == side and o['to'] - o['from'] >= 0.5], key=lambda o: (o['from'] > 0, o['idx'], o['from']))
         for o in mine:

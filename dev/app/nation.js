@@ -9,18 +9,21 @@
 .nt-pl b{display:block;font-size:11px;opacity:.75;font-weight:600}.nt-pl.hero{color:#ffd980;font-weight:700}
 .nt-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 10px;font-size:12px}.nt-list span small{opacity:.7}`;
   document.head.appendChild(css);
-  const pl = p => p.hero ? `<span class="nt-pl hero"><b>${esc(p.slot || p.roles?.[0] || '')}</b>${esc(p.name)} (나)</span>` : `<span class="nt-pl"><b>${esc(p.slot || p.roles?.[0] || '')}</b>${playerLink(p.id, p.name)}</span>`;
+  const known = id => !!(data.relationships || []).some(r => r.id === id);
+  const nm = p => p.hero ? esc(p.name) : known('PLY:' + p.id) ? `<a class="lk" onclick="openPerson('PLY:${esc(p.id)}')">${esc(p.name)}</a>` : playerLink(p.id, p.name);
+  const mgr = n => known('NTM:' + n.id) ? `<a class="lk" onclick="openPerson('NTM:${esc(n.id)}')">${esc(n.manager)}</a> ${btn('대화·상호작용', `openPerson('NTM:${esc(n.id)}')`)}` : `${esc(n.manager)} ${btn('감독과 인사하기', `nationMeet('${esc(n.id)}')`)}`;
+  const pl = p => p.hero ? `<span class="nt-pl hero"><b>${esc(p.slot || p.roles?.[0] || '')}</b>${esc(p.name)} (나)</span>` : `<span class="nt-pl"><b>${esc(p.slot || p.roles?.[0] || '')}</b>${nm(p)}</span>`;
   function body(n) {
     if (!n) return '<p class="muted small">불러오는 중…</p>';
     const rows = LINES.map(([label, roles]) => {
       const ps = n.lineup.filter(p => roles.includes(p.role));
       return ps.length ? `<div class="nt-line">${ps.map(pl).join('')}</div>` : '';
     }).join('');
-    const li = p => `<span>${p.hero ? '<b>나</b> ' : ''}${p.hero ? esc(p.name) : playerLink(p.id, p.name)} <small>${esc((p.roles || []).join('/'))} · ${p.age}세 · ${p.score}</small></span>`;
+    const li = p => `<span>${p.hero ? '<b>나</b> ' : ''}${nm(p)} <small>${esc((p.roles || []).join('/'))} · ${p.age}세 · ${p.score}</small></span>`;
     const t = n.tactic || {};
     return `<div class="u6-stack">
       <section class="panel col"><h2>${esc(n.name)}${n.olympic ? ' (올림픽 대표)' : ''}</h2>
-        <p class="small"><b>감독</b> ${esc(n.manager)} · <b>포메이션</b> ${esc(n.formation)} · <b>성향</b> ${esc(STYLE[n.style] || n.style || '균형')}${t.press != null ? ` · 압박 ${t.press}` : ''}${t.tempo != null ? ` · 템포 ${t.tempo}` : ''}</p>
+        <p class="small"><b>감독</b> ${mgr(n)} · <b>포메이션</b> ${esc(n.formation)} · <b>성향</b> ${esc(STYLE[n.style] || n.style || '균형')}${t.press != null ? ` · 압박 ${t.press}` : ''}${t.tempo != null ? ` · 템포 ${t.tempo}` : ''}</p>
         ${n.hero_in_squad ? '<p class="small muted">주인공이 이 팀의 소집 명단에 포함되어 있습니다.</p>' : ''}</section>
       <section class="panel col"><h2>선발 라인업</h2><div class="nt-pitch">${rows}</div></section>
       <section class="panel col"><h2>교체 멤버</h2><div class="nt-list">${n.bench.map(li).join('') || '<span class="muted">없음</span>'}</div></section>
@@ -39,5 +42,6 @@
     if (/^(NT|U23)-/.test(cid || '')) return `<a class="lk club" onclick="openNation('${esc(cid)}')">${clubLogo(cid.replace(/^U23-/, 'NT-'), 'logo-xs', name)}${esc(name)}</a>`;
     return base(name, id);
   };
+  window.nationMeet = async id => { if (await action('nation_meet', { team: id })) { const e = sheets[sheets.length - 1]; if (e) refreshSheet(e); } };
   window.addEventListener('legend:newstate', () => cache.clear());
 })();
