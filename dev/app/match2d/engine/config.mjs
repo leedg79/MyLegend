@@ -161,6 +161,7 @@ P.lineup={ballX:38,margin:2,gapMax:34}; // lineup: ball in the middle third and 
 P.clr3={roles:['CB','FB','DM','DLP'],dist:34,wide:{L:10,R:58}}; // clr3: clearances only by CB/FB/DM/DLP, wide lanes (no central lofted kick to the keeper), dist m
 P.edgepass={m:2.5}; // edgepass: ground/lofted non-cross passes are aimed at least m inside the touchline
 P.fkform={minGoalD:30,back:{CB:28,FB:28,DM:16,DLP:16,CM:16},backMin:{CB:12,FB:12,DM:20,DLP:20,CM:20},backMax:{CB:36,FB:36,DM:50,DLP:50,CM:50},fwd:34,fwdMax:96,jit:1.5}; // fkform: free kick that can be played long -> defenders drop to cover 30-50 m flights (CB/FB ball.x-28 etc., kept inside min..max), kicking team's forwards advance to ball+34 (max 96), +-jit m of life
+P.corner={sd0:.04,sdG:.004,sdP:.05,hsd0:.25,hsdG:.03,hsdP:.1,low:.45,high:1.85,mid:.8,mMin:.5,mK:.9,mMax:2.2,hiBonus:1.15}; // corner: shooters aim at the 4 goal corners (low .45 m / high 1.85 m, inside the post by max(mMin, mMin+mK*lateral sd)) and the centre; kick error sd (rad) = (sd0+sdG*gd+sdP*max(0,2-nearest opponent))*finishing factor, height sd = hsd0+hsdG*gd+hsdP*..
 P.cbcap={margin:5}; // cbcap: when not attacking the back line stays at least margin m behind the most advanced opposing outfield player
 P.safe2={thr:.8,bonus:.012,pen:.03,mid:[10,20],midBonus:.006,l2:[20,30],l2Cost:.02,l3Cost:.06,loftCost:.03,loftMin:22,switchDy:20,thruCost:.05,thruMin:12,pmRoles:['DLP','Regista','BPD','AM','CAM','CM'],thruSure:.9}; // safe2: safe-pass preference (bonus above thr, penalty below), 10-20 m ground passes favoured, 20-30 m and >30 m ground passes costlier, through balls (behind the line) only for playmaker roles
 P.ireach={k:.95};
@@ -324,6 +325,7 @@ export const FLAGS={
  clr3:{on:false,domain:'decision',desc:'clearances only by CB/FB/DM/DLP, aimed wide not at the keeper'},
  edgepass:{on:false,domain:'decision',desc:'passes are not aimed within 2.5 m of the touchline'},
  fkform:{on:false,domain:'tactics',desc:'free-kick formation for long deliveries (defence drops, forwards advance, small movement)'},
+ corner:{on:false,domain:'decision',desc:'shots aimed at the four goal corners (low/high, inside the post by the expected error) with a smaller kick error; value includes P(on target)'},
  cbcap:{on:false,domain:'tactics',desc:'back line never higher than (most advanced opposing outfield player - P.cbcap.margin)'},
  safe2:{on:false,domain:'decision',desc:'safer pass choice: success bonus/penalty, 10-20 m ground passes favoured, 20-30 m (and >30 m) ground passes costlier, through balls only for playmakers'},
  plong:{on:false,domain:'decision',desc:'extra cost P.plong.cost on ground passes between P.plong.from and P.plong.to m (fewer 20-30 m ground passes)'},
