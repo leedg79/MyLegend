@@ -346,6 +346,33 @@ def _player_name(pid, club):
 _NAME_CACHE = {}
 
 
+def _nation_view(d, tid):
+    """National team page: manager, formation, starting XI (same pick rule as the match) and the rest of the squad."""
+    import national_team as nt
+    from tactics import SHAPES
+    from scouting import role_key as _rk
+    from role_growth import role_key as shape_role
+    c = WeeklyCareer(**d['career'])
+    day = str(c.social_state().date)
+    mgr = nt.manager(tid)
+    pool = nt.roster(d, c, tid, day)
+    hero = d.get('profile', {}).get('hero_id', 'hero-demo')
+    used, xi = set(), []
+    for slot, r, _ in SHAPES[mgr['formation']]:
+        cand = [p for p in pool if p['id'] not in used and shape_role(r) in p['roles']] or [p for p in pool if p['id'] not in used and ('GK' in p['roles']) == (r == 'GK')]
+        if not cand:
+            continue
+        p = max(cand, key=lambda p: p['evaluation'])
+        used.add(p['id'])
+        xi.append(dict(slot=slot, role=r, id=p['id'], name=p['name'], age=p['age'], score=round(p['evaluation'], 1), hero=p['id'] == hero))
+    rest = sorted((p for p in pool if p['id'] not in used), key=lambda p: -p['evaluation'])
+    row = lambda p: dict(id=p['id'], name=p['name'], age=p['age'], roles=list(p['roles']), score=round(p['evaluation'], 1), hero=p['id'] == hero)
+    t = mgr.get('tactic') or {}
+    return dict(id=tid, name=nt.country_name(tid), manager=mgr['name'], formation=mgr['formation'], style=mgr.get('style'),
+                tactic=dict(mentality=t.get('mentality'), buildup=t.get('buildup'), width=t.get('width'), press=t.get('press'), tempo=t.get('tempo')),
+                lineup=xi, bench=[row(p) for p in rest[:9]], reserves=[row(p) for p in rest[9:]], hero_in_squad=any(p['id'] == hero for p in pool), olympic=tid.startswith('U23'))
+
+
 def _leaders_view(d, c):
     hl = _hero_league(d, c)
     if not hl:
@@ -1045,6 +1072,8 @@ def get(path):
             return 200, _dump(options())
         if path == 'clubs':
             return 200, _dump(clubs())
+        if path.startswith('nation/'):
+            return 200, _dump(_nation_view(_need_state(), path[7:]))
         if path.startswith('club/'):
             import query_v35 as qv
             res = club(path[5:])
