@@ -627,20 +627,36 @@ def _press_report(d, c):
     if not hl:
         return None
     code = hl[0]
-    seasons = [k for k, comps in ps.state(d)['seasons'].items() if code in comps]
-    if not seasons:
+    all_seasons = ps.state(d)['seasons']
+    if not any(code in comps for comps in all_seasons.values()):
         return dict(summary='시즌 기록이 쌓이면 언론 평가가 나옵니다.', lines=[], grade_now=None, grade_future=None)
-    season = max(seasons, key=int)
-    rows = ps.state(d)['seasons'][season][code]
     hid = _profile(d)['hero_id']
+    base = code.partition(' : ')[0]
+    latest = max((k for k, comps in all_seasons.items() if code in comps), key=int)
+    # 새 시즌이 막 시작돼 3경기 미만이면 직전 시즌 기록으로 평가. 대회 코드가 달라도 같은 리그의 주인공 기록을 찾음.
+    pick = None
+    short = None
+    for season in sorted(all_seasons, key=int, reverse=True):
+        comps = all_seasons[season]
+        cands = [k for k, r in comps.items() if hid in r and k.partition(' : ')[0] == base]
+        if not cands:
+            continue
+        k = code if code in cands else max(cands, key=lambda x: comps[x][hid][ps.APPS])
+        apps = comps[k][hid][ps.APPS]
+        if apps >= 3 and sum(1 for r in comps[k].values() if r[ps.APPS] >= 3) >= 8:
+            pick = (season, k)
+            break
+        if short is None and season == latest:
+            short = apps
+    if pick is None:
+        n = short if short is not None else 0
+        return dict(summary=f'출전 3경기 이상부터 언론 평가가 나옵니다. (이번 시즌 {n}경기)', lines=[], grade_now=None, grade_future=None, league=code)
+    season, code = pick
+    rows = all_seasons[season][code]
     key = (season, code, len(rows), c.week)
     if key in _PRESS_CACHE:
         return _PRESS_CACHE[key]
     hero = rows.get(hid)
-    if not hero or hero[ps.APPS] < 3:
-        out = dict(summary='출전 3경기 이상부터 언론 평가가 나옵니다.', lines=[], grade_now=None, grade_future=None, league=code)
-        _PRESS_CACHE[key] = out
-        return out
     years = _years_passed(d)
     ages = {}
     for club_id in {r[ps.CLUB] for r in rows.values()}:
@@ -670,7 +686,7 @@ def _press_report(d, c):
     strong = max((pr, '경기력'), (pg, '결정력'), (pm, '꾸준한 출전'))[1]
     weak = min((pr, '경기력'), (pg, '공격 기여'), (pm, '출전 시간'))[1]
     summary = (f'{compname(code)} {c.age}세 전후 {len(peers)}명과 비교한 평가. 강점은 {strong}, 보완점은 {weak}. '
-               f'현재 {_grade(comp_now)}, 잠재 {_grade(comp_future)}.')
+               f'현재 {_grade(comp_now)}, 잠재 {_grade(comp_future)}.' + ('' if season == latest else ' (새 시즌 3경기 전까지 직전 시즌 기록 기준)'))
     out = dict(league=code, season=int(season), peers=len(peers), grade_now=_grade(comp_now), grade_future=_grade(comp_future),
                lines=lines, summary=summary, pct=dict(rating=pr, ga=pg, minutes=pm))
     _PRESS_CACHE.clear()
