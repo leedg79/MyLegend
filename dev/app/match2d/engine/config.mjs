@@ -157,6 +157,7 @@ P.drib2={CB:.15,FB:.3,WB:.8,W:1.5,sprintFrom:52.5}; // drib2: per-role dribble p
 P.nd.rzone={buf:.5,bufX:5,gap:3}; // rzone: role zones (roles.mjs) replace the 5-lane clamp; buf = extra lateral lanes, bufX = vertical buffer in m, gap = minimum lateral gap (m) between same-line players when defending
 P.ppath={step:.002,off:.025}; // ppath: pass cost by preference rank of the receiver role (k*step), unlisted role/other-side W: off
 P.fkwall={maxD:30,d5:25,wallD:9.2,gapW:.8,boxX:9,markGap:1.2,boxLine:22}; // fkwall: free kicks within maxD m of the goal (ball in the defending half)
+P.thrtk={maxD:40}; // thrtk: the full-back of the throw-in side takes the throw if he is within maxD m of the spot (else nearest outfield player)
 P.thrfm={max:25,minBack:6,minMid:12,maxX:80}; // thrfm: opponent throw-in -> the defending team shifts so that the mean of its back line and midfield line (the 1.5 line) is at the throw-in spot
 P.boxdef={box:20,eta:4,gap2:5.5,range:28,gap:2.5,n:2,near:4,maxEta:3,roles:['CB','FB','DM','DLP','CM']}; // boxdef: in the box area markers stand gap m goal-side of the attacker (stand-off) instead of 1-2 m; most advanced n unmarked attackers get a defender
 P.sblock={range:25,min:9,gap:2.5,maxEta:2.5,roles:['CB','DLP','DM','FB','CM']}; // sblock: shooting-lane block when the carrier is within range m of our goal
@@ -329,6 +330,7 @@ export const FLAGS={
  rzone:{on:false,domain:'tactics',desc:'role activity zones (lane path x vertical range) and same-line left-right order kept when defending'},
  boxdef:{on:false,domain:'tactics',desc:'defence inside 28 m of our goal: stand-off markers (3 m goal-side) and cover for the most advanced unmarked attackers'},
  ppath:{on:false,domain:'decision',desc:'preferred pass targets by passer role in order (433): GK->CB/FB/ST, CB->FB/DM/GK/CM, FB->CB/W(same side)/CM/GK, DM->CM/CB/FB/W/GK/ST, CM->CM/DM/W/ST, W->FB/CM/ST, ST->CM/W'},
+ thrtk:{on:false,domain:'rules',desc:'throw-ins are taken by the full-back of that side (within 40 m of the spot), otherwise the nearest outfield player'},
  thrfm:{on:false,domain:'tactics',desc:'opponent throw-in: defending team shifts its lines so that the throw-in spot is at its 1.5 line (between back line and midfield)'},
  fkwall:{on:false,domain:'tactics',desc:'free kick within 30 m: wall of 3 (<=25 m: 5), others laid out like a corner (counter ST/W, FBs at posts, rest mark; attackers in the box)'},
  sblock:{on:false,domain:'tactics',desc:'defender cuts the shooting lane 2-3 m in front of a carrier inside 25 m of our goal'},

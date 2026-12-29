@@ -112,6 +112,7 @@ export class Match48 extends Match47{
     else{const att=this.p.filter(p=>p.team!==T&&p.role!=='GK'&&p.id!==r.taker).sort((a,b)=>local(a,T).x-local(b,T).x),free=new Set(rest.map(p=>p.id));
      for(const a of att){const la=local(a,T);if(la.x>bl.x+28)continue;let best=null,bd=1e9;for(const p of rest){if(!free.has(p.id))continue;const dd=Math.hypot(p.x-a.x,p.y-a.y);if(dd<bd){bd=dd;best=p;}}if(best){free.delete(best.id);set(best,Math.max(1,la.x-S.markGap),la.y+(34-la.y)*.1,T);}}}}}}
  // fkform: a free kick far enough from goal can be played long -> positions for a 30-50 m delivery; players are not frozen on the spot (+-jit m)
+ pickThrower(r,own){if(!this.f48?.thrtk)return null;const sg=Math.sign(r.y-34)||1,fbs=own.filter(p=>p.role==='FB'&&Math.sign((p.home?.y??p.y)-34)===sg);if(!fbs.length)return null;const fb=fbs.sort((a,b)=>Math.hypot(a.x-r.x,a.y-r.y)-Math.hypot(b.x-r.x,b.y-r.y))[0];return Math.hypot(fb.x-r.x,fb.y-r.y)<=P.thrtk.maxD?fb:null;}
  afterThrowPlan(r){if(this.f48?.thrfm)this.throwForm(r);}
  throwForm(r){const T=1-r.team,bl=local(r,T),own=this.p.filter(p=>p.team===T&&p.role!=='GK'&&p.target),lt=p=>local(p.target,T),grp=g=>own.filter(p=>g.includes(p.role)),bk=grp(['CB','FB']),md=grp(['DM','DLP','CM','AM']);if(!bk.length||!md.length)return;
   const m1=bk.reduce((a,p)=>a+lt(p).x,0)/bk.length,m2=md.reduce((a,p)=>a+lt(p).x,0)/md.length,sh=clamp(bl.x-(m1+m2)/2,-P.thrfm.max,P.thrfm.max);if(Math.abs(sh)<1)return;

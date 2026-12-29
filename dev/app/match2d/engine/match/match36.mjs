@@ -29,7 +29,7 @@ export class Match36 extends Match35{
  const pending=this.events.findLast(e=>e.type==='restartPending');
  if(r.kind!=='kickoff'&&pending){const end=pending.exitX<0||pending.exitX>105;r.kind=end?(r.team===(pending.exitX<0?0:1)?'goalKick':'corner'):'throw';}
  const own=this.p.filter(p=>p.team===r.team);
- const taker=r.kind==='goalKick'?own.find(p=>p.role==='GK'):own.filter(p=>p.role!=='GK').sort((a,b)=>d(a,r)-d(b,r))[0];
+ const taker=(r.kind==='throw'?this.pickThrower?.(r,own):null)??(r.kind==='goalKick'?own.find(p=>p.role==='GK'):own.filter(p=>p.role!=='GK').sort((a,b)=>d(a,r)-d(b,r))[0]);
  r.taker=taker.id;r.mode=r.kind==='goalKick'?(this.random()<.5?'short':'long'):'normal';r.layout=new Map();
  // crnd: defending side at a corner = one ST/W stays up for the counter, FBs on near/far post, the rest mark around the box
  const cd=new Map();

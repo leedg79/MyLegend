@@ -13,7 +13,7 @@
  const fmt = m => Math.floor(m) + '′';
 
  window.legendMatch2D = payload => new Promise((resolve, reject) => {
-  const worker = new Worker('app/match2d/worker.mjs?v=m2d43', { type: 'module' });
+  const worker = new Worker('app/match2d/worker.mjs?v=m2d44', { type: 'module' });
   const S = {
    frames: [], t0: null, playT: 0, speed: 1, mode: 'all', paused: true, ended: false, summary: null,
    people: [], ev: [], log: [], snaps: [], emitted: 0, h2t: null, instr: { attack: 3, width: 2, shot: 3, dribble: 3, press: 3 }, heroRoles: [], heroRole: null,
