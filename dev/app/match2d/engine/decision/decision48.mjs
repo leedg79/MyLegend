@@ -133,7 +133,7 @@ export class Decision48{
     const edge=Math.min(q.y,68-q.y,q.x,105-q.x)<2.5?.004:0;add({type:'carry',q,duration:dur+tau},s,state(q,t,es.map(e=>predict(e,dur+tau)),mates.map(e=>predict(e,dur+tau))),.0015+FT+(box?.006:0)+(ownThird&&pressure<1.2?.003:0)+edge+urgency+ine(a));}
    const gd=d(p,g),angle=Math.abs(Math.atan2(37.66-p.y,Math.max(.1,Math.abs(g.x-p.x)))-Math.atan2(30.34-p.y,Math.max(.1,Math.abs(g.x-p.x))));
    if(gd<35)for(const y of [30.7,32.3,34,35.7,37.3]){const q={x:g.x,y},k=all.find(e=>e.role==='GK'),tau=turnTime(p,q),s=shotValue(p,gd,angle,Math.log(Math.max(.001,lane42(b,q,es.filter(e=>e!==k).map(e=>predict(e,tau)),23)))/4,k?d(k,q):5,pressure-tau)*(tau>.3?.8:1)*(m.f48?.aimsafe?pOnTarget(p,gd,y,es):1);const boxShot=gd<25&&Math.abs(p.y-34)<20.16;add({type:'shot',q,speed:shotSpeed43(p,gd),tau,xg:s},s,SHOT_GAIN+(boxShot?SECOND_BALL:0)/Math.max(s,.01),.002);}
-   if(ownThird)for(const yy of [me.y<34?12:56,34]){const q=point(me.x+42,yy,t),tau=turnTime(p,q)*.5;add({type:'clear',q,speed:28,loft:true,tau},.9,state(q,t,es)*.5,.0008+.0008*tau);}
+   if(ownThird&&(!m.f48?.clr3||P.clr3.roles.includes(p.role)))for(const yy of (m.f48?.clr3?[me.y<34?P.clr3.wide.L:P.clr3.wide.R]:[me.y<34?12:56,34])){const q=point(me.x+(m.f48?.clr3?P.clr3.dist:42),yy,t),tau=turnTime(p,q)*.5;add({type:'clear',q,speed:28,loft:true,tau},.9,state(q,t,es)*.5,.0008+.0008*tau);}
   }
   const hold=.5;add({type:'hold',q:{x:p.x,y:p.y},duration:hold},sig((pressure-hold)*5),state(p,t,es.map(e=>predict(e,hold)),mates),.001+FT+tempo*.0025+(p.holdTime??0)*.003+urgency);
   // crosses (wide final third -> box): real crosses connect far less often than an open-lane estimate says; re-score with CROSS_CAL
@@ -151,6 +151,7 @@ export class Decision48{
    if(!a.loft&&!thru&&!((p.role==='CB'||p.role==='FB')&&u.x<ub.x-3&&['CB','DLP','DM'].includes(a.r.role))){if(a.length>=S.mid[0]&&a.length<=S.mid[1])dv+=S.midBonus;else if(a.length>S.l2[0]&&a.length<=S.l2[1])dv-=S.l2Cost;else if(a.length>S.l2[1])dv-=S.l3Cost;}
    if(a.loft&&!thru&&!a.cross&&!(a.length>=S.loftMin&&Math.abs(a.q.y-p.y)>=S.switchDy)&&!(a.lead<4&&a.length<S.loftMin&&false))dv-=S.loftCost;
    if(thru&&!(pmR&&s0>=S.thruSure*.8))dv-=S.thruCost;a.value+=dv;}}
+  if(m.f48?.edgepass){const EM=P.edgepass.m;for(const a of actions){if(a.type!=='pass'||!a.q||a.cross)continue;if(a.q.y<EM||a.q.y>68-EM)a.q={...a.q,y:Math.max(EM,Math.min(68-EM,a.q.y))};}}
   if(m.f48?.escape&&p.role!=='GK'){const E=P.escape,ub=local(b,t);let s=p.esc51;if(!s||s.last<m.t-2.5)s=p.esc51={t0:m.t,last:m.t,turns:0,ang:null,px:p.x,py:p.y,n:0};s.last=m.t;s.n++;
    {const dx=p.x-s.px,dy=p.y-s.py;if(Math.hypot(dx,dy)>.4){const an=Math.atan2(dy,dx);if(s.ang!=null){let dd=Math.abs(an-s.ang);if(dd>Math.PI)dd=2*Math.PI-dd;if(dd>E.turnAng)s.turns++;}s.ang=an;s.px=p.x;s.py=p.y;}}
    if((s.turns>=E.turns||m.t-s.t0>=E.dur&&s.turns>=1)&&ub.x<E.xMax){m.escN=(m.escN||0)+1;const grp=p.role==='CB'||p.role==='FB'?['GK','CB','DM','DLP']:['DM','DLP','CB','CM'].includes(p.role)?['DM','DLP','CB','GK']:['DM','DLP','CM','FB'];

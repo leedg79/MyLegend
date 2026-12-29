@@ -157,6 +157,10 @@ P.drib2={CB:.15,FB:.3,WB:.8,W:1.5,sprintFrom:52.5}; // drib2: per-role dribble p
 P.nd.rzone={buf:.5,bufX:5,gap:3}; // rzone: role zones (roles.mjs) replace the 5-lane clamp; buf = extra lateral lanes, bufX = vertical buffer in m, gap = minimum lateral gap (m) between same-line players when defending
 P.sblock={range:25,min:9,gap:2.5,maxEta:2.5,roles:['CB','DLP','DM','FB','CM']}; // sblock: shooting-lane block when the carrier is within range m of our goal
 P.escape={turns:3,dur:3.5,turnAng:1,xMax:75,carryPen:.1,shotPen:.0,bonus:.12,roleBonus:.03,safeS:.85,free:4,backMin:3}; // escape: after turns direction changes (or dur s) without a release, prefer a safe backward pass to an unmarked player
+P.lineup={ballX:38,margin:2,gapMax:34}; // lineup: ball in the middle third and no run/drop trigger -> the back line is not pulled down by the opposing forward (dl8/cbcap), it keeps its reference line (at most margin m goal-side of the most advanced opponent)
+P.clr3={roles:['CB','FB','DM','DLP'],dist:34,wide:{L:10,R:58}}; // clr3: clearances only by CB/FB/DM/DLP, wide lanes (no central lofted kick to the keeper), dist m
+P.edgepass={m:2.5}; // edgepass: ground/lofted non-cross passes are aimed at least m inside the touchline
+P.fkform={minGoalD:30,back:{CB:28,FB:28,DM:16,DLP:16,CM:16},backMin:{CB:12,FB:12,DM:20,DLP:20,CM:20},backMax:{CB:36,FB:36,DM:50,DLP:50,CM:50},fwd:34,fwdMax:96,jit:1.5}; // fkform: free kick that can be played long -> defenders drop to cover 30-50 m flights (CB/FB ball.x-28 etc., kept inside min..max), kicking team's forwards advance to ball+34 (max 96), +-jit m of life
 P.cbcap={margin:5}; // cbcap: when not attacking the back line stays at least margin m behind the most advanced opposing outfield player
 P.safe2={thr:.8,bonus:.012,pen:.03,mid:[10,20],midBonus:.006,l2:[20,30],l2Cost:.02,l3Cost:.06,loftCost:.03,loftMin:22,switchDy:20,thruCost:.05,thruMin:12,pmRoles:['DLP','Regista','BPD','AM','CAM','CM'],thruSure:.9}; // safe2: safe-pass preference (bonus above thr, penalty below), 10-20 m ground passes favoured, 20-30 m and >30 m ground passes costlier, through balls (behind the line) only for playmaker roles
 P.ireach={k:.95};
@@ -316,6 +320,10 @@ export const FLAGS={
  rzone:{on:false,domain:'tactics',desc:'role activity zones (lane path x vertical range) and same-line left-right order kept when defending'},
  sblock:{on:false,domain:'tactics',desc:'defender cuts the shooting lane 2-3 m in front of a carrier inside 25 m of our goal'},
  escape:{on:false,domain:'decision',desc:'after 3 direction changes or 3.5 s on the ball outside the box, prefer a safe back pass to an unmarked teammate (GK, rear CB, DM/CB, CM/FB by role)'},
+ lineup:{on:false,domain:'tactics',desc:'back line keeps its reference line while the ball is in the middle third and no drop trigger'},
+ clr3:{on:false,domain:'decision',desc:'clearances only by CB/FB/DM/DLP, aimed wide not at the keeper'},
+ edgepass:{on:false,domain:'decision',desc:'passes are not aimed within 2.5 m of the touchline'},
+ fkform:{on:false,domain:'tactics',desc:'free-kick formation for long deliveries (defence drops, forwards advance, small movement)'},
  cbcap:{on:false,domain:'tactics',desc:'back line never higher than (most advanced opposing outfield player - P.cbcap.margin)'},
  safe2:{on:false,domain:'decision',desc:'safer pass choice: success bonus/penalty, 10-20 m ground passes favoured, 20-30 m (and >30 m) ground passes costlier, through balls only for playmakers'},
  plong:{on:false,domain:'decision',desc:'extra cost P.plong.cost on ground passes between P.plong.from and P.plong.to m (fewer 20-30 m ground passes)'},

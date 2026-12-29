@@ -99,7 +99,7 @@ export class Match48 extends Match47{
   const rv=super.receiver41();if(this.f48?.pre)this.pre48();return rv;
  }
  // ---- fat
- prepare(r){super.prepare(r);if(!this.f48?.setp||r.kind==='penalty'||(r.kind!=='freeKick'&&r.kind!=='corner'))return;const S=P.setp,set=(p,lx,ly,T)=>{const g=T?{x:105-lx,y:68-ly}:{x:lx,y:ly},q={x:clamp(g.x,.5,104.5),y:clamp(g.y,.5,67.5),task:'restart'};r.layout.set(p.id,q);p.target=q;};
+ prepare(r){super.prepare(r);if(this.f48?.fkform&&r.kind==='freeKick')this.fkForm(r);if(!this.f48?.setp||r.kind==='penalty'||(r.kind!=='freeKick'&&r.kind!=='corner'))return;const S=P.setp,set=(p,lx,ly,T)=>{const g=T?{x:105-lx,y:68-ly}:{x:lx,y:ly},q={x:clamp(g.x,.5,104.5),y:clamp(g.y,.5,67.5),task:'restart'};r.layout.set(p.id,q);p.target=q;};
   for(const T of [0,1]){const bl=local(r,T),mine=this.p.filter(p=>p.team===T&&p.role!=='GK'&&p.id!==r.taker);
    if(r.team===T){ // kicker side: cover holders
     if(bl.x<S.attackThird)continue;const cbh=this.p.filter(p=>p.team===T&&p.role==='CB').map(p=>local(p.home,T).x),cb=cbh.length?cbh.reduce((a,b)=>a+b)/cbh.length:30;
@@ -111,6 +111,12 @@ export class Match48 extends Match47{
     if(bl.x>=S.deep){for(const p of rest.filter(p=>['CB','FB','DM','DLP'].includes(p.role))){const lp=local(p,T);if(lp.x>S.boxLine)set(p,S.boxLine,lp.y,T);}}
     else{const att=this.p.filter(p=>p.team!==T&&p.role!=='GK'&&p.id!==r.taker).sort((a,b)=>local(a,T).x-local(b,T).x),free=new Set(rest.map(p=>p.id));
      for(const a of att){const la=local(a,T);if(la.x>bl.x+28)continue;let best=null,bd=1e9;for(const p of rest){if(!free.has(p.id))continue;const dd=Math.hypot(p.x-a.x,p.y-a.y);if(dd<bd){bd=dd;best=p;}}if(best){free.delete(best.id);set(best,Math.max(1,la.x-S.markGap),la.y+(34-la.y)*.1,T);}}}}}}
+ // fkform: a free kick far enough from goal can be played long -> positions for a 30-50 m delivery; players are not frozen on the spot (+-jit m)
+ fkForm(r){const F=P.fkform,K=r.team,jt=()=>(this.random()*2-1)*F.jit,toAbs=(T,lx,ly)=>T?{x:105-lx,y:68-ly}:{x:lx,y:ly},put=(p,T,lx,ly)=>{const g=toAbs(T,lx,ly),q={x:clamp(g.x,.5,104.5),y:clamp(g.y,.5,67.5),task:'restart'};r.layout.set(p.id,q);p.target=q;};
+  const gd=Math.hypot((K?0:105)-r.x,34-r.y);if(gd<F.minGoalD)return;
+  for(const T of [0,1]){const bl=local(r,T);
+   if(T===K){for(const p of this.p){if(p.team!==T||p.role==='GK'||p.id===r.taker)continue;const lp=local(p,T);if(['ST','W','AM'].includes(p.role)){const lx=Math.min(F.fwdMax,Math.max(lp.x,bl.x+F.fwd)+jt());put(p,T,lx,clamp(lp.y+jt()*2,6,62));}else if(p.role==='CM'){const lx=Math.max(lp.x,bl.x+12)+jt();put(p,T,lx,clamp(lp.y+jt(),6,62));}}}
+   else{for(const p of this.p){if(p.team!==T||p.role==='GK')continue;if(Math.hypot(p.x-r.x,p.y-r.y)<10.8)continue;const k=F.back[p.role];if(k==null)continue;const lx=clamp(bl.x-k,F.backMin[p.role],F.backMax[p.role])+jt(),lp=local(p,T);put(p,T,Math.min(lp.x,lx),clamp(lp.y+jt(),6,62));}}}}
  step(){super.step();if(this.f48?.fat)for(const p of this.p)if(p.judgBase43!=null)p.judgment=p.judgBase43;if(this.f48?.tfoul)this.tfoul48();}
 
  // ---- gk3: the keeper follows the predicted path of any ball coming into his box: runs to the first point of the path he can reach in time (claim), otherwise to the nearest reachable point for fast shots
