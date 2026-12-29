@@ -152,7 +152,7 @@ P.dsprint={gap:1,xMax:50,range:30,n:3,lead:1.2};
 P.fastT={third:.003,box:.008};
 P.gk1={stop:15,minL:2.5,half:5,chase:5,pressD:24};
 P.plong={from:20,to:30,cost:.015};
-P.plan={xMin:70,wideY:16,dur:4,shotD:27,minS:.35,alt:.12,altK:.004,altMax:.6,readS:.5,readK:.9}; // plan: a take-on in the opponent final third fixes the next play (wide W: cross while opposing CBs are not all in the box, cut-back when they are; inside W/AM/ST: shot); creativity/vision/judgment raise the chance to choose otherwise
+P.plan={xMin:70,wideY:16,dur:4,shotD:20,shotY:17,minS:.35,alt:.12,altK:.004,altMax:.6,readS:.5,readK:.9}; // plan: a take-on in the opponent final third fixes the next play (wide W: cross while opposing CBs are not all in the box, cut-back when they are; inside W/AM/ST: shot); creativity/vision/judgment raise the chance to choose otherwise
 P.drib2={CB:.15,FB:.3,WB:.8,W:1.5,sprintFrom:52.5}; // drib2: per-role dribble preference (multiplier of carry value); CB/FB take no free-run sprint carry in their own half
 P.nd.rzone={buf:.5,bufX:5,gap:3}; // rzone: role zones (roles.mjs) replace the 5-lane clamp; buf = extra lateral lanes, bufX = vertical buffer in m, gap = minimum lateral gap (m) between same-line players when defending
 P.sblock={range:25,min:9,gap:2.5,maxEta:2.5,roles:['CB','DLP','DM','FB','CM']}; // sblock: shooting-lane block when the carrier is within range m of our goal

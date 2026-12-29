@@ -206,7 +206,7 @@ export class Decision48{
   // plan: a run in the opponent final third carries its next play with it (cross / cut-back / shot); creativity, vision and judgment raise the chance to choose otherwise
   if(m.f48?.plan&&best&&p.role!=='GK'&&['W','ST','AM'].includes(p.role)&&!['ap','treq','dw','wp'].includes(p.roleId)){const PL=P.plan,pl=p.plan51,valid=pl&&pl.ctl===p.controlAt&&m.t<pl.until&&m.t>pl.t0+.05;
    if(valid&&best.type!=='shot'){let ch=null;const ab=(((p.creativity??75)-75)+((p.vision??75)-75)+((p.judgment??75)-75));
-    if(pl.kind==='shot'){const gd=d(p,g);if(gd<=PL.shotD&&gd>=6){const fy=p.y>34?30.9:37.1,q={x:g.x,y:fy};ch={type:'shot',q,speed:shotSpeed43(p,gd)*.95,tau:turnTime(p,q),xg:.05,success:.05,value:1,plan:1};}}
+    if(pl.kind==='shot'){const gd=d(p,g);if(gd<=PL.shotD&&gd>=6&&Math.abs(p.y-34)<=PL.shotY){const fy=p.y>34?30.9:37.1,q={x:g.x,y:fy};ch={type:'shot',q,speed:shotSpeed43(p,gd)*.95,tau:turnTime(p,q),xg:.05,success:.05,value:1,plan:1};}}
     else{const cs=actions.filter(a=>a.type==='pass'&&a.r&&a.r.role!=='GK'&&a.success>=PL.minS);
      const pool=pl.kind==='cross'?cs.filter(a=>a.cross||(()=>{const u=local(a.q,t);return u.x>88.5&&Math.abs(u.y-34)<12;})()):cs.filter(a=>{const u=local(a.q,t);return u.x>=80&&u.x<me.x-1&&Math.abs(u.y-34)<14;});
      ch=pool.sort((a,x)=>x.success-a.success)[0]??null;if(ch)ch={...ch,plan:1};}
