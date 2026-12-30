@@ -3,7 +3,7 @@ import {sk} from '../core/attr.mjs';
 // Decision43: decision35 + body orientation (turn time), clearance rule, real receiver ability,
 // consistent prediction horizon for every option, tempo setting with a fixed scale.
 import {applySettings} from './settings48.mjs';
-import {P} from '../config.mjs';
+import {P,finAcc} from '../config.mjs';
 import {clamp,d,local,point,eta,state,loss,predict,sig,zone} from '../core/common35.mjs';
 // pass-lane model with the same 1.15 m ball reach the physics uses (common35.lane assumes 0.85 m)
 function lane42(a,b,es,speed=15){let m=3;const len=d(a,b);for(const f of [.25,.5,.75,1]){const q={x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f};for(const e of es)m=Math.min(m,eta(e,q,1.15)-len*f/speed);}return sig((m+.22)*4);}
@@ -30,7 +30,7 @@ export function freeAhead(m,p){const SP=P.sprint,t=p.team,g={x:t?0:105,y:34},gx=
  for(const e of m.p){if(e.team===t||e.role==='GK')continue;const rx=e.x-p.x,ry=e.y-p.y,pr=rx*ux+ry*uy,pp=Math.abs(-rx*uy+ry*ux);if(pr>-2&&pr<L+SP.margin&&pp<SP.half)return false;if(eta(e,q)<L/(vt*.9)*SP.etaK+SP.etaPlus)return false;}return true;}
 // aimsafe: share of shots aimed at lateral point y that stay between the posts, from the kick error model (sd of the angle error = .12+.008*gd+.06*max(0,2-nearest opponent), scaled by long-shot skill)
 const Phi=z=>.5*(1+Math.tanh(.7978845608*(z+.044715*z*z*z)));
-const pOnTarget=(p,gd,y,es)=>{const near=Math.min(5,...es.filter(e=>e.role!=='GK').map(e=>Math.hypot(e.x-p.x,e.y-p.y))),long=Math.max(0,Math.min(1,(p.longShots??75)/100)),sd=Math.max(.5,gd*(.12+.008*gd+.06*Math.max(0,2-near))*(1+(.75-long)*1.6)*P.aimsafe.k);return Phi((37.66-y)/sd)-Phi((30.34-y)/sd);};
+const pOnTarget=(p,gd,y,es,fm=1)=>{const near=Math.min(5,...es.filter(e=>e.role!=='GK').map(e=>Math.hypot(e.x-p.x,e.y-p.y))),long=Math.max(0,Math.min(1,(p.longShots??75)/100)),sd=Math.max(.5,gd*(.12+.008*gd+.06*Math.max(0,2-near))*(1+(.75-long)*1.6)*P.aimsafe.k*fm);return Phi((37.66-y)/sd)-Phi((30.34-y)/sd);};
 export const dribbleSpeed=p=>(p.vmax43??7.2)*(.62+.2*(p.dribbling??75)/100);
 // instep shot speed from ability (mean instep kick about 23 m/s); close placed finishes a little softer
 export const shotSpeed43=(p,gd)=>(15+.107*((gd>18?(p.longShots??75):sk(p,'shoot'))*.6+(p.strength??75)*.4))*(gd<10?.9:1);
@@ -139,7 +139,7 @@ export class Decision48{
    const gd=d(p,g),angle=Math.abs(Math.atan2(37.66-p.y,Math.max(.1,Math.abs(g.x-p.x)))-Math.atan2(30.34-p.y,Math.max(.1,Math.abs(g.x-p.x))));
    const CN=m.f48?.corner?P.corner:null,cAims=CN?(()=>{const near=Math.min(5,...all.map(e=>Math.hypot(e.x-p.x,e.y-p.y))),long=Math.max(0,Math.min(1,(p.longShots??75)/100)),sk=(1+(.75-long)*1.6),sdL=Math.max(.3,gd*(CN.sd0+CN.sdG*gd+CN.sdP*Math.max(0,2-near))*sk),sdH=CN.hsd0+CN.hsdG*gd+CN.hsdP*Math.max(0,2-near),mg=Math.max(CN.mMin,Math.min(CN.mMax,CN.mMin+CN.mK*sdL)),yL=30.34+mg,yR=37.66-mg;return {sdL,sdH,list:[[yL,CN.low],[yR,CN.low],[yL,CN.high],[yR,CN.high],[34,CN.mid]]};})():null;
    const SDmp=m.f48?.mrange&&gd>14?Math.exp(-Math.log(1/P.mrange.val)*Math.min(1,(gd-14)/11))*((p.role==='W'||p.role==='CM')?P.mrange.wcm:1):1;
-   if(gd<35)for(const aim of (cAims?cAims.list:[30.7,32.3,34,35.7,37.3].map(y=>[y,null]))){const y=aim[0],q=aim[1]==null?{x:g.x,y}:{x:g.x,y,h:aim[1]},k=all.find(e=>e.role==='GK'),tau=turnTime(p,q),s=shotValue(p,gd,angle,Math.log(Math.max(.001,lane42(b,q,es.filter(e=>e!==k).map(e=>predict(e,tau)),23)))/4,k?d(k,q):5,pressure-tau)*(tau>.3?.8:1)*(m.f48?.aimsafe?pOnTarget(p,gd,y,es):1)*SDmp*(cAims?(Phi((37.66-y)/cAims.sdL)-Phi((30.34-y)/cAims.sdL))*Phi((2.44-aim[1])/cAims.sdH)*(aim[1]>1.4?CN.hiBonus:1):1);const boxShot=gd<25&&Math.abs(p.y-34)<20.16;add({type:'shot',q,speed:shotSpeed43(p,gd),tau,xg:s},s,SHOT_GAIN+(boxShot?SECOND_BALL:0)/Math.max(s,.01),.002);}
+   if(gd<35)for(const aim of (cAims?cAims.list:[30.7,32.3,34,35.7,37.3].map(y=>[y,null]))){const y=aim[0],q=aim[1]==null?{x:g.x,y}:{x:g.x,y,h:aim[1]},k=all.find(e=>e.role==='GK'),tau=turnTime(p,q),s=shotValue(p,gd,angle,Math.log(Math.max(.001,lane42(b,q,es.filter(e=>e!==k).map(e=>predict(e,tau)),23)))/4,k?d(k,q):5,pressure-tau)*(tau>.3?.8:1)*(m.f48?.aimsafe?pOnTarget(p,gd,y,es,m.f48?.fin75?finAcc(p,gd):1):1)*SDmp*(cAims?(Phi((37.66-y)/cAims.sdL)-Phi((30.34-y)/cAims.sdL))*Phi((2.44-aim[1])/cAims.sdH)*(aim[1]>1.4?CN.hiBonus:1):1);const boxShot=gd<25&&Math.abs(p.y-34)<20.16;add({type:'shot',q,speed:shotSpeed43(p,gd),tau,xg:s},s,SHOT_GAIN+(boxShot?SECOND_BALL:0)/Math.max(s,.01),.002);}
    if(ownThird&&(!m.f48?.clr3||P.clr3.roles.includes(p.role)))for(const yy of (m.f48?.clr3?[me.y<34?P.clr3.wide.L:P.clr3.wide.R]:[me.y<34?12:56,34])){const q=point(me.x+(m.f48?.clr3?P.clr3.dist:42),yy,t),tau=turnTime(p,q)*.5;add({type:'clear',q,speed:28,loft:true,tau},.9,state(q,t,es)*.5,.0008+.0008*tau);}
   }
   const hold=.5;add({type:'hold',q:{x:p.x,y:p.y},duration:hold},sig((pressure-hold)*5),state(p,t,es.map(e=>predict(e,hold)),mates),.001+FT+tempo*.0025+(p.holdTime??0)*.003+urgency);
