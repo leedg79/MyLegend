@@ -10,6 +10,7 @@ from datetime import date, timedelta
 import server
 from world_db import read_db
 import career_market as cm
+import re
 import competitions as comp
 from economy import state as economy_state, save as economy_save
 from role_growth import profile as role_profile
@@ -587,6 +588,15 @@ def _hero_league(d, c):
     league = cm.clubs().get(c.social_club_id, {}).get('league')
     if not league:
         return None
+    # 승강으로 리그가 바뀐 경우를 반영: 현재 시즌 대진의 소속 리그를 우선(competitions.public과 같은 규칙)
+    try:
+        today = c.social_state().date
+        seasons = (d.get('competitions') or {}).get('seasons') or {}
+        cur = seasons.get(f'K{today.year}' if league == 'KOR1' else f'E{comp_mod.year_for(today)}')
+        if cur:
+            league = next((k for k, ts in cur['members'].items() if c.social_club_id in ts), league)
+    except Exception:
+        pass
     return (league if tier == 2 else f"{league} : {'U19' if tier == 0 else 'RES'}", tier)
 
 
@@ -628,17 +638,19 @@ def _press_report(d, c):
         return None
     code = hl[0]
     all_seasons = ps.state(d)['seasons']
-    if not any(code in comps for comps in all_seasons.values()):
-        return dict(summary='시즌 기록이 쌓이면 언론 평가가 나옵니다.', lines=[], grade_now=None, grade_future=None)
     hid = _profile(d)['hero_id']
     base = code.partition(' : ')[0]
-    latest = max((k for k, comps in all_seasons.items() if code in comps), key=int)
+    if not any(hid in r for comps in all_seasons.values() for r in comps.values()):
+        return dict(summary='시즌 기록이 쌓이면 언론 평가가 나옵니다.', lines=[], grade_now=None, grade_future=None)
+    latest = max(all_seasons, key=int)
     # 새 시즌이 막 시작돼 3경기 미만이면 직전 시즌 기록으로 평가. 대회 코드가 달라도 같은 리그의 주인공 기록을 찾음.
     pick = None
     short = None
     for season in sorted(all_seasons, key=int, reverse=True):
         comps = all_seasons[season]
-        cands = [k for k, r in comps.items() if hid in r and k.partition(' : ')[0] == base]
+        suffix = code.partition(' : ')[2]
+        cands = [k for k, r in comps.items() if hid in r and k.partition(' : ')[2] == suffix and re.fullmatch(r'[A-Z]{3}\d', k.partition(' : ')[0])]
+        cands = [k for k in cands if k.partition(' : ')[0] == base] or cands
         if not cands:
             continue
         k = code if code in cands else max(cands, key=lambda x: comps[x][hid][ps.APPS])
