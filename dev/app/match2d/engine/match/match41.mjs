@@ -46,7 +46,7 @@ export class Match41 extends Match39{
     if(this.random()<chance){if(this.f48?.gk4){g.x=b.x;g.y=b.y;g.slide=this.t;}Object.assign(b,{x:g.x,y:g.y,z:0,vz:0,vx:0,vy:0,owner:g.id,last:g.id,deliberate:true});g.controlAt=this.t;o.recoverUntil=this.t+.3;this.intent=null;this.next=this.t+.6;this.log('smother',{by:g.id,from:o.id});return;}
     g.recoverUntil=this.t+.9;this.log('smotherMiss',{by:g.id,from:o.id});continue;}
    // dive on a contested loose ball in the box
-   if(!o&&b.z<.6&&inBox(b,t)&&d(g,b)<(this.f48?.gk4?P.gk4.diveR:this.f48?.gk2?P.gk2.diveR:2.3)&&d(g,b)>1.0&&this.t>=(g.smother41??0)){const last=this.p.find(e=>e.id===b.last),sp=Math.hypot(b.vx,b.vy);
+   if(!o&&b.z<.6&&inBox(b,t)&&!(this.f48?.gkbody&&this.holeOk&&this.holeAt===this.kickedAt)&&d(g,b)<(this.f48?.gk4?P.gk4.diveR:this.f48?.gk2?P.gk2.diveR:2.3)&&d(g,b)>1.0&&this.t>=(g.smother41??0)){const last=this.p.find(e=>e.id===b.last),sp=Math.hypot(b.vx,b.vy);
     if(sp<(this.f48?.gk4?P.gk4.diveSp:16)&&!(b.deliberate&&last?.team===t)&&(this.f48?.gk4||this.p.some(e=>e.team!==t&&d(e,b)<4))){g.smother41=this.t+.8;
      if(this.f48?.gk5&&clamp(.75-.02*sp,.3,.75)+P.gk4.diveAdd+P.gk5.diveBoost-.01*d(g,b)*d(g,b)<P.gk5.minP){g.smother41=this.t+.5;continue;}
      if(this.random()<clamp(.75-.02*sp,.3,.75)+(this.f48?.gk4?P.gk4.diveAdd:this.f48?.gk2?P.gk2.diveAdd:0)){if(this.f48?.gk4){g.x=b.x;g.y=b.y;g.slide=this.t;}Object.assign(b,{x:g.x,y:g.y,z:0,vz:0,vx:0,vy:0,owner:g.id,last:g.id,deliberate:true});g.controlAt=this.t;this.intent=null;this.next=this.t+.6;this.log('diveClaim',{by:g.id});return;}
