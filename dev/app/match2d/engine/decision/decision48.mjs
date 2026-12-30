@@ -146,8 +146,8 @@ export class Decision48{
    if(m.f48?.gkaim&&gd<P.gkaim.maxGd){const K=P.gkaim,k=all.find(e=>e.role==='GK');
     if(k){const gx=Math.abs(g.x-p.x),kx=Math.abs(k.x-p.x),kOut=Math.abs(g.x-k.x),inFront=kx>1.5&&kx<gx-.5&&(g.x-p.x)*(k.x-p.x)>0,rat=gx/Math.max(.1,kx);
      const addAim=(kd,y,h,sp,fac,eff,flat)=>{if(y<30.8||y>37.2)return;const q={x:g.x,y,h,kd},tau=turnTime(p,q),s=shotValue(p,gd,angle,flat?0:Math.log(Math.max(.001,lane42(b,q,es.filter(e=>e!==k).map(e=>predict(e,tau)),23)))/4,eff,pressure-tau)*(tau>.3?.8:1)*pOnTarget(p,gd,y,es,(m.f48?.fin75?finAcc(p,gd):1)*(kd==='leg'?K.legAcc:1))*SDmp*fac;const boxShot=gd<25&&Math.abs(p.y-34)<20.16;add({type:'shot',q,speed:sp,tau,xg:s},s,SHOT_GAIN+(boxShot?SECOND_BALL:0)/Math.max(s,.01),.002);};
-     if(inFront){const sp=shotSpeed43(p,gd),yk=(yy)=>p.y+(yy-p.y)*rat;
-      addAim('leg',yk(k.y),K.legH,Math.min(sp,K.legSp),1,K.eff);
+     if(inFront){const gxx=g.x-p.x,gyy=34-p.y,gll=Math.hypot(gxx,gyy)||1,oo1=m.f48?.gk1v1&&gll<=P.gk1v1.maxD&&!all.some(e=>{if(e.role==='GK')return false;const rx=e.x-p.x,ry=e.y-p.y,pr=(rx*gxx+ry*gyy)/gll,pp=Math.abs((-rx*gyy+ry*gxx)/gll);return pr>-1&&pr<gll&&pp<P.gk1v1.half;});const sp=shotSpeed43(p,gd),yk=(yy)=>p.y+(yy-p.y)*rat;
+      if(oo1)addAim('leg',yk(k.y),K.legH,Math.min(sp,K.legSp),K.legF,K.eff);
       for(const sg of [-1,1]){addAim('flank',yk(k.y+sg*K.flOff),Math.min(2.2,K.flZ*rat),sp,1,K.eff);}
       const hf=K.faceZ*rat;if(hf<=2.3)addAim('face',yk(k.y),hf,sp,1,K.eff);
       if(kOut>=K.chipOut&&gd<=K.chipGd&&kx>=5){const hg=K.chipH,den=K.chipZ-hg*kx/gx;if(den>.3){const s2=Math.max(7,Math.min(20,Math.sqrt(4.905*kx*(gx-kx)/den)));addAim('chip',34,hg,s2,K.chipF,K.effChip,true);}}}}}
