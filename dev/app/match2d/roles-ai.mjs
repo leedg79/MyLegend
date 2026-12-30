@@ -1,5 +1,5 @@
 // AI 감독의 롤 배정: 포메이션 슬롯마다 후보 롤의 (선수 능력 적합도 + 주 발 조건) 점수에서 같은 팀 다른 롤과 구역이 겹치는 만큼 뺀다.
-import { ROLES } from './roles.mjs?v=m2d51';
+import { ROLES } from './roles.mjs?v=m2d52';
 
 const OPPOSITE_FOOT = new Set(['ifwd', 'iw', 'ifb', 'iwb']);   // 반대발이면 안쪽으로 접기 쉬움
 const SAME_FOOT = new Set(['w', 'wb', 'fb']);

@@ -1,6 +1,6 @@
 // 2D 경기 계산 워커: 경기를 앞서 계산해 프레임(10fps)과 기록을 화면으로 보낸다.
-import { Match2D } from './api.mjs?v=m2d51';
-import { rolesOf } from './roles.mjs?v=m2d51';
+import { Match2D } from './api.mjs?v=m2d52';
+import { rolesOf } from './roles.mjs?v=m2d52';
 
 let g = null, lead = 20, playT = 0, running = false, sentEv = 0, sentLog = 0, finished = false;
 const FR = 5 + 44 + 3;                 // t, ball(x,y,z,owner), 22명(x,y), score a,b, half
