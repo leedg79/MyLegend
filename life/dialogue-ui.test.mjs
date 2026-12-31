@@ -1,7 +1,7 @@
 // Production UI integration with a minimal DOM/canvas adapter.
 import assert from 'node:assert/strict';
 import * as E from './engine.mjs?v=27';
-const state=E.newState();state.met.push('cc');E.advance(state,1200-state.minute);
+const state=E.newState();
 const storage=new Map([[E.KEY,JSON.stringify(state)]]);
 globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
 let frame=null,drawCalls=0;
@@ -13,7 +13,7 @@ const ctx=new Proxy({},{
  return ()=>{};},set(){return true;}
 });
 class Elem{
- constructor(tag='div'){this.tagName=tag.toUpperCase();this.children=[];this.style={};this.hidden=false;this.dataset={};this._text='';this.scrollHeight=0;}
+ constructor(tag='div'){this.tagName=tag.toUpperCase();this.children=[];this.style={};this.classList={toggle(){}};this.hidden=false;this.dataset={};this._text='';this.scrollHeight=0;}
  set textContent(t){this._text=String(t??'');this.children=[];}
  get textContent(){return this._text+this.children.map(c=>c.textContent??'').join('');}
  append(...v){this.children.push(...v);}
@@ -36,29 +36,38 @@ get('loading').hidden=false;get('panel').hidden=true;get('dialog').hidden=true;
 
 function findButton(el,title){if(el.tagName==='BUTTON'&&el.textContent===title)return el;for(const c of el.children||[]){const result=findButton(c,title);if(result)return result;}return null;}
 const saved=()=>JSON.parse(storage.get(E.KEY));
-await import('./game.mjs?v=27');
-get('phoneBtn').onclick();
-const cc=get('panel').children.flatMap(c=>c.children||[]).find(c=>c.textContent.includes('루시아'));
-assert(cc);findButton(cc,'전화하기').onclick();
+await import('./game.mjs?v=32');
+get('action').onclick();
+const father=get('panel').children.flatMap(c=>c.children||[]).find(c=>c.textContent.includes('아버지'));assert(father);findButton(father,'말 걸기').onclick();
 assert(!get('dialog').hidden);
-const support=findButton(get('choices'),'응, 더 이야기해 줘.');
-assert(support);support.onclick();
-assert.match(get('transcript').textContent,/처음 보는 옷/);
-const pending=saved();assert.equal(pending.dialogueSession.phase,'choice');
-assert.equal(pending.relations.cc,12);
+const support=findButton(get('choices'),'가볍게 안부를 나눈다');assert(support);support.onclick();
+const pending=saved();assert.equal(pending.dialogueSession.phase,'end');assert.match(pending.dialogueSession.routine,/^father-v11:/);assert.equal(pending.relations.father,67);
+assert(findButton(get('choices'),'자동 진행 일시정지'));
 support.onclick();assert.equal(saved().dialogueSession.transcript.length,pending.dialogueSession.transcript.length);
+findButton(get('choices'),'자동 진행 일시정지').onclick();
 const transcript=get('transcript').textContent;
-// Simulate full page reload: fresh nodes and production game module, same storage.
+// Fresh page, same storage: resumes the exact displayed dialogue turn.
 nodes.clear();get('loading').hidden=false;get('panel').hidden=true;get('dialog').hidden=true;
-await import('./game.mjs?v=27-reload');
+await import('./game.mjs?v=32-reload');
 assert(!get('dialog').hidden);assert.equal(get('transcript').textContent,transcript);
+while(findButton(get('choices'),'계속 ▶'))findButton(get('choices'),'계속 ▶').onclick();
+findButton(get('choices'),'대화 종료 · 친밀도 +2').onclick();
+assert(get('dialog').hidden);assert.equal(saved().dialogueSession,undefined);
+assert.equal(saved().relations.father,67);assert.equal(saved().appointments.length,0);
+console.log('PASS: father policy UI, automatic controls, persisted line reload, stale button and weekly reward (mock DOM/canvas)');
+// Saved pre-policy phone graph remains interactive after upgrade, including explicit appointment.
+const old=E.newState();old.met.push('cc');E.advance(old,1200-old.minute);
+const legacy=E.beginDialogue(old,'cc',true);assert(legacy);
+assert(E.stepDialogue(old,0,E.dialogueToken(legacy)));assert.equal(old.dialogueSession.phase,'choice');
+storage.set(E.KEY,JSON.stringify(old));
+nodes.clear();get('loading').hidden=false;get('panel').hidden=true;get('dialog').hidden=true;
+await import('./game.mjs?v=32-legacy');
+assert(!get('dialog').hidden);assert.match(get('transcript').textContent,/처음 보는 옷/);
 findButton(get('choices'),'색이 먼저 보여.').onclick();
 assert.match(get('transcript').textContent,/같이 스케치 구경할래/);
 findButton(get('choices'),'좋아, 시간과 장소를 정하자.').onclick();
-assert.equal(saved().appointments.length,0);
-assert.equal(saved().dialogueSession.appointment,true);
+assert.equal(saved().appointments.length,0);assert.equal(saved().dialogueSession.appointment,true);
 findButton(get('choices'),'장소와 시간 선택').onclick();
 assert(get('dialog').hidden);assert.equal(saved().dialogueSession,undefined);
-assert.match(get('panel').textContent,/약속/);
-assert.equal(saved().relations.cc,12);
-console.log('PASS: phone dialogue UI, automatic transcript, persisted reload, stale button, opinion, explicit appointment decision and calendar handoff (mock DOM/canvas)');
+assert.match(get('panel').textContent,/약속/);assert.equal(saved().relations.cc,12);
+console.log('PASS: restored legacy phone graph, explicit appointment handoff preserved');

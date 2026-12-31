@@ -1,5 +1,5 @@
 import {VERSION,PLACES,NPCS,BG} from './data.mjs?v=30';
-import * as E from './engine.mjs?v=31';
+import * as E from './engine.mjs?v=32';
 import {drawWorld,drawInterior,drawMap,portrait,ready,mapHit,adjustZoom} from './render.mjs?v=30';
 import {districtAt,DISTRICTS} from './city.mjs?v=30';
 import {findRoute} from './navigation.mjs?v=30';
@@ -89,7 +89,7 @@ function renderDialogue(advanceLine=false){
  const d=active;if(!d)return;
  clearTimeout(autoTimer);
  const vn=d.channel!=='phone',sequential=vn||d.policy;
- if(displayedSession!==d){displayedSession=d;autoDialogue=true;displayedCount=sequential?(d.displayed||1):d.transcript.length;}else if(advanceLine)displayedCount++;else if(!sequential)displayedCount=d.transcript.length;
+ if(displayedSession!==d){displayedSession=d;autoDialogue=true;displayedCount=sequential?(d.displayed||1):d.transcript.length;}else if(!sequential)displayedCount=d.transcript.length;else if(advanceLine)displayedCount++;
  displayedCount=Math.min(displayedCount,d.transcript.length);d.displayed=displayedCount;persist();drawDialogueFace();
  $('transcript').replaceChildren();for(const l of (vn?d.transcript.slice(displayedCount-1,displayedCount):d.transcript.slice(0,displayedCount)))bubble(l.who,l.text,l.speaker);
  const controls=$('choices');controls.replaceChildren();const stamp=E.dialogueToken(d);
@@ -139,5 +139,6 @@ function loop(now){
  g.setTransform(ratio,0,0,ratio,0,0);if(s.inside){drawInterior(g,width,height,s);}else drawWorld(g,width,height,s,motion,route,acc,streetClock);requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+
 
 

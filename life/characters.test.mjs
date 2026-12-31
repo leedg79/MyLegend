@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {NPCS, PLACES} from './data.mjs?v=21';
+import {CORE_IDS,BETA_NPCS} from './beta-roster.mjs';
 
 const db=JSON.parse(readFileSync(new URL('./characters.json',import.meta.url),'utf8'));
 const uniq=(values,label)=>assert.equal(new Set(values).size,values.length,label);
@@ -16,7 +17,8 @@ uniq(db.cities.map(c=>c.id),'unique cities');
 uniq(db.people.flatMap(p=>p.milestones.map(e=>e.id)),'unique milestone IDs');
 assert.equal(db.mode,'free_life');
 assert.equal(db.people.filter(p=>p.kind==='player_template').length,1);
-assert.deepEqual(db.people.filter(p=>p.kind==='npc').map(p=>p.id).sort(),NPCS.map(n=>n.id).sort(),'existing engine IDs');
+assert.deepEqual(db.people.filter(p=>p.kind==='npc').map(p=>p.id).sort(),NPCS.filter(n=>CORE_IDS.includes(n.id)).map(n=>n.id).sort(),'core narrative DB IDs');
+assert.deepEqual(NPCS.filter(n=>!CORE_IDS.includes(n.id)).map(n=>n.id).sort(),BETA_NPCS.map(n=>n.id).sort(),'additional beta roster IDs');
 for(const p of db.people){
  assert.ok(!external.has(p.id),'background and playable IDs must not overlap');
  assert.ok(p.profile.name&&p.profile.latinName&&p.goal);
@@ -78,3 +80,4 @@ assert.equal(people.get('father').profile.latinName,'Seo Kim');
 assert.equal(people.get('cc').initial.home,people.get('david').initial.home);
 assert.equal(people.get('david').initial.home,people.get('angelina').initial.home);
 console.log('PASS:',people.size,'person records;',external.size,'background references;',events.size,'milestones;',places.size,'existing venue IDs;',db.people.reduce((s,p)=>s+p.phases.length,0),'life phases');
+

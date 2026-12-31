@@ -1,6 +1,7 @@
 // Serializable dialogue graph. Legacy scene rewards remain in engine.respond.
 // The graph only commits explicit opinion/decision input and never chooses it for the player.
 import * as P from './encounter-dialogue.mjs?v=31';
+import {eligibleCases,selectFather} from './father-dialogue.mjs?v=32';
 import {NPCS} from './data.mjs?v=30';
 import {SUBJECTS,APPRAISALS,PACK_WEIGHTS} from './situations.mjs?v=30';
 import {responsePlan,topicPlan,resolveInteraction,recallMemory,knownFact,knownInformation,relationshipState,moodLabel,profile} from './social.mjs?v=30';
@@ -92,7 +93,7 @@ export function beginPolicy(s,id,channel,context,event=null){
   phase:'intent',delta:0,appointment:false,topic:null,node:null,visited:[],appraisedTopics:[],reason:null,expression:moodExpression(moodLabel(s,id)),
   legacy:event||{npc:id,kind:'free',channel,choices:[]},transcript:[{who:'system',text:'어떤 방식으로 대화할까요?'}]};
  d.intents=['greet'];
- if(c.available&&!c.exhausted){d.intents.push('light');if(c.known&&selectPolicyTopic(s,d))d.intents.push('deep');}
+ if(c.available&&!c.exhausted){d.intents.push('light');if(c.known&&(selectPolicyTopic(s,d)||id==='father'&&eligibleCases(s,c,'deep').length))d.intents.push('deep');}
  if(event&&c.available)d.intents.push('story');
  s.dialogueSession=d;return d;
 }
@@ -131,7 +132,19 @@ function stepIntent(s,d,ch,api){
  d.policyConsumed=true;
  if(ch.intent==='deep'&&!['불쾌함','속상함','긴장함'].includes(moodLabel(s,id))){
   const t=selectPolicyTopic(s,d);
-  if(t){enter(s,d,t);walk(s,d);if(d.phase==='end')closePolicy(d,d.reason);api.advance(s,2);return d;}
+  // Explicit previously recorded football goals take precedence over generic family talk.
+  if(t&&(id!=='father'||t.memory&&s.dialogueLastUsed?.[id]?.[t.id]===undefined)){enter(s,d,t);walk(s,d);if(d.phase==='end')closePolicy(d,d.reason);api.advance(s,2);return d;}
+ }
+ if(id==='father'){
+  const scene=selectFather(s,c,ch.intent,history(s,id).mix);
+  if(scene){
+   mark(s,id,scene);d.routine=scene.id;d.fatherRoute=scene.route||null;d.fatherChain=scene.chain||null;
+   if(scene.route)s.dialogueLastUsed[id]['father-route:'+scene.route]=week(s);
+   addLines(d,scene.lines);
+   const result=resolveInteraction(s,'player',id,{...input,group:scene.group,topic:scene.topic,relevantMemory:!!scene.recalled},{source:'father-v11',key:'father-v11:'+d.started,scale:.2,affinityDelta:2,detail:'부자 대화: '+scene.title,...(!scene.recalled?{fact:{key:'father-v11-scene',value:scene.id}}:{})});
+   d.delta=result?.delta||0;if(c.venue==='home'&&c.channel==='in-person'){addLines(d,[{who:'me',text:'그럼 이따 봐, 아빠.'},{who:'npc',text:'그래, 도현아.'}]);finish(d,'complete');}else closePolicy(d,'complete');api.advance(s,ch.intent==='deep'?6:4);return d;
+  }
+  if(ch.intent==='deep'&&!['불쾌함','속상함','긴장함'].includes(moodLabel(s,id))){const t=selectPolicyTopic(s,d);if(t){enter(s,d,t);walk(s,d);if(d.phase==='end')closePolicy(d,d.reason);api.advance(s,2);return d;}}
  }
  const last=s.dialogueLastUsed?.[id]||{};
  const prior=knownFact(s,id,'player','routine-scene'),belief=knownInformation(s,id,'routine-scene');
@@ -251,5 +264,6 @@ export function restoreSession(s){
  if(!Number.isInteger(d.displayed)||d.displayed<1||d.displayed>d.transcript.length)delete d.displayed;
  return d;
 }
+
 
 

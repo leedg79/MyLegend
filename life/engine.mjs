@@ -1,6 +1,6 @@
 import * as G from './group-dialogue.mjs?v=31';
 import {BETA_GREETINGS,betaById,CORE_IDS} from './beta-roster.mjs?v=30';
-import * as D from './dialogue.mjs?v=31';
+import * as D from './dialogue.mjs?v=32';
 import {npcStatus as scheduledStatus} from './life-schedule.mjs?v=30';
 import {responsePlan,recordWitness,ensureSocial,advanceCausality,appraiseLife,recordOutcome,request,decide,profile,relation,moodLabel,pendingSocial,finishSocial,lastDecision,rememberDecision} from './social.mjs?v=30';
 export {profile,relation,moodLabel,pendingSocial,lastDecision};
@@ -205,5 +205,6 @@ function consumeAuthored(s,d,ch){
  s.talkBudget??={};s.talkBudget[d.npc]={week:Math.floor(s.minute/10080),count:1};s.lastTalk[d.npc]=s.minute;return true;
 }
 export function stepDialogue(s,index,token){if(s.dialogueSession?.group)return G.stepGroup(s,index,token,{available:(id,d)=>groupAvailable(s,id,d),commit:(d,ids)=>commitGroup(s,d,ids),advance});return D.step(s,index,{respond,available:sessionAvailable,present:policyPresent,encounter:policyEncounter,accept:(s,d)=>decide(s,'player',d.npc,'chat').accepted,advance,consume:consumeAuthored},token);}
+
 
 

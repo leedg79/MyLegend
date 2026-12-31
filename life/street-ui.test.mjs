@@ -16,7 +16,7 @@ const ctx=new Proxy({},{
  return ()=>{};},set(){return true;}
 });
 class Elem{
- constructor(tag='div'){this.tagName=tag.toUpperCase();this.children=[];this.style={};this.hidden=false;this.dataset={};this._text='';this.scrollHeight=0;}
+ constructor(tag='div'){this.tagName=tag.toUpperCase();this.children=[];this.style={};this.classList={toggle(){}};this.hidden=false;this.dataset={};this._text='';this.scrollHeight=0;}
  set textContent(t){this._text=String(t??'');this.children=[];}
  get textContent(){return this._text+this.children.map(c=>c.textContent??'').join('');}
  append(...v){this.children.push(...v);}
@@ -36,7 +36,7 @@ globalThis.addEventListener=()=>{};
 globalThis.requestAnimationFrame=fn=>{frame=fn;};
 globalThis.confirm=()=>false;
 get('loading').hidden=false;get('panel').hidden=true;get('dialog').hidden=true;
-await import('./game.mjs?v=26');
+await import('./game.mjs?v=32');
 assert(get('loading').hidden);
 assert.match(get('action').textContent,/상호작용|대화/);
 assert(frame);frame(performance.now()+20);assert(drawCalls>0);
@@ -49,12 +49,14 @@ if(!get('panel').hidden){
  const reply=Number.isFinite(greeting)&&state.minute-greeting<=2;
  const talk=findButton(ccTile,reply?'인사에 답하기':'말 걸기');assert(talk);talk.onclick();
 }
-assert(!get('dialog').hidden);assert.equal(get('topic').textContent,'거리에서 만남');
+assert(!get('dialog').hidden);assert.equal(get('topic').textContent,'대화 방침');
 assert.match(get('speaker').textContent,/루시아/);
-findButton(get('choices'),'잠깐 이야기할까?').onclick();
+findButton(get('choices'),'가볍게 안부를 나눈다').onclick();
+while(findButton(get('choices'),'계속 ▶'))findButton(get('choices'),'계속 ▶').onclick();
 const saved=JSON.parse(storage.get(E.KEY));
 assert(saved.met.includes('cc'));assert.equal(saved.relations.cc,12);assert(!saved.completed.includes('cc-meet'));
 findButton(get('choices'),'대화 종료 · 친밀도 +2').onclick();
 assert(get('dialog').hidden);
 get('journalBtn').onclick();assert.match(get('panel').textContent,/생활 기록/);
 console.log('PASS: production UI startup, canvas render calls, street action chooser, dialogue, response, persistence, journal (mock DOM/canvas; not a device test)');
+
