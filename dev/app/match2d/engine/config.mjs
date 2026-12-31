@@ -177,6 +177,7 @@ P.corner={sd0:.09,sdG:.004,sdP:.05,hsd0:.25,hsdG:.03,hsdP:.1,low:.45,high:1.85,m
 P.rtrap={vMin:3,cone:.7,look:10,minAhead:3,minD:1,maxD:3.5,vFull:7,pressD:3.5,wait:.1}; // rtrap: reception on the run: keep the speed and carry on 1-3.5 m ahead in the running direction when nobody is ahead (cone rad, look m); no decision delay (wait s) unless an opponent is within pressD m
 P.run={leadD:5,chase:['press','mark','block','looseRecover','cover','penetrate','support','screen'],lead:7,boost:1.1,look:9,cone:.9}; // run: carrier with no opponent in the cone (rad) ahead within look m: dribbling speed cap x boost (max .95 vmax); carry target treated lead m further away (no braking to the near carry point)
 P.mrange={val:.25,wcm:.8,err:.43}; // mrange: shots beyond 14 m: value x val at 25 m (exp decay; W/CM extra x wcm), kick error x(1+err) at 25 m (accuracy -30%)
+P.cover2={engage:18,reach:26,depth:7,inside:.35,maxLat:30}; // cover2: ball carrier within reach m of the back line and a defender within engage m -> the nearest other defender (lateral gap < maxLat) stands depth m behind him, inside*(toward the centre)
 P.sdef={span:15,narrow:.08,narrowG:.1,dropM:0,dropK:0}; // sdef: defending shape — width x(1-narrow-narrowG*g), back line dropM*g m deeper, drop/dl8 retreat distance x(1+dropK*g); g=clamp((opponent rating - own rating)/span,0,1)
 P.gkdef={hand:.02,dv:.5,rf:.5,oo:.15,pos:.35,hole:.5}; // gkdef: keeper attributes drive the save roll — handling lifts the base catch/hold prob, diving shrinks the depth penalty, reflexes shrink the shot-speed penalty, (rushing+gkPositioning)/2 lifts the 1v1 factor, gkPositioning/rushing shrink body-gap holes (all saturating, 75 neutral)
 P.gkprob={p0:.99,pd:.3,ps:.1,v0:14,oo:.75}; // gkprob: a ball inside the keeper's reach is saved with probability p0 - pd*depth^2 - ps*speed factor (depth 0 = on the keeper, 1 = edge of reach), x oo in 1v1
@@ -359,6 +360,7 @@ export const FLAGS={
  rtrap:{on:false,domain:'execution',desc:'running first touch: speed kept, carry on in the running direction (1-3.5 m), decision delay 0.1 s when unpressed (requires trap)'},
  run:{on:false,domain:'execution',desc:'running with the ball: no braking to near carry points, faster dribbling pace when nobody is ahead'},
  mrange:{on:false,domain:'decision',desc:'mid-range shots (14-25 m) are valued less and kicked less accurately (-30% at 25 m)'},
+ cover2:{on:false,domain:'tactics',desc:'back-line cover: when one defender engages the attacker the neighbour drops behind him (no flat line)'},
  sdef:{on:false,domain:'tactics',desc:'defending: narrower shape; vs a stronger opponent the back line sits deeper and retreats further'},
  dacc:{on:false,domain:'decision',desc:'shot decision uses the realised extra error (far scatter, 1v1 composure, pressure/chase x composure) when valuing a shot'},
  gkdef:{on:false,domain:'execution',desc:'keeper attributes (handling, diving, reflexes, rushing, positioning) drive save probability and body-gap holes'},

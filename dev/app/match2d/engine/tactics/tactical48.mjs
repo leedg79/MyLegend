@@ -59,6 +59,12 @@ export class Tactical48{
    let cbCap=1e9;if(m.f48?.cbs){const xs=es.filter(e=>e.role!=='GK').map(e=>local(e,side).x);if(xs.length){cbCap=Math.max(P.cbs.half,Math.min(...xs)+P.cbs.margin);lineB=Math.min(lineB,cbCap);}}
    let cmpD=0,cmpS=1;if(!att&&m.f48?.compact){const CP=P.tactics.compact,nC=es.filter(e=>e.role!=='GK'&&['ST','AM','W'].includes(e.role)&&Math.abs(local(e,side).y-34)<CP.centerHalf&&local(e,side).x<lineB+CP.depth).length;cmpS=1-(CP.k*(1+P.settings.gain.compactness*sTeam(m,side,'compactness')))*Math.min(1,nC/CP.full);const cb=back.filter(p=>p.role==='CB');if(cb.length)cmpD=cb.reduce((u,p)=>u+Math.abs(local(anchors.get(p.id),side).y-34),0)/cb.length*(1-cmpS);}
    for(const p of back){const a=anchors.get(p.id),h=local(a,side);let hy=h.y;if(cmpS<1){const oy=hy-34;hy=p.role==='CB'?34+oy*cmpS:34+Math.sign(oy)*Math.max(0,Math.abs(oy)-cmpD);}anchors.set(p.id,point(Math.min(lineB+(att&&p.role==='FB'?9:0),m.f48?.lift&&att&&P.lift.cap[p.role]!==undefined?P.lift.cap[p.role]:999),hy,side));}
+   // cover2: when an attacker confronts the back line, the nearest defender engages and the neighbouring defender drops behind him (goal-side, towards the centre) instead of holding the flat line, so one beaten defender is not a 1v1
+   const cov2=new Set();
+   if(m.f48?.cover2&&!att&&o){const C=P.cover2,lo=local(o,side),bk=back.filter(p=>!p.air&&!p.slideState&&p!==o);
+    if(bk.length>=3&&lo.x<lineB+C.reach&&lo.x>6){const eng=bk.slice().sort((u,v)=>d(u,o)-d(v,o))[0];
+     if(d(eng,o)<C.engage){const le=local(eng,side),cv=bk.filter(p=>p!==eng).sort((u,v)=>Math.abs(local(u,side).y-le.y)-Math.abs(local(v,side).y-le.y))[0];
+      if(cv&&Math.abs(local(cv,side).y-le.y)<C.maxLat){anchors.set(cv.id,point(Math.max(5.5,le.x-C.depth),le.y+(34-le.y)*C.inside,side));cov2.add(cv.id);m.cover2N=(m.cover2N??0)+1;}}}}
    const active=own.filter(p=>p!==o&&!busy.has(p.id)&&!p.air&&!p.slideState&&m.t>=(p.recoverUntil??0)&&!((m.f48?.combo||m.f48?.pat)&&m.combo48&&m.combo48.team===side&&m.combo48.runner===p.id&&m.t<m.combo48.until)),used=[];
    for(const p of own){p.track41=null;p.floor48=(g7('floor')&&back.includes(p)&&bx>18)?lineB-1.5:null;}
    const future=es.map(e=>predict(e,.8));
@@ -80,8 +86,8 @@ export class Tactical48{
       if(!mk&&cbs.length)mk=cbs[0];
       if(mk)marks.set(mk.id,T);}}
     // centre-backs take the most dangerous central forward in their channel, goal-side
-    for(const cb of active.filter(p=>p.role==='CB'&&!marks.has(p.id)&&!(g7('lead')&&p===leader))){const a=anchors.get(cb.id);const e=threats.find(e=>![...marks.values()].includes(e)&&Math.abs(local(e,side).y-local(a,side).y)<12&&local(e,side).x<lineB+14&&['ST','W','AM'].includes(e.role));if(e)marks.set(cb.id,e);}
-    if(F.fb)for(const fb of active.filter(p=>p.role==='FB')){const a=anchors.get(fb.id);const e=threats.find(e=>![...marks.values()].includes(e)&&Math.abs(local(e,side).y-local(a,side).y)<11&&local(e,side).x<lineB+14&&local(e,side).x>lineB-6&&['W','AM'].includes(e.role));if(e)marks.set(fb.id,e);}
+    for(const cb of active.filter(p=>p.role==='CB'&&!marks.has(p.id)&&!cov2.has(p.id)&&!(g7('lead')&&p===leader))){const a=anchors.get(cb.id);const e=threats.find(e=>![...marks.values()].includes(e)&&Math.abs(local(e,side).y-local(a,side).y)<12&&local(e,side).x<lineB+14&&['ST','W','AM'].includes(e.role));if(e)marks.set(cb.id,e);}
+    if(F.fb)for(const fb of active.filter(p=>p.role==='FB'&&!cov2.has(p.id))){const a=anchors.get(fb.id);const e=threats.find(e=>![...marks.values()].includes(e)&&Math.abs(local(e,side).y-local(a,side).y)<11&&local(e,side).x<lineB+14&&local(e,side).x>lineB-6&&['W','AM'].includes(e.role));if(e)marks.set(fb.id,e);}
     const available=active.filter(p=>!back.includes(p)&&!marks.has(p.id));
     for(const e of threats){if(!available.length)break;if([...marks.values()].includes(e))continue;const p=available.slice().sort((a,b)=>d(anchors.get(a.id),e)-d(anchors.get(b.id),e))[0];if(d(anchors.get(p.id),e)>12)continue;marks.set(p.id,e);available.splice(available.indexOf(p),1);}}
    const fl=!!(F.shift&&!att&&!o&&m.intent?.receiver&&d(b,m.intent.q??b)>14);
