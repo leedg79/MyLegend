@@ -310,7 +310,6 @@
           "role": "고등학생",
           "locations": [
             "cadiz:davidHome",
-            "cadiz:ccHome",
             "cadiz:school",
             "cadiz:cathedral",
             "cadiz:market",
@@ -454,7 +453,7 @@
         }
       ],
       "notes": [
-        "카디스 가족 주거는 davidHome; 기존 ccHome은 프로토타입에만 있는 별도 장소 ID로 유지하고 차기 일정 엔진에서 동일 가구 접근 여부를 처리.",
+        "카디스 가족 주거는 davidHome으로 통일. ccHome은 일반 주택으로 유지.",
         "원작의 마드리드 진학 및 29세 이후 창업 구상은 최근 파리·26세 창업으로 대체.",
         "파리 IFM은 참고 후보이며 학교 정식 명칭은 확정하지 않음."
       ],
