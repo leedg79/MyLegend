@@ -16,8 +16,8 @@ function update(){
  $('zoomControls').hidden=!!s.inside;const pending=E.pendingSocial(s).length;$('phoneBtn').textContent='연락처'+(pending?' · '+pending:'');$('date').textContent=E.date(s)+' · '+E.clock(s);
  $('location').replaceChildren(node('strong',s.inside?p.name:districtAt(s.x,s.y).name),node('small',s.inside?p.es:destination?'목적지: '+E.place(destination).name:'Cádiz · '+districtAt(s.x,s.y).es));
  $('action').textContent=s.inside?'활동 / 대화':people.length?(near.d<14||people.length>1?'주변 상호작용':((Number.isFinite(s.streetGreetings?.[people[0].id])&&s.minute-s.streetGreetings[people[0].id]<=2)?'답하기 · ':'대화 · ')+people[0].n.name):near.d<14?'들어가기 · '+p.name:'가까이 이동';
- $('action').disabled=!s.inside&&!people.length&&near.d>=14;
- $('hint').textContent=s.inside?'활동 버튼에서 대화하거나 밖으로 나갈 수 있어요':people.length?'근처 인물과 대화할 수 있습니다':autoWalk?'목적지로 이동 중 · 조이스틱으로 중단':'조이스틱 / WASD · E 상호작용';
+ $('action').disabled=!s.inside&&!people.length&&near.d>=14&&!busOrigin();
+ $('hint').textContent=s.inside?'활동 버튼에서 대화하거나 밖으로 나갈 수 있어요':people.length?'근처 인물과 대화할 수 있습니다':busOrigin()?'버스정류장 · 지도에서 목적지 선택':autoWalk?'목적지로 이동 중 · 조이스틱으로 중단':'조이스틱 / WASD · E 상호작용';
 }
 function panel(title,type){autoWalk=false;panelType=type;keys.clear();joy=[0,0];$('stick').style.transform='';const el=$('panel');el.hidden=false;const head=node('div',undefined,'panelHead');head.append(node('h2',title),button('닫기 ×',closePanel));el.replaceChildren(head);return el;}
 function closePanel(){$('panel').hidden=true;panelType='';update();}
@@ -29,6 +29,7 @@ function action(){
  if(active||panelType)return;autoWalk=false;
  if(s.inside){interior();return;}
  const {p,d}=E.near(s),people=E.nearbyStreet(s,acc);
+ if(busOrigin()&&!people.length&&d>=14){map();return;}
  if(people.length===1&&d>=14){startTalk(people[0].id,false,true);return;}
  if(people.length){
   const el=panel('주변 상호작용','street'),grid=node('div',undefined,'cards');
@@ -41,10 +42,16 @@ function action(){
 function interior(){const p=E.place(s.inside);if(!p)return;const el=panel(p.name,'interior'),grid=node('div',undefined,'cards');const present=NPCS.filter(n=>E.npcLocation(s,n.id)===p.id);for(const n of present){const t=node('div',undefined,'tile');t.append(node('strong',n.name),node('small',E.npcStatus(s,n.id).role+' · '+E.npcStatus(s,n.id).activity),button('말 걸기',()=>startTalk(n.id)));grid.append(t);}if(!present.length)grid.append(node('div','현재 만날 수 있는 사람이 없습니다.','tile'));const t=node('div',undefined,'tile');if(p.id==='training'||p.id==='dojo')t.append(button('기본 훈련 · 1시간',()=>{s.training++;E.advance(s,60);persist();update();notify('기본 훈련 완료');interior();}));if(p.id==='home')t.append(button('다음 날 아침까지 쉬기',()=>{E.advance(s,1440-(s.minute%1440)+480);persist();update();interior();}));t.append(button('30분 기다리기',()=>{E.advance(s,30);persist();update();interior();}),button('밖으로 나가기',()=>{E.exit(s);persist();closePanel();}));grid.append(t);el.append(grid);}
 function setDestination(id){const p=E.place(id);if(!p)return;destination=id;const start=s.inside?E.place(s.inside).door:[s.x,s.y];route=findRoute(start,p.door);autoWalk=false;}
 function startRoute(){if(!destination)return;if(s.inside)E.exit(s);setDestination(destination);if(!route.length){notify('이동 가능한 경로를 찾지 못했습니다.');return;}autoWalk=true;closePanel();persist();}
+// Stops share existing verified venue entrances; no private-home teleport.
+const BUS_STOPS=['school','market','park','beach','training','stadium','victoriaBeach','plaza','gate'];
+function busOrigin(){return !s.inside&&BUS_STOPS.map(id=>E.place(id)).find(p=>p&&E.dist([s.x,s.y],p.door)<18);}
+function busTravel(id){const from=busOrigin(),to=E.place(id);if(!from||!to||!BUS_STOPS.includes(id)||id===from.id||!E.walkable(...to.door))return false;
+ const minutes=Math.max(5,Math.ceil(E.dist(from.door,to.door)/25));if(!E.advance(s,minutes))return false;
+ [s.x,s.y]=to.door;destination=null;route=[];autoWalk=false;persist();closePanel();notify('버스 이동 · '+minutes+'분');return true;}
 function map(){
  const el=panel('카디스 지도 · 2018','map'),layout=node('div',undefined,'mapLayout'),c=node('canvas');c.id='mapCanvas';layout.append(c);
  const side=node('div',undefined,'mapSide'),selected=node('div',undefined,'mapSelected'),list=node('div',undefined,'mapList');
- function refresh(){selected.replaceChildren();if(destination){const p=E.place(destination);const pts=[[s.x,s.y],...route],length=pts.slice(1).reduce((sum,q,i)=>sum+E.dist(pts[i],q),0);selected.append(node('strong',p.name),node('small',p.es+(p.fictional?' · 창작 장소':'')+' · '+(route.length?Math.ceil(length/46)+'초 내외':'경로 없음')),button('길 따라 이동',startRoute,route.length===0),button('직접 이동',()=>{closePanel();notify('목적지: '+p.name);}),button('경로 해제',()=>{destination=null;autoWalk=false;route=[];refresh();}));}else{selected.append(node('strong','목적지 선택'),node('small','지도 핀이나 장소 목록에서 선택'));}for(const btn of list.querySelectorAll('button'))btn.classList.toggle('selected',btn.dataset.place===destination);drawMap(c,s,route,destination);}
+ function refresh(){selected.replaceChildren();if(destination){const p=E.place(destination);const pts=[[s.x,s.y],...route],length=pts.slice(1).reduce((sum,q,i)=>sum+E.dist(pts[i],q),0);selected.append(node('strong',p.name),node('small',p.es+(p.fictional?' · 창작 장소':'')+' · '+(route.length?Math.ceil(length/46)+'초 내외':'경로 없음')),button('길 따라 이동',startRoute,route.length===0),...(busOrigin()&&BUS_STOPS.includes(p.id)&&busOrigin().id!==p.id?[button('버스 이동',()=>busTravel(p.id))]:[]),button('직접 이동',()=>{closePanel();notify('목적지: '+p.name);}),button('경로 해제',()=>{destination=null;autoWalk=false;route=[];refresh();}));}else{selected.append(node('strong','목적지 선택'),node('small','지도 핀이나 장소 목록에서 선택'));}for(const btn of list.querySelectorAll('button'))btn.classList.toggle('selected',btn.dataset.place===destination);drawMap(c,s,route,destination);}
  for(const district of DISTRICTS){const items=PLACES.filter(p=>districtAt(...p.door).id===district.id);if(!items.length)continue;list.append(node('div',district.name,'districtTitle'));for(const p of items){const btn=button(p.name,()=>{setDestination(p.id);refresh();});btn.dataset.place=p.id;list.append(btn);}}
  side.append(selected,list,node('small','실제 지형을 참고한 축약 도시 · 주거지·학교·도심 연습장은 창작 위치','mapNote'));layout.append(side);el.append(layout);
  c.addEventListener('click',e=>{const r=c.getBoundingClientRect(),id=mapHit(e.clientX-r.left,e.clientY-r.top);if(id){setDestination(id);refresh();}});
