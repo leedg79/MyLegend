@@ -7,8 +7,8 @@ import { player } from './engine/engine.mjs';
 import { lineup } from './engine/tactics.mjs';
 import { applyAttrs } from './engine/core/attr.mjs';
 import { setTactic } from './engine/core/settings.mjs';
-import { ROLES, roleFor } from './roles.mjs?v=m2d68';
-import { pickRoles } from './roles-ai.mjs?v=m2d68';
+import { ROLES, roleFor } from './roles.mjs?v=m2d69';
+import { pickRoles } from './roles-ai.mjs?v=m2d69';
 import { physique43 } from './engine/match/match43.mjs';
 import { AICoach } from './coach.mjs';
 import { choosePreset, PRESETS } from './presets.mjs';
@@ -70,7 +70,7 @@ export class Match2D {
     this.preset = [0, 1].map(t => {
       const T = cfg.teams[t];
       if (T.tactic) return { id: 'custom', name: '직접 지정', tactic: T.tactic };
-      return (T.preset && PRESETS[T.preset]) || choosePreset(T.players, cfg.teams[1 - t].players);
+      return (T.preset && PRESETS[T.preset]) || choosePreset(T.players, cfg.teams[1 - t].players, cfg.teams[1 - t].formation);
     });
     this.baseTactic = this.preset.map(p => p.tactic);
     for (const t of [0, 1]) this.setTactics(t, this.baseTactic[t]);
@@ -117,7 +117,7 @@ export class Match2D {
         const hy = t ? 68 - z.home.y : z.home.y;
         return { engineRole: z.role, side: Math.abs(hy - 34) < 5 ? 'C' : hy < 34 ? 'L' : 'R', foot: z.person?.foot ?? 'right', attrs: z.person?.attrs, fixedId: z.person?.hero || z.person?.role ? z.roleId : null };
       });
-      const ids = pickRoles(slots);
+      const ids = pickRoles(slots, 4, this.preset[t]?.rolePrefs);
       zs.forEach((z, i) => { if (!slots[i].fixedId && z.role !== 'GK') this._applyRole(z, ids[i]); });
     }
   }

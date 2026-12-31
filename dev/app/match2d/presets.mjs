@@ -2,7 +2,8 @@
 // 스타일: 점유(build) / 역습(counter) / 강한 압박(press) / 안정 수비(solid)
 // 전력 차: 우세(up) / 대등(even) / 열세(down). 우세하면 라인·압박을 올리고, 열세면 내려 앉아 간격을 좁힌다.
 export const STYLES = {
-  build:   { name: '점유', tempo: 42, line: 62, pressStart: 62, intensity: 55, passLength: 30, forward: 42, passRisk: 42, spacePass: 60, buildWidth: 60, compactness: 52, shot: 46, cross: 42, behind: 42, tackle: 50 },
+  build:   { name: '점유', tempo: 40, line: 50, pressStart: 70, intensity: 64, passLength: 28, forward: 40, passRisk: 40, spacePass: 58, buildWidth: 68, compactness: 52, shot: 46, cross: 44, behind: 40, tackle: 50 },
+  gegenbuild: { name: '전방 압박·점유', tempo: 40, line: 72, pressStart: 80, intensity: 74, passLength: 28, forward: 42, passRisk: 42, spacePass: 58, buildWidth: 62, compactness: 54, shot: 48, cross: 44, behind: 42, tackle: 56 },
   counter: { name: '역습', tempo: 64, line: 36, pressStart: 40, intensity: 55, passLength: 64, forward: 72, passRisk: 60, spacePass: 55, buildWidth: 45, compactness: 62, shot: 55, cross: 50, behind: 68, tackle: 50 },
   press:   { name: '강한 압박', tempo: 66, line: 68, pressStart: 76, intensity: 76, passLength: 52, forward: 58, passRisk: 54, spacePass: 52, buildWidth: 50, compactness: 56, shot: 52, cross: 50, behind: 55, tackle: 60 },
   solid:   { name: '안정 수비', tempo: 44, line: 34, pressStart: 38, intensity: 56, passLength: 56, forward: 50, passRisk: 34, spacePass: 46, buildWidth: 42, compactness: 72, shot: 44, cross: 48, behind: 50, tackle: 46 },
@@ -14,6 +15,7 @@ export const GAPS = {
   down: { name: '열세', line: -8, pressStart: -8, tempo: -2, intensity: -2, shot: -3, passRisk: -5, compactness: 8, behind: 4, forward: -2 },
 };
 export const GAP_EDGE = 3;                       // 팀 평균 능력 차이가 이 값 이상이면 우세/열세
+import { decide } from './aimanager.mjs';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export const PRESETS = {};
@@ -27,27 +29,19 @@ for (const [sk, s] of Object.entries(STYLES)) for (const [gk, g] of Object.entri
 const avg = (ps, ks) => ps.reduce((s, p) => s + ks.reduce((q, k) => q + (p.attrs?.[k] ?? 50), 0) / ks.length, 0) / Math.max(1, ps.length);
 const ALL = ['finishing', 'dribbling', 'passing', 'vision', 'tackling', 'marking', 'speed', 'stamina', 'strength', 'judgment', 'composure'];
 
-/** 선수 구성(필드 10명 평균 능력)으로 스타일을 고르고, 상대와의 전력 차로 우세/대등/열세를 정한다. */
-export function choosePreset(players, oppPlayers) {
+/** 선수 구성·상대와의 전력 차·상대 포메이션으로 AI 감독이 스타일·롤 선호를 정한다. */
+export function choosePreset(players, oppPlayers, oppFormation) {
   const f = players.slice(1).filter(p => p.attrs);
   const o = oppPlayers.slice(1).filter(p => p.attrs);
   const mine = avg(f, ALL), theirs = avg(o, ALL), diff = mine - theirs;
   const gap = diff >= GAP_EDGE ? 'up' : diff <= -GAP_EDGE ? 'down' : 'even';
-  const tech = avg(f, ['passing', 'vision', 'firstTouch', 'technique', 'creativity']);
-  const pace = avg(f, ['speed', 'accel']);
-  const work = avg(f, ['stamina', 'pressing', 'determination']);
-  const def = avg(f, ['tackling', 'marking', 'positioning', 'interception']);
-  const score = {
-    build: tech - 50 + (gap === 'up' ? 4 : 0),
-    counter: pace - 50 + (gap === 'down' ? 6 : 0),
-    press: work - 50 + (gap === 'up' ? 4 : 0) - (gap === 'down' ? 6 : 0),
-    solid: def - 50 + (gap === 'down' ? 8 : 0) - (gap === 'up' ? 6 : 0),
-  };
-  // 약팀은 항상 내려 서서 역습(스타일 고정). 열세가 클수록 라인·압박 시작점을 더 내린다(최대 -10).
-  const style = gap === 'down' ? 'counter' : Object.keys(score).sort((a, b) => score[b] - score[a])[0];
-  const pr = PRESETS[`${style}-${gap}`];
-  if (gap !== 'down') return { ...pr, diff: +diff.toFixed(1) };
-  const extra = clamp(-diff - GAP_EDGE, 0, 10);
-  const tactic = { ...pr.tactic, line: clamp(pr.tactic.line - extra, 0, 100), pressStart: clamp(pr.tactic.pressStart - extra, 0, 100), compactness: clamp(pr.tactic.compactness + extra / 2, 0, 100) };
-  return { ...pr, tactic, diff: +diff.toFixed(1) };
+  const d = decide(players, oppPlayers, gap, oppFormation);       // 스타일·롤 선호·제공권(aimanager.mjs)
+  const pr = PRESETS[`${d.style === 'gegen' ? 'press' : d.style}-${gap}`];
+  let tactic = { ...pr.tactic };
+  tactic.cross = clamp((tactic.cross ?? 50) + d.crossAdd, 0, 100);
+  if (gap === 'down') {                                           // 열세가 클수록 라인·압박 시작점을 더 내린다(최대 -10)
+    const extra = clamp(-diff - GAP_EDGE, 0, 10);
+    tactic = { ...tactic, line: clamp(tactic.line - extra, 0, 100), pressStart: clamp(tactic.pressStart - extra, 0, 100), compactness: clamp(tactic.compactness + extra / 2, 0, 100) };
+  }
+  return { ...pr, tactic, style: d.style, rolePrefs: d.prefs, diff: +diff.toFixed(1) };
 }
