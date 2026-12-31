@@ -94,12 +94,16 @@ def override(c, g, potential, talent, minutes_list, tier_level):
             axp[k] -= threshold(a[k]); a[k] += 1; gains[k] = gains.get(k, 0) + 1
         if a[k] >= ceil:
             axp[k] = 0.
+    cap = float(age_cap(c.age))
+    for k in a:                                   # 상한을 넘은 능력치는 상한으로 내린다(성장 곡선 우선)
+        if a[k] > cap:
+            a[k] = cap; axp[k] = 0.
     new20 = to20(a)
     out = dict(g['attributes'])
     gains20 = {}
     for f in out:
         base = c.attributes[f] + (new20[f] - old20[f])
-        v = max(c.attributes[f], min(float(potential), round(base)))
+        v = min(cap, max(c.attributes[f], min(float(potential), round(base))))
         if v > c.attributes[f]:
             gains20[f] = int(v - c.attributes[f])
         out[f] = int(v) if isinstance(c.attributes[f], int) else v
