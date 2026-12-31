@@ -65,7 +65,7 @@ export function streetDialogue(s,id,f=0){
  const known=s.met.includes(id);if(!known)s.met.push(id);
  if(exhausted(s,id))return {id:'exhausted-'+id,npc:id,kind:'free',channel:'street',title:'거리에서 만남',line:exhaustedLines[id],choices:[]};
  const intro=known?({father:'여기서 만났구나.',cc:'어, 도현! 산책 중이야?',ines:'안녕. 여기서 보네.',david:'도현, 잘 지내니?',angelina:'어머, 도현아. 반가워.'}[id]):({cc:'안녕! 나는 루시아야. CC라고 불러도 돼.',ines:'안녕하세요… 이네스예요.',david:'반갑다. 나는 다비드다.',angelina:'안녕, 나는 앙헬리나야.'}[id]||'안녕!');
- const choices=actor.busy?[{text:'인사만 하고 갈게요.',reply:'그래, 다음에 보자.',delta:1}]:[{text:'잠깐 이야기할까?',reply:TOPICS[id][1],delta:2},{text:'반가워. 나중에 또 봐.',reply:'그래, 다음에 보자.',delta:0},{text:'나중에 만날까?',reply:'시간을 먼저 확인해 보자.',delta:0,appointment:true}];
+ const choices=actor.busy?[{text:'인사만 하고 갈게요.',reply:'그래, 다음에 보자.',delta:0,socialAction:'respect'}]:[{text:'잠깐 이야기할까?',reply:TOPICS[id][1],delta:2},{text:'반가워. 나중에 또 봐.',reply:'그래, 다음에 보자.',delta:0},{text:'나중에 만날까?',reply:'시간을 먼저 확인해 보자.',delta:0,appointment:true}];
  return {id:'street-'+id,npc:id,kind:'free',channel:'street',plan:responsePlan(s,id,'player',{group:'E',topic:'greeting',tags:['interest']}),title:'거리에서 만남',line:intro,choices:actor.busy?choices:addSocialChoices(s,id,choices)};
 }
 export function respond(s,d,index){
@@ -90,14 +90,14 @@ export function respond(s,d,index){
   }
   const result=recordOutcome(s,'player',id,outcome,{affinityDelta:outcome==='declined'?0:c.delta||0,source:'dialogue',decision,key:'talk:'+id+':'+s.minute});
   delta=result?.delta||0;plan=result?.plan||null;
-  if(result&&['support','chat'].includes(c.socialAction||(c.delta>0?'chat':'respect'))&&!d.choices.every(choice=>choice.text==='인사만 하고 갈게요.')){budget.count++;s.talkBudget[id]=budget;}
+  if(result&&['support','chat'].includes(outcome)){budget.count++;s.talkBudget[id]=budget;}
  }else if(c.socialAction==='romantic_interest'){reply='그 이야기는 시간을 두고 생각하고 싶어.';appointment=false;}
  if(d.channel==='in-person'&&s.inside&&npcLocation(s,id)===s.inside){
   for(const n of NPCS)if(n.id!==id&&npcLocation(s,n.id)===s.inside)recordWitness(s,n.id,'player',id,s.inside);
  }else if(d.channel==='street'&&nearbyStreet(s).some(n=>n.id===id)){
   for(const n of nearbyStreet(s,0,18))if(n.id!==id)recordWitness(s,n.id,'player',id,'street');
  }
- s.lastTalk[id]=s.minute;advance(s,10);return {...c,reply,appointment,delta,plan};
+ if(d.kind==='event'||['support','chat','romantic_interest'].includes(c.socialAction||(c.delta>0?'chat':'respect')))s.lastTalk[id]=s.minute;advance(s,c.delta===0&&!c.appointment?1:10);return {...c,reply,appointment,delta,plan};
 }
 function bookingAllowed(s,id,where,at){
  if(!s.met.includes(id)||s.relations[id]<10||!place(where)||!Number.isFinite(at)||at<s.minute+30||at>s.minute+10080)return false;
