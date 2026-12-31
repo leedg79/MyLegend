@@ -360,6 +360,7 @@ export const FLAGS={
  run:{on:false,domain:'execution',desc:'running with the ball: no braking to near carry points, faster dribbling pace when nobody is ahead'},
  mrange:{on:false,domain:'decision',desc:'mid-range shots (14-25 m) are valued less and kicked less accurately (-30% at 25 m)'},
  sdef:{on:false,domain:'tactics',desc:'defending: narrower shape; vs a stronger opponent the back line sits deeper and retreats further'},
+ dacc:{on:false,domain:'decision',desc:'shot decision uses the realised extra error (far scatter, 1v1 composure, pressure/chase x composure) when valuing a shot'},
  gkdef:{on:false,domain:'execution',desc:'keeper attributes (handling, diving, reflexes, rushing, positioning) drive save probability and body-gap holes'},
  gkprob:{on:false,domain:'execution',desc:'keeper save is probabilistic inside the reach envelope (deep = near certain, edge = unlikely), not a wall'},
  cbcap:{on:false,domain:'tactics',desc:'back line never higher than (most advanced opposing outfield player - P.cbcap.margin)'},
@@ -407,4 +408,9 @@ export function resolveFlags(spec){const v=(spec??'all').trim(),toks=v.split(','
  return f;}
 
 export const sat=s=>{const a=Math.min(1,Math.abs(s));return Math.sign(s)*(1-Math.pow(1-a,P.sat.p));}; // diminishing returns: ability effect s in [-1,1] (75 = 0) saturates (marginal gain shrinks as ability rises)
+const _cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+// lsrad: beyond P.shpc.farD m the aim scatter is a radius at 25 m set by longShots (100 -> r100, 75 -> r75, 50 -> r50), scaled by distance
+export const lsRatio=(p,gd,long)=>{const w=_cl((gd-P.shpc.farD)/P.shpc.farR,0,1);if(!w)return 1;const ls=_cl(p.longShots??75,25,100),R=ls>=75?P.shpc.r75-(P.shpc.r75-P.shpc.r100)*sat((ls-75)/25):P.shpc.r75+(P.shpc.r50-P.shpc.r75)*sat((75-ls)/25);return 1+w*(R/25/((P.corner.sd0+P.corner.sdG*gd)*(1+(.75-long)*1.6))-1);};
+// dacc: the shot decision sees the same extra error the kick will apply (far scatter, 1v1 composure, pressure/chase x composure) so expected value matches what really happens
+export const execErr=(p,gd,oo,es)=>{const long0=_cl((p.longShots??75)/100,0,1),long=.75+(long0-.75)*_cl((gd-P.shpc.farD)/P.shpc.farR,0,1);let e=lsRatio(p,gd,long);if(oo){e*=P.shacc.oo*_cl(1-sat(((p.a32?.composure??75)-75)/25)*25/P.shacc.ooSpan,.5,1.5);}else{const K=P.shpc;let nd=99,cs=0;for(const o of es){if(o.role==='GK')continue;const dx=p.x-o.x,dy=p.y-o.y,dd=Math.hypot(dx,dy);if(dd<nd){nd=dd;cs=Math.max(0,((o.vx??0)*dx+(o.vy??0)*dy)/(dd||1));}}const f=_cl(1-Math.max(0,nd-K.chase*cs)/K.R,0,1),cf=_cl(1-sat(((p.a32?.composure??75)-75)/25)*25/K.span,K.cmin,K.cmax);e*=(1+K.err*f*cf)*(1+(P.shacc.k-1)*(1-_cl((gd-K.farD)/K.farR,0,1)));}return e;};
 export const finAcc=(p,gd,oo)=>{const F=P.fin75,f=p.sk?.shoot??F.base,w=1-Math.max(0,Math.min(1,(gd-F.d0)/F.d1)),d=sat(Math.max(-1,Math.min(1,(f-F.base)/F.span)));return 1-(oo?F.k1:F.k)*d*w;};

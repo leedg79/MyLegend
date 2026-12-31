@@ -1,6 +1,6 @@
 import {sk,rbq,dq,aRef,dg,calState} from '../core/attr.mjs';
 import {reception,acceleration} from './control-model.mjs';
-import {P,finAcc,sat} from '../config.mjs';
+import {P,finAcc,sat,lsRatio} from '../config.mjs';
 import {etaExp} from '../core/kin43.mjs';
 import {footPose,sweep} from '../core/foot.mjs';
 import {advance,predict as trajectory,approach,collideMoving,controlledCollision} from './physics.mjs';
@@ -8,7 +8,6 @@ import {launch,pose,G,headerQuality,headerError} from './air.mjs';
 import {defaults,support} from '../core/tactics.mjs';
 // Independent continuous-space prototype. Metres, seconds.
 // lsrad: beyond P.shpc.farD m the aim scatter is set by longShots as a radius at 25 m (100 -> 2 m, 75 -> 5 m, 50 -> 10 m, ~1 sd), scaled linearly with distance; blends in over farR m
-const lsRatio=(p,gd,long)=>{const w=clamp((gd-P.shpc.farD)/P.shpc.farR,0,1);if(!w)return 1;const ls=clamp(p.longShots??75,25,100),R=ls>=75?P.shpc.r75-(P.shpc.r75-P.shpc.r100)*sat((ls-75)/25):P.shpc.r75+(P.shpc.r50-P.shpc.r75)*sat((75-ls)/25);return 1+w*(R/25/((P.corner.sd0+P.corner.sdG*gd)*(1+(.75-long)*1.6))-1);};
 export const DT=.05, L=105,W=68;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
