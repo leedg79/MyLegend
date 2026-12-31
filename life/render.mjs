@@ -1,14 +1,17 @@
 import {streetActors,citizens} from './street.mjs?v=26';
 import {LAND,ROADS,PLACES,BLOCKS,NPCS} from './data.mjs?v=27';
 import {MAP_BOUNDS,DISTRICTS,BEACHES,SCENERY,pointIn} from './city.mjs?v=28';
-import {npcLocation,npcStatus,place} from './engine.mjs?v=28';
+import {npcLocation,npcStatus,place} from './engine.mjs?v=29';
 import {ATLAS as BASE} from './art-test/atlas.mjs?v=3';
 import {LANDMARKS} from './landmarks.mjs?v=21';
 import {AXIS,project as proj,geometry,frontDepth} from './projection.mjs?v=21';
 import {toGeo} from './geo.mjs?v=21';
+import {FACE_ATLASES,faceRect} from './face-expression.mjs?v=29';
 const ATLAS={...Object.fromEntries(Object.entries(BASE).map(([k,a])=>[k,{...a,file:'art-test/'+a.file}])),landmarks:LANDMARKS};
 const images={};for(const [key,a] of Object.entries(ATLAS)){if(key==='people'||key==='walk'||key==='buildings'||key==='props'||key==='rooms'||key==='landmarks'){const img=new Image();img.src=a.file;images[key]=img;}}
-export const ready=Promise.all(Object.values(images).map(im=>im.decode()));
+const faceImages={};
+for(const id of Object.keys(FACE_ATLASES)){const img=new Image();img.src='assets/faces/'+id+'.webp';faceImages[id]=img;}
+export const ready=Promise.all([...Object.values(images).map(im=>im.decode()),...Object.values(faceImages).map(im=>im.decode().catch(()=>null))]);
 const poly=(g,p,c,stroke,sw=1)=>{g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=c;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=sw;g.stroke();}};
 const line=(g,p,c,w,closed=false)=>{g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));if(closed)g.closePath();g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.stroke();};
 const rng=seed=>()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
@@ -65,7 +68,11 @@ function civilianSprite(g,x,y,a,clock){
  g.fillStyle=['#4f433a','#382e2d','#6b5140'][a.variant%3];g.beginPath();g.ellipse(-.6*z,-41*z,4.7*z,3.9*z,0,Math.PI,Math.PI*2);g.fill();
  g.restore();
 }
-export function portrait(canvas,n){const g=canvas.getContext('2d'),r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=Math.max(1,r.width*d);canvas.height=Math.max(1,r.height*d);g.scale(d,d);const idx=npcIndex[n.id]??0,rect=ATLAS.people.rects[idx],h=Math.min(r.height*.94,r.width*.94*rect[3]/rect[2]);spriteHeight(g,'people',idx,r.width/2,r.height*.94,h);}
+export function portrait(canvas,n,expression='neutral',phase=null,faceToFace=false){const g=canvas.getContext('2d'),r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=Math.max(1,r.width*d);canvas.height=Math.max(1,r.height*d);g.scale(d,d);const face=faceToFace?faceRect(n.id,phase,expression):null,im=faceImages[n.id];
+ if(face&&im?.complete&&im.naturalWidth===1200&&im.naturalHeight===1100){
+  const h=Math.min(r.height*.94,r.width*.94*550/400),w=h*400/550;
+  g.save();g.beginPath();g.roundRect(r.width/2-w/2,r.height*.94-h,w,h,12);g.clip();g.drawImage(im,...face.rect,r.width/2-w/2,r.height*.94-h,w,h);g.restore();return;
+ }const idx=npcIndex[n.id]??0,rect=ATLAS.people.rects[idx],h=Math.min(r.height*.94,r.width*.94*rect[3]/rect[2]);spriteHeight(g,'people',idx,r.width/2,r.height*.94,h);}
 function label(g,text,x,y,near=false){g.font=(near?'700 ':'600 ')+'11px system-ui';g.textAlign='center';const w=g.measureText(text).width+14;g.fillStyle=near?'#f4d998':'#223e44d9';g.beginPath();g.roundRect(x-w/2,y-18,w,18,5);g.fill();g.fillStyle=near?'#29464a':'#fff2dc';g.fillText(text,x,y-5);}
 let camera=null,zoomFactor=1;
 export function adjustZoom(delta){zoomFactor=Math.min(1.35,Math.max(.48,zoomFactor+delta));}
@@ -117,3 +124,4 @@ export function drawMap(canvas,s,route=[],selected=null){
  for(const id of important){const p=place(id),[x,y]=P(...p.door);g.font='600 '+font+'px system-ui';const tw=g.measureText(p.name).width;let side=['market','cathedral','gate','stadium'].includes(id)?1:-1;if(side===1&&x+8+tw>w-5)side=-1;if(side===-1&&x-8-tw<5)side=1;const endX=side===1?Math.min(x+8,w-tw-5):Math.max(x-8,tw+5);g.textAlign=side===1?'left':'right';g.strokeStyle='#163f48aa';g.lineWidth=2.8;g.strokeText(p.name,endX,y-2);g.fillStyle='#fff4df';g.fillText(p.name,endX,y-2);}
  const [x,y]=P(s.x,s.y);g.beginPath();g.arc(x,y,5.5,0,7);g.fillStyle='#c13533';g.fill();g.strokeStyle='#fff';g.lineWidth=1.7;g.stroke();
 }
+

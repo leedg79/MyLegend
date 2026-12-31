@@ -71,14 +71,13 @@ assert.equal(knownInformation(w,'david','interpretation:meeting').reports[0].ver
 assert.equal(knownInformation(w,'david',privateKey).value,'together');
 // Weekly anti-farming: use the actual dialogue flow, not raw recordOutcome.
 const t=E.newState();t.met.push('cc');E.advance(t,20*60-t.minute);
-for(let n=0;n<3;n++){
- const x=E.dialogue(t,'cc',true);assert(x&&x.choices.length);E.respond(t,x,0);if(n<2)E.advance(t,190);
- // ensure availability by returning to the next day's evening if sleep would interfere
- if(t.minute%D>=23*60)E.advance(t,D-t.minute%D+20*60);
-}
-assert.equal(t.talkBudget.cc.count,3);
+const x=E.dialogue(t,'cc',true);assert(x&&x.choices.length);E.respond(t,x,0);
+assert.equal(t.talkBudget.cc.count,1);
+const affinity=relation(t,'cc','player').affinity;
 assert.equal(E.dialogue(t,'cc',true)?.choices.length,0);
-const affinity=relation(t,'cc','player').affinity;assert.equal(relation(t,'cc','player').affinity,affinity);
+E.advance(t,D);assert.equal(E.dialogue(t,'cc',true)?.choices.length,0);
+assert.equal(relation(t,'cc','player').affinity,affinity);
 E.advance(t,7*D);assert(E.dialogue(t,'cc',true)?.choices.length>0);
 const old=E.newState();old.version='0.5.0';delete old.social.knowledge;const restored=E.restore({getItem:()=>JSON.stringify(old)});assert.equal(restored.version,'0.5.2');assert.equal(restored.social.psyche.schema,1);assert.equal(Object.keys(restored.social.knowledge.people).length,6);
 console.log('PASS: agreed taxonomy, seven-emotion view, response diversity, subjective memory and revision, domain learning, source credibility/conflicting reports, provenance/no omniscience, real witness, preferred venues and conversation cap, migration');
+

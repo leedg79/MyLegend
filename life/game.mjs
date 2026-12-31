@@ -1,9 +1,10 @@
 import {VERSION,PLACES,NPCS,BG} from './data.mjs?v=27';
-import * as E from './engine.mjs?v=28';
-import {drawWorld,drawInterior,drawMap,portrait,ready,mapHit,adjustZoom} from './render.mjs?v=28';
+import * as E from './engine.mjs?v=29';
+import {drawWorld,drawInterior,drawMap,portrait,ready,mapHit,adjustZoom} from './render.mjs?v=29';
 import {districtAt,DISTRICTS} from './city.mjs?v=28';
 import {findRoute} from './navigation.mjs?v=28';
 import {project,screenDelta} from './projection.mjs?v=21';
+import {displayedExpression} from './face-expression.mjs?v=29';
 const $=id=>document.getElementById(id), world=$('world'),g=world.getContext('2d');
 let s=E.restore(localStorage),active=null, panelType='',destination=null,toastTimer=0,moveTime=0,acc=0,streetClock=0;
 const keys=new Set();let joy=[0,0],pid=null,route=[],autoWalk=false,dir=0,motionClock=0,motion={};
@@ -76,14 +77,15 @@ function showDialogue(d){
  const bg=d.channel!=='phone'&&E.place(s.inside)?.bg;
  $('dialog').style.backgroundImage=bg?'linear-gradient(90deg,#102b34e0,#102b3488), url('+BG+bg+')':'';
  $('speaker').textContent=E.npc(d.npc).name;$('topic').textContent=d.title;
- portrait($('face'),E.npc(d.npc));renderDialogue();
+ renderDialogue();
 }
 let displayedSession=null,displayedCount=0;
+function drawDialogueFace(){if(!active)return;portrait($('face'),E.npc(active.npc),displayedExpression(active.transcript,displayedCount),E.npcStatus(s,active.npc)?.phase,active.channel!=='phone');}
 function renderDialogue(advanceLine=false){
  const d=active;if(!d)return;
  const vn=d.channel!=='phone';
- if(displayedSession!==d){displayedSession=d;displayedCount=1;}else if(advanceLine)displayedCount++;else if(!vn)displayedCount=d.transcript.length;
- displayedCount=Math.min(displayedCount,d.transcript.length);
+ if(displayedSession!==d){displayedSession=d;displayedCount=vn?(d.displayed||1):d.transcript.length;}else if(advanceLine)displayedCount++;else if(!vn)displayedCount=d.transcript.length;
+ displayedCount=Math.min(displayedCount,d.transcript.length);d.displayed=displayedCount;persist();drawDialogueFace();
  $('transcript').replaceChildren();for(const l of (vn?d.transcript.slice(displayedCount-1,displayedCount):d.transcript))bubble(l.who,l.text);
  const controls=$('choices');controls.replaceChildren();const stamp=E.dialogueToken(d);
  if(vn&&displayedCount<d.transcript.length){controls.append(button('계속 ▶',()=>renderDialogue(true)));return;}
@@ -107,7 +109,7 @@ $('zoomOut').onclick=()=>adjustZoom(-.18);$('zoomIn').onclick=()=>adjustZoom(.18
 const joystick=$('joystick');function pointer(e){const r=joystick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,lim=r.width*.32,m=Math.max(lim,Math.hypot(x,y));joy=[x/m,y/m];$('stick').style.transform='translate('+joy[0]*lim+'px,'+joy[1]*lim+'px)';}
 joystick.addEventListener('pointerdown',e=>{pid=e.pointerId;joystick.setPointerCapture(pid);pointer(e);});joystick.addEventListener('pointermove',e=>{if(e.pointerId===pid)pointer(e);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])joystick.addEventListener(ev,e=>{if(e.pointerId===pid){pid=null;joy=[0,0];$('stick').style.transform='';}});
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','e'].includes(k)&&!['SELECT','INPUT'].includes(e.target.tagName)){e.preventDefault();keys.add(k);if(k==='e'&&!e.repeat)action();}if(k==='escape'){if(active)closeDialog();else closePanel();}});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>{keys.clear();joy=[0,0];$('stick').style.transform='';persist();});addEventListener('pagehide',persist);
-let width=1,height=1,ratio=1;function resize(){const r=world.getBoundingClientRect();width=r.width;height=r.height;ratio=Math.min(devicePixelRatio||1,2);world.width=width*ratio;world.height=height*ratio;if(active)portrait($('face'),E.npc(active.npc));if(panelType==='map')drawMap($('mapCanvas'),s,route,destination);}
+let width=1,height=1,ratio=1;function resize(){const r=world.getBoundingClientRect();width=r.width;height=r.height;ratio=Math.min(devicePixelRatio||1,2);world.width=width*ratio;world.height=height*ratio;if(active)drawDialogueFace();if(panelType==='map')drawMap($('mapCanvas'),s,route,destination);}
 await ready;document.querySelector('#loading').hidden=true;addEventListener('resize',resize);resize();update();if(s.dialogueSession)showDialogue(s.dialogueSession);
 let last=performance.now(),updated=0,streetChecked=0,savedDay=E.day(s),lastSavedMinute=s.minute;
 function loop(now){
@@ -126,3 +128,4 @@ function loop(now){
  g.setTransform(ratio,0,0,ratio,0,0);if(s.inside){drawInterior(g,width,height,s);}else drawWorld(g,width,height,s,motion,route,acc,streetClock);requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+

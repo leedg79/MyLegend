@@ -1,4 +1,4 @@
-import * as D from './dialogue.mjs?v=27';
+import * as D from './dialogue.mjs?v=29';
 import {npcStatus as scheduledStatus} from './life-schedule.mjs?v=26';
 import {responsePlan,recordWitness,ensureSocial,advanceCausality,appraiseLife,recordOutcome,request,decide,profile,relation,moodLabel,pendingSocial,finishSocial,lastDecision,rememberDecision} from './social.mjs?v=26';
 export {profile,relation,moodLabel,pendingSocial,lastDecision};
@@ -23,7 +23,10 @@ function nearby(x,y,r){const all=new Set();for(let a=Math.floor((x-r)/cell);a<=M
 export function walkable(x,y,r=2.2){return [[x-r,y],[x+r,y],[x,y-r],[x,y+r]].every(([a,b])=>inside(a,b))&&!nearby(x,y,r).some(o=>pointHits(o.polygon,x,y,r));}
 export function newState(){const [x,y]=place('home').door;const s={schema:1,version:VERSION,x,y,minute:8*60,inside:'home',relations:Object.fromEntries(NPCS.map(n=>[n.id,n.start])),met:['father'],completed:[],memories:[],appointments:[],lastTalk:{},journal:[],training:0};syncLife(s);ensureSocial(s);return s;}
 export function valid(s){return !!s&&s.schema===1&&Number.isFinite(s.x)&&Number.isFinite(s.y)&&Number.isFinite(s.minute)&&s.minute>=0&&s.minute<=52596000&&typeof s.relations==='object'&&['met','completed','memories','appointments','journal'].every(k=>Array.isArray(s[k]))&&(!s.inside||!!place(s.inside))&&NPCS.every(n=>Number.isFinite(s.relations[n.id]));}
-export function restore(storage){try{const s=JSON.parse(storage.getItem(KEY));if(!valid(s))return newState();const result={...newState(),...s};if(!s.social)delete result.social;if(s.version!==VERSION){if(s.version==='0.2.0'&&!result.inside){[result.x,result.y]=toWorld(result.x,result.y);}else if(!['0.2.1','0.3.0','0.3.1','0.4.0','0.5.0','0.5.1'].includes(result.version)){const p=place(result.inside)||place('home');[result.x,result.y]=p.door;}result.version=VERSION;}if(!walkable(result.x,result.y)){const start=[result.x,result.y];let best=null,bestD=Infinity;for(let r=2;r<=26&&!best;r+=2)for(let i=0;i<16;i++){const a=i*Math.PI/8,x=start[0]+Math.cos(a)*r,y=start[1]+Math.sin(a)*r;if(walkable(x,y)&&r<bestD){best=[x,y];bestD=r;}}[result.x,result.y]=best||(place(result.inside)||place('home')).door;}syncLife(result);reconcileAppointments(result);ensureSocial(result);D.restoreSession(result);return result;}catch{return newState();}}
+export function restore(storage){try{const s=JSON.parse(storage.getItem(KEY));if(!valid(s))return newState();const result={...newState(),...s};if(!s.social)delete result.social;if(s.version!==VERSION){if(s.version==='0.2.0'&&!result.inside){[result.x,result.y]=toWorld(result.x,result.y);}else if(!['0.2.1','0.3.0','0.3.1','0.4.0','0.5.0','0.5.1'].includes(result.version)){const p=place(result.inside)||place('home');[result.x,result.y]=p.door;}result.version=VERSION;}if(!walkable(result.x,result.y)){const start=[result.x,result.y];let best=null,bestD=Infinity;for(let r=2;r<=26&&!best;r+=2)for(let i=0;i<16;i++){const a=i*Math.PI/8,x=start[0]+Math.cos(a)*r,y=start[1]+Math.sin(a)*r;if(walkable(x,y)&&r<bestD){best=[x,y];bestD=r;}}[result.x,result.y]=best||(place(result.inside)||place('home')).door;}if(result.inside==='ccHome'&&result.appointments.some(a=>a.npc==='cc'&&a.place==='ccHome'&&a.status==='pending')){
+ result.inside='davidHome';[result.x,result.y]=place('davidHome').door;
+ }for(const a of result.appointments)if(a.npc==='cc'&&a.place==='ccHome'&&a.status==='pending')a.place='davidHome';
+ syncLife(result);reconcileAppointments(result);ensureSocial(result);D.restoreSession(result);return result;}catch{return newState();}}
 export function save(s,storage){try{storage.setItem(KEY,JSON.stringify(s));return true;}catch{return false;}}
 export function day(s){return Math.floor(s.minute/1440);}
 export function clock(s){const t=s.minute%1440;return [Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,'0')).join(':');}
@@ -82,7 +85,7 @@ export function respond(s,d,index){
   // Keep approved scene text and legacy affinity rewards exactly as authored.
   delta=recordOutcome(s,'player',id,c.delta>0?'support':c.delta<0?'dismiss':'respect',{affinityDelta:c.delta||0,source:'story',key:'story:'+d.id,topic:d.id,fact:c.memory?{key:c.memory,value:c.text}:undefined,detail:d.title})?.delta||0;
   s.completed.push(d.id);s.journal.push({id:d.id,title:d.title,chapter:d.chapter,at:s.minute});if(c.memory)s.memories.push({id:c.memory,npc:id,text:c.text,at:s.minute});
- }else if(!cooldown){
+ }else if(!cooldown&&c.text!=='오늘은 인사만.'&&c.text!=='인사만 하고 갈게요.'&&c.text!=='반가워. 나중에 또 봐.'){
   let outcome=c.socialAction||(c.delta>0?'chat':'respect'),decision=null;
   if(outcome==='support'||outcome==='chat'||outcome==='romantic_interest'){
    decision=rememberDecision(s,id,outcome,decide(s,'player',id,outcome));
@@ -137,11 +140,19 @@ function sessionAvailable(s,d){
 }
 export function beginDialogue(s,id,phone=false,street=false,f=0){
  if(s.dialogueSession)return null;
+ const known=s.met.includes(id);
  const legacy=street?streetDialogue(s,id,f):dialogue(s,id,phone);
  if(!legacy)return null;
  if(!phone&&!street)meet(s,id);
  const greeted=street&&Number.isFinite(s.streetGreetings?.[id])&&s.minute-s.streetGreetings[id]<=2;
- return D.begin(s,legacy,{origin:greeted?'npc':'player'});
+ return D.begin(s,legacy,{origin:greeted?'npc':'player',context:{known,place:s.inside,phase:scheduledStatus(s,id)?.phase,available:sessionAvailable(s,legacy)}});
 }
 export const dialogueChoices=D.choices,dialogueToken=D.token,closeDialogue=D.close;
-export function stepDialogue(s,index,token){return D.step(s,index,{respond,available:sessionAvailable,advance},token);}
+function consumeAuthored(s,d,ch){
+ if(exhausted(s,d.npc))return false;
+ // A greeting-only ending is not a substantive discussion and does not consume the slot.
+ if(ch.next==='bye')return true;
+ s.talkBudget??={};s.talkBudget[d.npc]={week:Math.floor(s.minute/10080),count:1};s.lastTalk[d.npc]=s.minute;return true;
+}
+export function stepDialogue(s,index,token){return D.step(s,index,{respond,available:sessionAvailable,advance,consume:consumeAuthored},token);}
+

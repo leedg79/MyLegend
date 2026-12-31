@@ -93,3 +93,13 @@ Building entry will use scene CGs and character portraits with conversation and 
 - Active transcript/cursor and per-NPC weekly topic history are saved alongside existing state. A v0.5.1 save retains valid world coordinates; invalid dialogue state is discarded. The UI restores the open dialogue on reload, automatically shows authored utterances, and offers close/appointment controls.
 - Content is a small execution fixture for the five NPCs (17 short topics), not the full GIO dialogue packs. The 50/30/20 target informs selection, not a guarantee with limited authored content. Full story/interest/era coverage, special events, responsive portrait design and actual iPhone testing remain future work.
 - Verification: `node --test life/*.test.mjs` from repo root (including graph and mock-DOM reload tests).
+
+
+### 대화팩 통합 베타 · 2026-12-31
+
+- 원본 루시아 b18 체크포인트에 b19 증분을 적용하고 정규화 SHA256 `622df770e9db4915425fcbfe9968acf3f18a8ce631db61e73d258378e6af5d05` 검증. 기존 대화 그래프에서 실제 실행되는 첫 두 사례: 루시아 `LUCIA_001`(원문 분기), 일반 NPC v15 `C15/S15`(카페 상황에 맞춰 명시적 플레이어 선택으로 변환, 이네스에 제한).
+- 위 두 상황은 직접 대면·현재 장소·관계·현재 생애 단계·실제 접근 가능 여부를 확인한다. 과거 활동, 소문, 사건, 관계전환을 임의로 확정하지 않는다. 나머지 원본 대화팩은 자동 활성화하지 않았다. 추후 실제 활동·기억 조건을 매핑해 같은 그래프 스키마로 확장한다.
+- 일반 장문의 대화는 NPC별 한 주 한 번. 인사만 선택하면 친밀도·신뢰 보상 및 주간 소모가 없다. 이미 실행한 일반 주제는 최근 사용 주차를 기준으로 순환한다. 검증된 기억은 최초 회상을 우선한다. 기존 서사 보상은 유지한다.
+- 대화 UI는 저장한 발화 위치부터 재개한다. 사용자 제공 루시아·이네스·아버지·다비드·앙헬리나 이미지에서 자체 WebP 표정 아틀라스 5종(각 3×2 셀)을 제작했다. 표정은 기존 심리 반응에서 매핑하고 미지원 표정은 가까운 표현으로 대체한다. 학교 이후 루시아/이네스 등 해당 시기 이미지가 없으면 월드 아바타로 돌아간다. 원본 사진의 흰 배경은 그대로 보존했다.
+- `ccHome`에 남아 있는 루시아의 미완료 예약은 `davidHome`으로 이동한다. 과거 완료 기록은 변경하지 않는다.
+- 검증: `node --test *.test.mjs` 11/11 통과. 기존 지도·이동·심리·관계·기억·생애·저장 회귀 포함. Chromium 실행은 환경에 실제 바이너리가 없어 실패하므로 화면 렌더링 및 배포는 미검증. 추가 6명, Google Drive 장소 배경 전체 연결, 다자 대화, 전체 팩 자동 조건 매핑은 후속 단계.

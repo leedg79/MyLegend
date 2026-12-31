@@ -2215,6 +2215,308 @@
       },
       "memory": "design-preference",
       "memoryValue": "전체적인 모양."
+    },
+    {
+      "id": "authored-lucia-shirt",
+      "npc": "cc",
+      "group": "E",
+      "topic": "fashion",
+      "pack": "interest",
+      "importance": 55,
+      "desire": 60,
+      "urgency": 0,
+      "depth": 1,
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "아빠한테 셔츠 하나 사 드리려고 하는데 두 가지 중에 못 고르겠어. 나중엔 직접 만들어 드릴 거야."
+            }
+          ],
+          "choices": [
+            {
+              "id": "0",
+              "text": "어떤 색이 더 잘 어울려?",
+              "next": "branch0",
+              "tags": [
+                "interest"
+              ]
+            },
+            {
+              "id": "1",
+              "text": "직접 만들면 좋아하시겠다.",
+              "next": "branch1",
+              "tags": [
+                "interest"
+              ]
+            }
+          ]
+        },
+        "branch0": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "아빠는 밝은 파랑이 잘 어울리더라. 문제는 몸이 커서 어깨가 맞으면 허리가 남아."
+            }
+          ],
+          "choices": [
+            {
+              "id": "0",
+              "text": "허리만 수선하면 되겠네.",
+              "next": "end00",
+              "tags": [
+                "recognition"
+              ]
+            },
+            {
+              "id": "1",
+              "text": "아버지 취향도 물어봐.",
+              "next": "end01",
+              "tags": [
+                "recognition"
+              ]
+            }
+          ]
+        },
+        "end00": {
+          "type": "end",
+          "reason": "topic",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "맞아! 그러려면 어떻게 재단하는지부터 배워야지."
+            }
+          ]
+        },
+        "end01": {
+          "type": "end",
+          "reason": "topic",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그게 제일 확실하긴 한데 선물이라 몰래 하고 싶었거든."
+            }
+          ]
+        },
+        "branch1": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그치? 기성복 말고 딱 아빠한테 맞는 옷. 근데 지금은 단추 다는 것도 아직 삐뚤빼뚤해."
+            }
+          ],
+          "choices": [
+            {
+              "id": "0",
+              "text": "처음부터 완벽할 필요는 없지.",
+              "next": "end10",
+              "tags": [
+                "recognition"
+              ]
+            },
+            {
+              "id": "1",
+              "text": "연습할 천부터 사자.",
+              "next": "end11",
+              "tags": [
+                "recognition"
+              ]
+            },
+            {
+              "id": "2",
+              "text": "나도 구경해도 돼?",
+              "next": "end12",
+              "tags": [
+                "recognition"
+              ]
+            }
+          ]
+        },
+        "end10": {
+          "type": "end",
+          "reason": "topic",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "응. 그래도 첫 작품은 제대로 만들어 보고 싶어."
+            }
+          ]
+        },
+        "end11": {
+          "type": "end",
+          "reason": "topic",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "좋다. 남은 천으로 작은 것부터 연습해 볼게."
+            }
+          ]
+        },
+        "end12": {
+          "type": "end",
+          "reason": "topic",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "완성 전에는 놀리지 않기로 약속!"
+            }
+          ]
+        }
+      },
+      "authored": {
+        "pack": "1.0.0-development.19",
+        "id": "LUCIA_001",
+        "relations": [
+          "acquaintance",
+          "friend",
+          "close_friend"
+        ],
+        "phase": "school",
+        "places": [
+          "school",
+          "park",
+          "davidHome",
+          "cafe"
+        ]
+      }
+    },
+    {
+      "id": "authored-general-cafe",
+      "npc": "ines",
+      "group": "E",
+      "topic": "daily",
+      "pack": "interest",
+      "importance": 50,
+      "desire": 50,
+      "urgency": 0,
+      "depth": 1,
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "아, 안녕하세요. 여기서 뵙네요."
+            }
+          ],
+          "choices": [
+            {
+              "text": "안녕하세요. 잠깐 커피 사러 왔어요.",
+              "next": "menu",
+              "tags": [
+                "interest"
+              ]
+            },
+            {
+              "text": "안녕하세요. 잠깐 쉬러 왔어요.",
+              "next": "rest",
+              "tags": [
+                "interest"
+              ]
+            },
+            {
+              "text": "안녕하세요. 다음에 봬요.",
+              "next": "bye",
+              "tags": [
+                "recognition"
+              ]
+            }
+          ]
+        },
+        "menu": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "이 집은 보통 뭘 드세요? 저는 아직 메뉴를 잘 몰라서요."
+            }
+          ],
+          "choices": [
+            {
+              "text": "저는 그냥 커피만 자주 사요. 메뉴가 많아서 고르기 어렵더라고요.",
+              "next": "thanks",
+              "tags": [
+                "recognition"
+              ]
+            },
+            {
+              "text": "저도 아직 잘 몰라요.",
+              "next": "unknown",
+              "tags": [
+                "recognition"
+              ]
+            }
+          ]
+        },
+        "rest": {
+          "type": "opinion",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "오늘 하루는 좀 어떠세요?"
+            }
+          ],
+          "choices": [
+            {
+              "text": "바쁘긴 했는데 이제 좀 여유가 생겼어요.",
+              "next": "thanks",
+              "tags": [
+                "recognition"
+              ]
+            },
+            {
+              "text": "오늘은 좀 피곤하네요.",
+              "next": "unknown",
+              "tags": [
+                "recognition"
+              ]
+            }
+          ]
+        },
+        "thanks": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그렇군요. 그럼 좋은 하루 보내세요."
+            }
+          ]
+        },
+        "unknown": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그렇군요. 천천히 쉬다 가세요."
+            }
+          ]
+        },
+        "bye": {
+          "type": "end",
+          "lines": [
+            {
+              "who": "npc",
+              "text": "그럼 좋은 하루 보내세요. 마주쳐서 반가웠어요."
+            }
+          ]
+        }
+      },
+      "authored": {
+        "pack": "general-v15",
+        "id": "C15/S15",
+        "relations": [
+          "acquaintance"
+        ],
+        "places": [
+          "cafe"
+        ]
+      }
     }
   ]
 }

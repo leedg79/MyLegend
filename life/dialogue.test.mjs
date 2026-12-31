@@ -46,10 +46,8 @@ assert.equal(click(branch,1).appointment,false);
 assert.equal(s.talkBudget.cc.count,1);assert.equal(s.social.audit.filter(a=>a.source==='dialogue-graph').length,1);
 E.closeDialogue(s);assert.equal(save(s).dialogueSession,undefined);
 // Cooldown and weekly cap shared with legacy phone/street sessions, not per dialogue node.
-d=phone(s);assert(d);click(s,0);assert.equal(d.phase,'end');assert.equal(s.talkBudget.cc.count,1);E.closeDialogue(s);
-evening(s);d=phone(s);click(s,0);assert.notEqual(d.topic,'cc-design');const second=d.topic;E.closeDialogue(s);
-evening(s);d=phone(s);click(s,0);assert.notEqual(d.topic,second);assert.notEqual(d.topic,'cc-design');E.closeDialogue(s);
-assert.equal(s.talkBudget.cc.count,3);evening(s);d=phone(s);assert.equal(d.phase,'end');assert.equal(E.dialogueChoices(d).length,0);E.closeDialogue(s);
+d=phone(s);assert(d);assert.equal(d.phase,'end');assert.equal(E.dialogueChoices(d).length,0);assert.equal(click(s,0),null);assert.equal(s.talkBudget.cc.count,1);E.closeDialogue(s);
+evening(s);d=phone(s);assert.equal(d.phase,'end');assert.equal(E.dialogueChoices(d).length,0);E.closeDialogue(s);
 E.advance(s,7*D);d=phone(s);assert.equal(d.phase,'legacy');click(s,0);assert.equal(d.topic,'cc-recall-color');assert(d.transcript.some(l=>l.text.includes('색이 먼저 보인다고')));
 E.closeDialogue(s);
 // A private report to another character cannot unlock CC's memory candidate.
@@ -58,10 +56,10 @@ recordOutcome(hidden,'player','ines','support',{fact:{key:'design-preference',va
 d=phone(hidden);click(hidden,0);assert.equal(d.topic,'cc-design');E.closeDialogue(hidden);
 // NPC can switch topics itself, without an additional affinity reward or weekly slot.
 const switcher=E.newState();E.advance(switcher,1200-switcher.minute);
-d=phone(switcher,'father');click(switcher,0);click(switcher,0);E.closeDialogue(switcher);evening(switcher);
+d=phone(switcher,'father');click(switcher,0);click(switcher,0);E.closeDialogue(switcher);E.advance(switcher,7*D);
 d=phone(switcher,'father');click(switcher,0);assert.equal(d.topic,'father-food');const aff=switcher.relations.father;
 click(switcher,0);assert.equal(d.topic,'father-sport');assert.equal(d.visited.length,2);assert.equal(d.phase,'choice');
-click(switcher,0);assert.equal(d.phase,'end');assert.equal(switcher.relations.father,aff);assert.equal(switcher.talkBudget.father.count,2);
+click(switcher,0);assert.equal(d.phase,'end');assert.equal(switcher.relations.father,aff);assert.equal(switcher.talkBudget.father.count,1);
 assert.equal(d.appraisedTopics.length,2);E.closeDialogue(switcher);
 // A character no longer available ends the exchange without accepting a forged decision.
 const unavailable=E.newState();E.advance(unavailable,1200-unavailable.minute);d=phone(unavailable);click(unavailable,0);
@@ -83,3 +81,4 @@ const affinity=street.relations.cc;d=E.beginDialogue(street,'cc',false,true);
 assert.equal(d.origin,'npc');assert.equal(street.relations.cc,affinity);
 E.closeDialogue(street);
 console.log('PASS: authored graph validation, exact legacy reward, auto turns, explicit opinion/decision, branch/rejoin, save/resume, stale click, private memory and knowledge, weekly cap/cooldown, NPC-origin greeting and migration');
+
