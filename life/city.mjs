@@ -99,7 +99,8 @@ for(let y=52;y<1080;y+=19)for(let x=57;x<740;x+=19){
  if(reserved.some(p=>overlapping(b,p,4))||BLOCKS.some(p=>overlapping(b,p,2)))continue;
  if(PLACES.some(p=>p.door[0]>xx-9&&p.door[0]<xx+w+9&&p.door[1]>yy-9&&p.door[1]<yy+h+9))continue;
  const cx=xx+w/2,cy=yy+h/2;if(roadSegs.some(r=>segDist(cx,cy,r.a,r.b)<r.w/2+Math.min(w,h)/2+2))continue;
- BLOCKS.push([...b,old?Math.floor(rand()*6):6]);
+ const style=rand();
+ BLOCKS.push([...b,old?Math.floor(style*6):style<.42?6:style<.66?0:style<.86?5:3]);
 }
 // Roadside props are cosmetic; their positions stay clear of collision footprints.
 export const SCENERY=[];
