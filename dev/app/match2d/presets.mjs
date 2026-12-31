@@ -43,6 +43,11 @@ export function choosePreset(players, oppPlayers) {
     press: work - 50 + (gap === 'up' ? 4 : 0) - (gap === 'down' ? 6 : 0),
     solid: def - 50 + (gap === 'down' ? 8 : 0) - (gap === 'up' ? 6 : 0),
   };
-  const style = Object.keys(score).sort((a, b) => score[b] - score[a])[0];
-  return { ...PRESETS[`${style}-${gap}`], diff: +diff.toFixed(1) };
+  // 약팀은 항상 내려 서서 역습(스타일 고정). 열세가 클수록 라인·압박 시작점을 더 내린다(최대 -10).
+  const style = gap === 'down' ? 'counter' : Object.keys(score).sort((a, b) => score[b] - score[a])[0];
+  const pr = PRESETS[`${style}-${gap}`];
+  if (gap !== 'down') return { ...pr, diff: +diff.toFixed(1) };
+  const extra = clamp(-diff - GAP_EDGE, 0, 10);
+  const tactic = { ...pr.tactic, line: clamp(pr.tactic.line - extra, 0, 100), pressStart: clamp(pr.tactic.pressStart - extra, 0, 100), compactness: clamp(pr.tactic.compactness + extra / 2, 0, 100) };
+  return { ...pr, tactic, diff: +diff.toFixed(1) };
 }

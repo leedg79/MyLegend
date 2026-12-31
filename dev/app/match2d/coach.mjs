@@ -21,11 +21,16 @@ export class AICoach {
   target(t, minute) {
     const g = this.g, diff = g.score[t] - g.score[1 - t];
     let L = 0;
-    if (diff === -1) L = minute >= 75 ? 2 : minute >= 60 ? 1 : 0;
-    else if (diff <= -2) L = minute >= 60 ? 2 : minute >= 30 ? 1 : 0;
+    // 약팀은 처음부터 내려 서서 역습(프리셋). 실점했다고 라인을 올리지 않는다 — 강팀과 대등한 팀이 끝 무렵 극단적인 경우에만.
+    const weak = this.strength[t] < this.strength[1 - t] - 1;
+    if (diff === -1) L = !weak && minute >= 85 ? 1 : 0;
+    else if (diff === -2) L = !weak && minute >= 80 ? 1 : 0;
+    else if (diff <= -3) L = weak ? -1 : 0;           // 큰 점수차로 지면 약팀은 더 내려 서고, 강팀도 무리하지 않는다
     else if (diff === 1) L = minute >= 80 ? -2 : minute >= 70 ? -1 : 0;
-    else if (diff >= 2) L = minute >= 65 ? -1 : 0;
-    else if (diff === 0 && minute >= 75 && this.strength[t] > this.strength[1 - t] + 1) L = 1;
+    else if (diff === 2) L = minute >= 65 ? -1 : 0;
+    else if (diff >= 3 && !this.g.needGoals) L = minute >= 60 ? -2 : minute >= 30 ? -1 : 0;   // 3골 차 이상 앞서면 힘을 뺀다(다득점 필요한 대회 제외)
+    else if (diff >= 3) L = minute >= 65 ? -1 : 0;
+    if (diff === 0 && minute >= 75 && this.strength[t] > this.strength[1 - t] + 1) L = 1;
     const men = g.men[t] - g.men[1 - t];          // 한 명 적으면 내려 서고, 많으면 밀어붙인다
     if (men < 0) L = Math.max(-2, Math.min(L, 0) - 1);
     else if (men > 0) L = Math.min(2, Math.max(L, 0) + 1);
@@ -78,7 +83,7 @@ export class AICoach {
     }
     // 상황 교체
     if (done < 2 && this.subs[t] < MAX_SUBS) {
-      if (diff < 0 && minute >= 60 && bench.some(b => b.group === 'att')) {
+      if (diff < 0 && minute >= (this.strength[t] < this.strength[1 - t] - 1 ? 999 : diff === -1 ? 85 : 75) && bench.some(b => b.group === 'att')) {
         const out = field.filter(z => !z.isHero && !z.out && this.groupOf(z) === 'mid' && (z.role === 'DM' || z.role === 'DLP' || z.role === 'CM'))
           .sort((a, b) => energy(a) - energy(b))[0];
         if (out) { const b = take('att'); if (b) { this.doSub(out, b, '추격'); done++; } }

@@ -7,8 +7,8 @@ import { player } from './engine/engine.mjs';
 import { lineup } from './engine/tactics.mjs';
 import { applyAttrs } from './engine/core/attr.mjs';
 import { setTactic } from './engine/core/settings.mjs';
-import { ROLES, roleFor } from './roles.mjs?v=m2d63';
-import { pickRoles } from './roles-ai.mjs?v=m2d63';
+import { ROLES, roleFor } from './roles.mjs?v=m2d64';
+import { pickRoles } from './roles-ai.mjs?v=m2d64';
 import { physique43 } from './engine/match/match43.mjs';
 import { AICoach } from './coach.mjs';
 import { choosePreset, PRESETS } from './presets.mjs';
@@ -63,6 +63,7 @@ export class Match2D {
     this.p = all;
     this.byId = Object.fromEntries(all.map(z => [z.id, z]));
     this.m = new Match48([...all], all[0]);   // 엔진은 복사본을 쓴다(퇴장 시 엔진 배열에서만 뺀다)
+    this.needGoals = !!cfg.needGoals;   // 토너먼트·예선처럼 다득점이 필요한 경기면 true
     this.m.rng = cfg.seed >>> 0;
     this.hero = all.find(z => z.person?.hero) ?? null;
     // 팀 전술: 지정이 없으면 프리셋(스타일×전력 차)을 고른다. cfg.teams[t].preset 으로 직접 지정할 수도 있다.
