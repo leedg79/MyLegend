@@ -2,7 +2,7 @@ export const VERSION='0.5.2';
 export {LAND, ROADS, PLACES, BLOCKS} from './city.mjs?v=28';
 export const NPCS=[
 {id:'father',name:'아버지',es:'Padre',color:'#385569',hair:'#29282c',role:'태권도장 관장',start:65,week:['home','dojo','dojo','home']},
-{id:'cc',name:'루시아 (CC)',es:'Lucía',color:'#c97c66',hair:'#71513a',role:'학생 · 패션 디자인',start:10,week:['ccHome','school','park','ccHome']},
+{id:'cc',name:'루시아 (CC)',es:'Lucía',color:'#c97c66',hair:'#71513a',role:'학생 · 패션 디자인',start:10,week:['davidHome','school','park','davidHome']},
 {id:'ines',name:'이네스',es:'Inés',color:'#597e8e',hair:'#2d292c',role:'학생 · 교내 신문',start:10,week:['inesHome','school','cafe','inesHome']},
 {id:'david',name:'다비드',es:'David',color:'#e2b84c',hair:'#584435',role:'프로 축구선수',start:15,week:['davidHome','training','training','davidHome']},
 {id:'angelina',name:'앙헬리나',es:'Angelina',color:'#9d7490',hair:'#45332b',role:'다비드의 가족',start:10,week:['davidHome','market','cafe','davidHome']}];
