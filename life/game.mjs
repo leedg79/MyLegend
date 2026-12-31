@@ -72,20 +72,25 @@ function journal(){const el=panel('생활 기록','journal');el.append(node('h3'
 function appointment(id){const el=panel(E.npc(id).name+' · 약속','appointment');const where=node('select'),when=node('select');for(const p of PLACES.filter(p=>!p.private||p.id==='home'||p.owner===id||(['angelina','cc'].includes(id)&&p.id==='davidHome'))){const o=node('option',p.name);o.value=p.id;where.append(o);}where.value='cafe';for(let i=0;i<3;i++)for(const h of [10,14,17,19]){const at=(E.day(s)+i)*1440+h*60;if(at<s.minute+30||!E.canSchedule(s,id,at))continue;const o=node('option',E.date({minute:at})+' '+E.clock({minute:at}));o.value=at;when.append(o);}const l=node('label','장소');l.append(where);const t=node('label','시간');t.append(when);const grid=node('div',undefined,'cards');if(!when.options.length)grid.append(node('small','앞으로 3일간 가능한 시간이 없습니다.'));grid.append(l,t,button('약속 확정',()=>{if(E.book(s,id,where.value,Number(when.value))){persist();notify('약속을 잡았습니다.');journal();}else {persist();notify(({hesitant:'아직 만나기 어렵다고 답했습니다.',conflict:'최근 관계 때문에 만남을 망설입니다.',busy:'현재 일정이 바쁩니다.',schedule:'친밀도, 일정 또는 지역을 확인하세요.'})[E.lastDecision(s,id)?.reason]||'현재 약속을 잡기 어렵습니다.');}},!when.options.length));el.append(grid);}
 function bubble(who,line){const b=node('div',undefined,'bubble '+who);b.append(node('small',who==='npc'?E.npc(active.npc).name:'도현'),document.createTextNode(line));$('transcript').append(b);$('transcript').scrollTop=$('transcript').scrollHeight;}
 function showDialogue(d){
- active=d;$('dialog').hidden=false;
+ active=d;$('dialog').hidden=false;$('dialog').classList.toggle('vn',d.channel!=='phone');
  const bg=d.channel!=='phone'&&E.place(s.inside)?.bg;
  $('dialog').style.backgroundImage=bg?'linear-gradient(90deg,#102b34e0,#102b3488), url('+BG+bg+')':'';
  $('speaker').textContent=E.npc(d.npc).name;$('topic').textContent=d.title;
  portrait($('face'),E.npc(d.npc));renderDialogue();
 }
-function renderDialogue(){
+let displayedSession=null,displayedCount=0;
+function renderDialogue(advanceLine=false){
  const d=active;if(!d)return;
- $('transcript').replaceChildren();for(const l of d.transcript)bubble(l.who,l.text);
+ const vn=d.channel!=='phone';
+ if(displayedSession!==d){displayedSession=d;displayedCount=1;}else if(advanceLine)displayedCount++;else if(!vn)displayedCount=d.transcript.length;
+ displayedCount=Math.min(displayedCount,d.transcript.length);
+ $('transcript').replaceChildren();for(const l of (vn?d.transcript.slice(displayedCount-1,displayedCount):d.transcript))bubble(l.who,l.text);
  const controls=$('choices');controls.replaceChildren();const stamp=E.dialogueToken(d);
+ if(vn&&displayedCount<d.transcript.length){controls.append(button('계속 ▶',()=>renderDialogue(true)));return;}
  for(const [i,c] of E.dialogueChoices(d).entries())controls.append(button(c.text,()=>{
   if(active!==d)return;
   const result=E.stepDialogue(s,i,stamp);if(!result)return;
-  persist();update();renderDialogue();
+  persist();update();renderDialogue(true);
  }));
  controls.append(button('대화 종료'+(d.delta?' · 친밀도 '+(d.delta>0?'+':'')+d.delta:''),closeDialog));
  if(d.phase==='end'&&d.appointment)controls.append(button('장소와 시간 선택',()=>{const id=d.npc;closeDialog();appointment(id);}));
@@ -96,7 +101,7 @@ function startTalk(id,phone=false,street=false){
  if(!d){persist();notify(({busy:'지금은 통화할 수 없다고 답했습니다.',hesitant:'지금은 이야기하기 어렵다고 답했습니다.',conflict:'최근 관계 때문에 대화를 망설입니다.'})[phone?E.lastDecision(s,id)?.reason:null]||'현재 대화할 수 없습니다.');return;}
  autoWalk=false;keys.clear();joy=[0,0];$('stick').style.transform='';closePanel();showDialogue(d);persist();
 }
-function closeDialog(){E.closeDialogue(s);$('dialog').hidden=true;active=null;persist();update();}
+function closeDialog(){E.closeDialogue(s);$('dialog').hidden=true;active=null;displayedSession=null;displayedCount=0;persist();update();}
 
 $('zoomOut').onclick=()=>adjustZoom(-.18);$('zoomIn').onclick=()=>adjustZoom(.18);$('closeDialog').onclick=closeDialog;$('mapBtn').onclick=()=>{if(!active)map();};$('phoneBtn').onclick=()=>{if(!active)contacts();};$('journalBtn').onclick=()=>{if(!active)journal();};$('waitBtn').onclick=()=>{if(active||panelType)return;E.advance(s,60);persist();update();notify('한 시간이 지났습니다.');};$('action').onclick=action;
 const joystick=$('joystick');function pointer(e){const r=joystick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,lim=r.width*.32,m=Math.max(lim,Math.hypot(x,y));joy=[x/m,y/m];$('stick').style.transform='translate('+joy[0]*lim+'px,'+joy[1]*lim+'px)';}
