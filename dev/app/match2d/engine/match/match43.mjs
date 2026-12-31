@@ -10,7 +10,7 @@ import {loftLaunch,vzForHeight,G} from '../core/kin43.mjs';
 import {kickSigma,gauss} from '../execution/exec43.mjs';
 import {clamp} from '../core/common35.mjs';
 export function physique43(p){let pace=(p.pace??75)/100;const acc=(p.acceleration??75)/100;if(calState.acc)pace=.75+(pace-.75)*P.acc.paceK;p.vmaxBase43=(15+21*pace)/3.6;p.tauBase43=calState.acc?clamp(.9*(1-P.acc.k*((p.acceleration??75)-75)/25),P.acc.min,P.acc.max):clamp(1.0-.4*(acc-.5),.75,1.15);p.skillBase43??=p.skill??75;p.judgBase43??=p.judgment??75;p.stam43??=100;p.dist43=0;apply43(p);}
-function apply43(p){const det=(p.determination??75)/100,f=Math.pow(1-p.stam43/100,1.6)*(1-.6*det)*(1-(p.leadB??0));p.fat43=f;p.vmax43=p.vmaxBase43*(1-.40*f);p.tau43=p.tauBase43*(1+.40*f);p.a043=p.vmax43/p.tau43;p.skill=p.skillBase43*(1-.35*f);p.judgment=p.judgBase43*(1-.10*f);}
+function apply43(p){const det=(p.determination??75)/100,f=Math.max(-.5,Math.min(1,Math.pow(1-p.stam43/100,1.6)*(1-.6*det)*(1-(p.leadB??0))+(p.slack??0)));p.fat43=f;p.vmax43=p.vmaxBase43*(1-.40*f);p.tau43=p.tauBase43*(1+.40*f);p.a043=p.vmax43/p.tau43;p.skill=p.skillBase43*(1-.35*f);p.judgment=p.judgBase43*(1-.10*f);}
 export class Match43 extends Match42{
  constructor(...a){super(...a);this.v43=true;this.ball.m43=true;for(const p of this.p)physique43(p);}
  kick(p,q,speed,type,receiver,loft=false){

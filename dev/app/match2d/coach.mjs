@@ -1,11 +1,13 @@
 // AI 감독: 5분마다 상황을 보고 팀 전술 단계(-2..+2)를 조정하고 교체한다. 난수를 쓰지 않는다.
 import { setTactic } from './engine/core/settings.mjs';
+import { sat } from './engine/config.mjs';
 
 export const BASE = { tempo: 50, line: 50, pressStart: 55, intensity: 60 };
 // 단계 1당 슬라이더 변화량(0..100 기준)
 const PER = { tempo: 8, line: 6, pressStart: 6, intensity: 8 };
 export const GROUP = { GK: 'gk', CB: 'def', FB: 'def', DLP: 'mid', DM: 'mid', CM: 'mid', AM: 'mid', W: 'att', ST: 'att' };
 const MAX_SUBS = 5;
+const MENT = { step: 10, attrPer10: 2, fPerAttr: .037, kLead: .2 };   // 정신 상태 10당 능력치 2, 능력치 1당 피로 환산 .037
 
 export class AICoach {
   constructor(g) {
@@ -27,14 +29,33 @@ export class AICoach {
     else if (diff === -2) L = !weak && minute >= 80 ? 1 : 0;
     else if (diff <= -3) L = weak ? -1 : 0;           // 큰 점수차로 지면 약팀은 더 내려 서고, 강팀도 무리하지 않는다
     else if (diff === 1) L = minute >= 80 ? -2 : minute >= 70 ? -1 : 0;
-    else if (diff === 2) L = minute >= 65 ? -1 : 0;
-    else if (diff >= 3 && !this.g.needGoals) L = minute >= 60 ? -2 : minute >= 30 ? -1 : 0;   // 3골 차 이상 앞서면 힘을 뺀다(다득점 필요한 대회 제외)
-    else if (diff >= 3) L = minute >= 65 ? -1 : 0;
+    else if (diff >= 2) L = minute >= 65 ? -1 : 0;
     if (diff === 0 && minute >= 75 && this.strength[t] > this.strength[1 - t] + 1) L = 1;
     const men = g.men[t] - g.men[1 - t];          // 한 명 적으면 내려 서고, 많으면 밀어붙인다
     if (men < 0) L = Math.max(-2, Math.min(L, 0) - 1);
     else if (men > 0) L = Math.min(2, Math.max(L, 0) + 1);
     return L;
+  }
+
+  // 팀 정신 상태(mental): 기준 50, 앞선 한 골마다 -10 · 뒤진 한 골마다 +10(±40 제한). 10 차이 = 팀 능력치 평균 2.
+  // 능력치 1 ≈ 피로(f) 0.037 로 환산해 slack 에 싣는다(속도·기술·판단이 같은 비율로 변함). 3골 차면 이긴 팀 -6, 진 팀 +6 → 격차 12 감소(한 골당 4, 5골이면 격차 20 해소).
+  // 다득점이 필요한 경기(needGoals)는 앞선 팀의 감소를 적용하지 않는다.
+  mental(t) {
+    const g = this.g, d = Math.max(-4, Math.min(4, g.score[t] - g.score[1 - t]));
+    return 50 - MENT.step * (d > 0 && g.needGoals ? 0 : d);
+  }
+
+  slack() {
+    const g = this.g;
+    for (const t of [0, 1]) {
+      let s = (50 - this.mental(t)) / 10 * MENT.attrPer10 * MENT.fPerAttr;
+      if (s > 0) {                         // 앞서서 힘이 빠지는 폭은 주장(팀 내 최고 리더십)이 75 위면 줄어든다(100 → 20% 감소). 75 이하는 변화 없음(감소만, 증가 없음)
+        const ld = Math.max(...g.p.filter(z => z.team === t && z.role !== 'GK' && !z.out).map(z => z.leadership ?? 75));
+        s *= 1 - MENT.kLead * sat(Math.max(0, Math.min(1, (ld - 75) / 25)));
+      }
+      s = +s.toFixed(4);
+      for (const z of g.p) if (z.team === t && z.role !== 'GK' && (z.slack ?? 0) !== s) z.slack = s;
+    }
   }
 
   apply(t, L) {

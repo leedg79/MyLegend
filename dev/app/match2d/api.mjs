@@ -7,8 +7,8 @@ import { player } from './engine/engine.mjs';
 import { lineup } from './engine/tactics.mjs';
 import { applyAttrs } from './engine/core/attr.mjs';
 import { setTactic } from './engine/core/settings.mjs';
-import { ROLES, roleFor } from './roles.mjs?v=m2d67';
-import { pickRoles } from './roles-ai.mjs?v=m2d67';
+import { ROLES, roleFor } from './roles.mjs?v=m2d68';
+import { pickRoles } from './roles-ai.mjs?v=m2d68';
 import { physique43 } from './engine/match/match43.mjs';
 import { AICoach } from './coach.mjs';
 import { choosePreset, PRESETS } from './presets.mjs';
@@ -195,6 +195,7 @@ export class Match2D {
       l[0] = z.x; l[1] = z.y;
     }
     { const sl = this._shotLog; if (sl && !sl.res && m.t - sl.t > .08 && m.t - sl.t < 2.5) { const lz = this.byId[m.ball.last]; if (lz && lz.team !== sl.team && lz.role !== 'GK') sl.res = 'block'; } }
+    this.coach.slack();
     this.coach.tick();
     this._hazard();
     if (m.events.length > 3000) m.events.splice(0, m.events.length - 300);
