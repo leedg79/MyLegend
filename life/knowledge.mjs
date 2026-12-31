@@ -1,13 +1,13 @@
 // Information provenance is separate from world truth and relationship coordinates.
 // A belief can be wrong; transferable reports retain original source and evidence identity.
-import {stableHash,disclosure} from './response.mjs?v=26';
+import {stableHash,disclosure} from './response.mjs?v=30';
 const clamp=(n,a=0,b=100)=>Math.max(a,Math.min(b,n));
-const ids=['player','father','cc','ines','david','angelina'];
+import {ALL_IDS as ids} from './beta-roster.mjs?v=30';
 const safeKey=k=>typeof k==='string'&&/^[a-zA-Z0-9_.:-]{1,100}$/.test(k)&&!['__proto__','prototype','constructor'].includes(k);
 const valueOK=v=>typeof v==='boolean'||typeof v==='number'&&Number.isFinite(v)||typeof v==='string'&&v.length<=500;
 const MAX=128, DAY=1440;
 export function knowledge(s){
- return s.social.knowledge??={schema:1,people:Object.fromEntries(ids.map(id=>[id,{}])),sharing:{},serial:0};
+ const k=s.social.knowledge??={schema:1,people:{},sharing:{},serial:0};for(const id of ids)k.people[id]??={};return k;
 }
 function prune(book){
  const keys=Object.keys(book);if(keys.length>MAX){
@@ -83,3 +83,4 @@ export function exchange(s,a,b,coordFor,contextFor=()=>({})){
  }
  return count;
 }
+

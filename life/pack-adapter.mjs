@@ -54,3 +54,4 @@ export function advanceAuthored(t,s,index){
  const target=authoredNode(t,next);if(!target)return null;
  return {...s,node:next,visited:[...s.visited,next],ended:target.type==='end',transcript:[...s.transcript,...(choice?[{who:'me',text:choice.text}]:[]),...target.lines]};
 }
+

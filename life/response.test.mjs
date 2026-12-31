@@ -78,6 +78,7 @@ assert.equal(E.dialogue(t,'cc',true)?.choices.length,0);
 E.advance(t,D);assert.equal(E.dialogue(t,'cc',true)?.choices.length,0);
 assert.equal(relation(t,'cc','player').affinity,affinity);
 E.advance(t,7*D);assert(E.dialogue(t,'cc',true)?.choices.length>0);
-const old=E.newState();old.version='0.5.0';delete old.social.knowledge;const restored=E.restore({getItem:()=>JSON.stringify(old)});assert.equal(restored.version,'0.5.2');assert.equal(restored.social.psyche.schema,1);assert.equal(Object.keys(restored.social.knowledge.people).length,6);
+const old=E.newState();old.version='0.5.0';delete old.social.knowledge;const restored=E.restore({getItem:()=>JSON.stringify(old)});assert.equal(restored.version,'0.5.2');assert.equal(restored.social.psyche.schema,1);assert.equal(Object.keys(restored.social.knowledge.people).length,12);
 console.log('PASS: agreed taxonomy, seven-emotion view, response diversity, subjective memory and revision, domain learning, source credibility/conflicting reports, provenance/no omniscience, real witness, preferred venues and conversation cap, migration');
+
 

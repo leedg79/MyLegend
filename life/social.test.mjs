@@ -8,7 +8,7 @@ assert.equal(Object.values(PERSONALITY.profiles).filter(x=>x.sourceTable==='soci
 assert.equal(PERSONALITY.profiles.ST_CICI.adult_personality_fixed.initiative,90);
 assert.equal(PERSONALITY.profiles.ST_INES.adult_personality_fixed.initiative,25);
 assert.equal(profile('david').mbti,'ESTP');assert.equal(profile('father').mbti,'ENFP');
-const s=E.newState();assert.equal(Object.keys(s.social.relations).length,30);
+const s=E.newState();assert.equal(Object.keys(s.social.relations).length,132);
 assert.equal(profile('cc',s.minute).romance,null);assert.equal(profile('ines',s.minute).romance,null);
 assert(profile('cc',s.minute).initiative>profile('ines',s.minute).initiative);
 const cc=decide(s,'player','cc','invite'),ines=decide(s,'player','ines','invite');assert(cc.score>ines.score);
@@ -72,3 +72,4 @@ const m1=E.newState(),m2=E.newState();for(const m of [m1,m2]){m.met.push('cc');a
 E.advance(m1,300);for(let i=0;i<300;i++)E.advance(m2,1);
 assert.deepEqual(m1.social,m2.social);assert.equal(m1.appointments[0].status,'missed');assert(m1.social.audit.some(e=>e.outcome==='missed'));
 console.log('PASS: 160 source profiles, 30 directional relationships, personality differentiation, emotion decay, causal memory, actual refusal, street avoidance, autonomous proposals, 12-year step equivalence, life appraisals, age boundaries, migration and missed appointment timing');
+

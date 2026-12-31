@@ -1,7 +1,7 @@
 // Directional progression is separate from a mutually agreed status.
 // Numeric gates are tuning defaults, not a quiz or automatic consent.
-import {DAY,remember} from './memory.mjs?v=26';
-import {edgeKey} from './psychology.mjs?v=26';
+import {DAY,remember} from './memory.mjs?v=30';
+import {edgeKey} from './psychology.mjs?v=30';
 export const ROUTE_RULES={friend:{days:3,affinity:30,trust:30},close_friend:{days:12,affinity:65,trust:60},interest:{days:3,affinity:35,trust:30,attraction:8},explore:{days:5,affinity:45,trust:40,attraction:12},flirt:{days:8,affinity:50,trust:45,attraction:20},confirm:{days:12,affinity:60,trust:50,attraction:30}};
 const order=['acquaintance','friend','close_friend'];
 const romance=['interest','explore','flirt','confirm'];
@@ -84,3 +84,4 @@ export function describe(p,coord,other){
  else labels.push(r.affinity>=65&&r.trust>=65?'deep_friendship':r.conflict>=30?'strained':'ordinary');
  return {actual:p.status,category:['dating','married','engaged'].includes(p.status)?'C':p.status==='partner'?'D':['friend','close_friend'].includes(p.status)?'B':p.status==='family'?'family':'A',traits:labels,desired:coord.wish,stage:coord.stage,otherStage:other.stage};
 }
+

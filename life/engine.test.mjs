@@ -16,5 +16,6 @@ for(const e of EVENTS){const t=E.newState();t.minute=(e.day||0)*1440+600;t.insid
 s.met.push('cc');assert(E.book(s,'cc','davidHome',s.minute+60));assert(!E.book(s,'cc','park',s.minute+70));E.advance(s,60);assert(E.canEnter(s,'davidHome'));s.inside='davidHome';assert(E.meet(s,'cc'));assert.equal(s.appointments[0].status,'done');
 assert(E.book(s,'cc','park',s.minute+60));E.advance(s,121);assert.equal(s.appointments[1].status,'missed');
 const store={v:null,getItem(){return this.v},setItem(k,v){this.v=v}};assert(E.save(s,store));assert.deepEqual(E.restore(store),s);store.v='oops';assert.deepEqual(E.restore(store),E.newState());
-assert.equal(NPCS.length,5);assert.equal(new Set(EVENTS.map(e=>e.id)).size,EVENTS.length);console.log('PASS: states, memories, relationships, duplicate event, collision, all reachable doors, event gates, appointments, save recovery');
+assert.equal(NPCS.length,11);assert.equal(new Set(EVENTS.map(e=>e.id)).size,EVENTS.length);console.log('PASS: states, memories, relationships, duplicate event, collision, all reachable doors, event gates, appointments, save recovery');
+
 

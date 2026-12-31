@@ -1,11 +1,12 @@
+import {BETA_NPCS,BETA_TOPICS} from './beta-roster.mjs?v=30';
 export const VERSION='0.5.2';
-export {LAND, ROADS, PLACES, BLOCKS} from './city.mjs?v=28';
+export {LAND, ROADS, PLACES, BLOCKS} from './city.mjs?v=30';
 export const NPCS=[
 {id:'father',name:'아버지',es:'Padre',color:'#385569',hair:'#29282c',role:'태권도장 관장',start:65,week:['home','dojo','dojo','home']},
 {id:'cc',name:'루시아 (CC)',es:'Lucía',color:'#c97c66',hair:'#71513a',role:'학생 · 패션 디자인',start:10,week:['davidHome','school','park','davidHome']},
 {id:'ines',name:'이네스',es:'Inés',color:'#597e8e',hair:'#2d292c',role:'학생 · 교내 신문',start:10,week:['inesHome','school','cafe','inesHome']},
 {id:'david',name:'다비드',es:'David',color:'#e2b84c',hair:'#584435',role:'프로 축구선수',start:15,week:['davidHome','training','training','davidHome']},
-{id:'angelina',name:'앙헬리나',es:'Angelina',color:'#9d7490',hair:'#45332b',role:'다비드의 가족',start:10,week:['davidHome','market','cafe','davidHome']}];
+{id:'angelina',name:'앙헬리나',es:'Angelina',color:'#9d7490',hair:'#45332b',role:'다비드의 가족',start:10,week:['davidHome','market','cafe','davidHome']},...BETA_NPCS];
 const opt=(text,reply,delta=0,memory=null)=>({text,reply,delta,memory});
 // Prototype adaptations; chapter IDs are source-range references, not verbatim episode transcriptions.
 export const EVENTS=[
@@ -19,10 +20,11 @@ export const EVENTS=[
 {id:'angelina-meet',chapter:'GIO16–17',npc:'angelina',place:'market',title:'시장에서의 인사',line:'안녕, 처음 보는 얼굴이네. 카디스 생활에는 좀 익숙해졌니?',choices:[opt('네, 조금씩요.','다행이다. 어려운 일이 있으면 말해.',6,'angelina-met'),opt('아직 낯설어요.','시간이 지나면 익숙해질 거야.',4,'angelina-met')]},
 {id:'david-training',chapter:'GIO18',npc:'david',place:'training',requires:['david-meet'],day:2,title:'다시 훈련',line:'지난번 이야기 기억하니? 오늘은 고개를 들고 다음 동작을 생각해 보자.',choices:[opt('배운 걸 써 볼게요.','좋다. 계속 연습하자.',7,'training-progress'),opt('다시 설명해 주세요.','당연하지. 차근차근 해 보자.',4)]},
 {id:'father-next',chapter:'GIO19',npc:'father',place:'home',requires:['father-start'],day:3,title:'앞으로의 길',line:'요즘 생활은 어떠냐? 네가 만나는 사람들과 좋은 관계를 만들어 가면 좋겠다.',choices:[opt('제 선택을 믿어 주세요.','그래. 언제든 집으로 돌아오너라.',6,'father-trust'),opt('조금 더 생각해 볼게요.','네 속도로 가면 된다.',3)]}];
-export const TOPICS={
+export const TOPICS={...BETA_TOPICS,
 father:['오늘 훈련은 어땠냐?','몸 상태를 확인하고 꾸준히 연습해라.'],
 cc:['요즘 어떤 모습의 옷을 만들면 좋을지 생각하고 있어.','나중에 스케치도 보여 줄게.'],
 ines:['요즘 신문에 넣을 주제를 찾고 있어.','다음에 이야기 더 들려줘.'],
 david:['연습할 때 목표 하나를 정해 보는 건 어떠니?','꾸준함이 실력을 만든다.'],
 angelina:['오늘은 장을 보고 돌아가는 길이야.','잘 지내고 있다니 다행이네.']};
-export const BG='../dev/app/background_asset/';
+export const BG='assets/backgrounds/';
+

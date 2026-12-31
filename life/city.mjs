@@ -1,5 +1,5 @@
-import {toWorld,transformPolygon,transformLine} from './geo.mjs?v=21';
-import {doorFor} from './projection.mjs?v=21';
+import {toWorld,transformPolygon,transformLine} from './geo.mjs?v=30';
+import {doorFor} from './projection.mjs?v=30';
 // Original compressed gameplay geography, north up. Coordinates are fictional game units.
 // Cádiz municipal 2017 tourist map is used as a geographic guide only.
 // Old city NW, Puerta de Tierra at the neck, Victoria and Carranza southeast.
@@ -111,3 +111,4 @@ for(let i=0;i<ROADS.length;i++){
   for(let d=12;d<len-6;d+=38){const x=a[0]+dx*d/len-dy/len*(road.w/2+4),y=a[1]+dy*d/len+dx/len*(road.w/2+4);if(pointIn(x,y)&&!PLACES.some(p=>x>p.x-4&&x<p.x+p.w+4&&y>p.y-4&&y<p.y+p.h+4)&&!BLOCKS.some(p=>x>p[0]-3&&x<p[0]+p[2]+3&&y>p[1]-3&&y<p[1]+p[3]+3))SCENERY.push({x,y,sprite:(j+i)%3===0?0:1});}
  }
 }
+

@@ -35,3 +35,4 @@ export function recall(bank,now,{topic,outcome,limit:count=5}={}){
  return [...unique.values()].map(e=>({...e,relevance:e.importance*(.35+.65*2**(-Math.max(0,now-e.at)/((e.retentionDays?Math.max(30,e.retentionDays/4):180)*DAY)))}))
   .sort((a,b)=>b.relevance-a.relevance||b.at-a.at).slice(0,count);
 }
+

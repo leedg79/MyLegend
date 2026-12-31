@@ -61,3 +61,4 @@ export const OUTCOME_INPUT={
  betrayal:{group:'C',topic:'conflict',tags:['distrust','disrespect'],clarity:90},
  romantic_interest:{group:'C',topic:'affection',tags:['affection','interest'],clarity:85}
 };
+

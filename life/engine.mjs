@@ -1,16 +1,18 @@
-import * as D from './dialogue.mjs?v=29';
-import {npcStatus as scheduledStatus} from './life-schedule.mjs?v=26';
-import {responsePlan,recordWitness,ensureSocial,advanceCausality,appraiseLife,recordOutcome,request,decide,profile,relation,moodLabel,pendingSocial,finishSocial,lastDecision,rememberDecision} from './social.mjs?v=26';
+import * as G from './group-dialogue.mjs?v=30';
+import {BETA_GREETINGS,betaById,CORE_IDS} from './beta-roster.mjs?v=30';
+import * as D from './dialogue.mjs?v=30';
+import {npcStatus as scheduledStatus} from './life-schedule.mjs?v=30';
+import {responsePlan,recordWitness,ensureSocial,advanceCausality,appraiseLife,recordOutcome,request,decide,profile,relation,moodLabel,pendingSocial,finishSocial,lastDecision,rememberDecision} from './social.mjs?v=30';
 export {profile,relation,moodLabel,pendingSocial,lastDecision};
-export {psychology,recallMemory,knownFact,relationshipState,relationshipSignal,relationshipAgreement,setRelationshipWish,responsePlan,topicPlan,learnFromExperience,receiveInformation,knownInformation,recordWitness,reinterpretMemory,resolveInteraction,inferInformation} from './social.mjs?v=26';
-import {syncLife,canSchedule,reconcileAppointments,setLifeFact as setScheduleFact,addLifeCommitment} from './life-schedule.mjs?v=26';
-import {streetStatus,nearbyStreet,pollGreeting} from './street.mjs?v=26';
+export {psychology,recallMemory,knownFact,relationshipState,relationshipSignal,relationshipAgreement,setRelationshipWish,responsePlan,topicPlan,learnFromExperience,receiveInformation,knownInformation,recordWitness,reinterpretMemory,resolveInteraction,inferInformation} from './social.mjs?v=30';
+import {syncLife,canSchedule,reconcileAppointments,setLifeFact as setScheduleFact,addLifeCommitment} from './life-schedule.mjs?v=30';
+import {streetStatus,nearbyStreet,pollGreeting} from './street.mjs?v=30';
 export {canSchedule,addLifeCommitment,nearbyStreet,pollGreeting};
 export function setLifeFact(s,key,value){const ok=setScheduleFact(s,key,value);if(ok)appraiseLife(s);return ok;}
 export const npcStatus=streetStatus;
-import {LAND,PLACES,BLOCKS,NPCS,EVENTS,TOPICS,VERSION} from './data.mjs?v=27';
-import {geometry,bounds,pointHits} from './projection.mjs?v=21';
-import {toWorld} from './geo.mjs?v=21';
+import {LAND,PLACES,BLOCKS,NPCS,EVENTS,TOPICS,VERSION} from './data.mjs?v=30';
+import {geometry,bounds,pointHits} from './projection.mjs?v=30';
+import {toWorld} from './geo.mjs?v=30';
 export const KEY='legend-life-v1';
 export const place=id=>PLACES.find(p=>p.id===id);
 export const npc=id=>NPCS.find(n=>n.id===id);
@@ -22,11 +24,11 @@ const grid=new Map(),cell=48;for(const obj of solids){const b=obj.b;for(let x=Ma
 function nearby(x,y,r){const all=new Set();for(let a=Math.floor((x-r)/cell);a<=Math.floor((x+r)/cell);a++)for(let b=Math.floor((y-r)/cell);b<=Math.floor((y+r)/cell);b++)for(const obj of grid.get(a+','+b)||[])all.add(obj);return [...all];}
 export function walkable(x,y,r=2.2){return [[x-r,y],[x+r,y],[x,y-r],[x,y+r]].every(([a,b])=>inside(a,b))&&!nearby(x,y,r).some(o=>pointHits(o.polygon,x,y,r));}
 export function newState(){const [x,y]=place('home').door;const s={schema:1,version:VERSION,x,y,minute:8*60,inside:'home',relations:Object.fromEntries(NPCS.map(n=>[n.id,n.start])),met:['father'],completed:[],memories:[],appointments:[],lastTalk:{},journal:[],training:0};syncLife(s);ensureSocial(s);return s;}
-export function valid(s){return !!s&&s.schema===1&&Number.isFinite(s.x)&&Number.isFinite(s.y)&&Number.isFinite(s.minute)&&s.minute>=0&&s.minute<=52596000&&typeof s.relations==='object'&&['met','completed','memories','appointments','journal'].every(k=>Array.isArray(s[k]))&&(!s.inside||!!place(s.inside))&&NPCS.every(n=>Number.isFinite(s.relations[n.id]));}
-export function restore(storage){try{const s=JSON.parse(storage.getItem(KEY));if(!valid(s))return newState();const result={...newState(),...s};if(!s.social)delete result.social;if(s.version!==VERSION){if(s.version==='0.2.0'&&!result.inside){[result.x,result.y]=toWorld(result.x,result.y);}else if(!['0.2.1','0.3.0','0.3.1','0.4.0','0.5.0','0.5.1'].includes(result.version)){const p=place(result.inside)||place('home');[result.x,result.y]=p.door;}result.version=VERSION;}if(!walkable(result.x,result.y)){const start=[result.x,result.y];let best=null,bestD=Infinity;for(let r=2;r<=26&&!best;r+=2)for(let i=0;i<16;i++){const a=i*Math.PI/8,x=start[0]+Math.cos(a)*r,y=start[1]+Math.sin(a)*r;if(walkable(x,y)&&r<bestD){best=[x,y];bestD=r;}}[result.x,result.y]=best||(place(result.inside)||place('home')).door;}if(result.inside==='ccHome'&&result.appointments.some(a=>a.npc==='cc'&&a.place==='ccHome'&&a.status==='pending')){
+export function valid(s){return !!s&&s.schema===1&&Number.isFinite(s.x)&&Number.isFinite(s.y)&&Number.isFinite(s.minute)&&s.minute>=0&&s.minute<=52596000&&typeof s.relations==='object'&&['met','completed','memories','appointments','journal'].every(k=>Array.isArray(s[k]))&&(!s.inside||!!place(s.inside))&&NPCS.filter(n=>CORE_IDS.includes(n.id)).every(n=>Number.isFinite(s.relations[n.id]));}
+export function restore(storage){try{const s=JSON.parse(storage.getItem(KEY));if(!valid(s))return newState();const defaults=newState(),result={...defaults,...s,relations:{...defaults.relations,...s.relations}};if(!s.social)delete result.social;if(s.version!==VERSION){if(s.version==='0.2.0'&&!result.inside){[result.x,result.y]=toWorld(result.x,result.y);}else if(!['0.2.1','0.3.0','0.3.1','0.4.0','0.5.0','0.5.1'].includes(result.version)){const p=place(result.inside)||place('home');[result.x,result.y]=p.door;}result.version=VERSION;}if(!walkable(result.x,result.y)){const start=[result.x,result.y];let best=null,bestD=Infinity;for(let r=2;r<=26&&!best;r+=2)for(let i=0;i<16;i++){const a=i*Math.PI/8,x=start[0]+Math.cos(a)*r,y=start[1]+Math.sin(a)*r;if(walkable(x,y)&&r<bestD){best=[x,y];bestD=r;}}[result.x,result.y]=best||(place(result.inside)||place('home')).door;}if(result.inside==='ccHome'&&result.appointments.some(a=>a.npc==='cc'&&a.place==='ccHome'&&a.status==='pending')){
  result.inside='davidHome';[result.x,result.y]=place('davidHome').door;
  }for(const a of result.appointments)if(a.npc==='cc'&&a.place==='ccHome'&&a.status==='pending')a.place='davidHome';
- syncLife(result);reconcileAppointments(result);ensureSocial(result);D.restoreSession(result);return result;}catch{return newState();}}
+ syncLife(result);reconcileAppointments(result);ensureSocial(result);if(result.dialogueSession?.group)G.restoreGroup(result);else D.restoreSession(result);return result;}catch{return newState();}}
 export function save(s,storage){try{storage.setItem(KEY,JSON.stringify(s));return true;}catch{return false;}}
 export function day(s){return Math.floor(s.minute/1440);}
 export function clock(s){const t=s.minute%1440;return [Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,'0')).join(':');}
@@ -50,7 +52,7 @@ function addSocialChoices(s,id,choices){
  if(profile('player',s.minute).adult&&profile(id,s.minute).romance)choices.push({text:'너에게 호감이 있어.',reply:'진심으로 말해 줘서 고마워.',delta:0,socialAction:'romantic_interest'});
  return choices;
 }
-const exhaustedLines={father:'또 왔구나. 무슨 일 있니?',cc:'어, 또 보네! 더 할 얘기 있었어?',ines:'안녕. 또 만났네.',david:'도현아, 또 보는구나. 잘 지내지?',angelina:'어머, 또 만났네. 무슨 일 있니?'};
+const exhaustedLines={...BETA_GREETINGS,father:'또 왔구나. 무슨 일 있니?',cc:'어, 또 보네! 더 할 얘기 있었어?',ines:'안녕. 또 만났네.',david:'도현아, 또 보는구나. 잘 지내지?',angelina:'어머, 또 만났네. 무슨 일 있니?'};
 function exhausted(s,id){const b=s.talkBudget?.[id];return b?.week===Math.floor(s.minute/(7*1440))&&b.count>=1;}
 export function dialogue(s,id,phone=false){
  if(!npc(id)||(phone?!s.met.includes(id):!s.inside||npcLocation(s,id)!==s.inside))return null;
@@ -60,15 +62,15 @@ export function dialogue(s,id,phone=false){
  if(exhausted(s,id))return {id:'exhausted-'+id,npc:id,kind:'free',channel:phone?'phone':'in-person',title:phone?'전화 통화':'일상 대화',line:exhaustedLines[id],choices:[]};
  const [line,reply]=TOPICS[id],old=s.memories.find(m=>m.npc===id),r=relation(s,id,'player');
  const prefix=r.conflict>=12?'지난 일은 조금 마음에 남아 있어. ':old?'지난번 이야기 기억하고 있어. ':'';
- const choices=addSocialChoices(s,id,[{text:'응, 더 이야기해 줘.',reply,delta:2,socialAction:'support'},{text:'오늘은 인사만.',reply:'그래. 다음에 또 이야기하자.',delta:0,socialAction:'respect'},{text:'다음에 만날까?',reply:'시간을 먼저 확인해 보자.',delta:0,appointment:true,socialAction:'respect'}]);
+ const choices=addSocialChoices(s,id,[{text:betaById(id)?.kind==='staff'?'네, 더 말씀해 주세요.':'응, 더 이야기해 줘.',reply,delta:2,socialAction:'support'},{text:'오늘은 인사만.',reply:'그래. 다음에 또 이야기하자.',delta:0,socialAction:'respect'},{text:'다음에 만날까?',reply:'시간을 먼저 확인해 보자.',delta:0,appointment:true,socialAction:'respect'}]);
  return {id:'free-'+id,npc:id,kind:'free',channel:phone?'phone':'in-person',plan:responsePlan(s,id,'player',{group:'E',topic:'daily',tags:['interest']}),title:phone?'전화 통화':'일상 대화',line:prefix+line,choices};
 }
 export function streetDialogue(s,id,f=0){
  const actor=nearbyStreet(s,f).find(a=>a.id===id);if(!actor)return null;
  const known=s.met.includes(id);if(!known)s.met.push(id);
  if(exhausted(s,id))return {id:'exhausted-'+id,npc:id,kind:'free',channel:'street',title:'거리에서 만남',line:exhaustedLines[id],choices:[]};
- const intro=known?({father:'여기서 만났구나.',cc:'어, 도현! 산책 중이야?',ines:'안녕. 여기서 보네.',david:'도현, 잘 지내니?',angelina:'어머, 도현아. 반가워.'}[id]):({cc:'안녕! 나는 루시아야. CC라고 불러도 돼.',ines:'안녕하세요… 이네스예요.',david:'반갑다. 나는 다비드다.',angelina:'안녕, 나는 앙헬리나야.'}[id]||'안녕!');
- const choices=actor.busy?[{text:'인사만 하고 갈게요.',reply:'그래, 다음에 보자.',delta:0,socialAction:'respect'}]:[{text:'잠깐 이야기할까?',reply:TOPICS[id][1],delta:2},{text:'반가워. 나중에 또 봐.',reply:'그래, 다음에 보자.',delta:0},{text:'나중에 만날까?',reply:'시간을 먼저 확인해 보자.',delta:0,appointment:true}];
+ const intro=known?({father:'여기서 만났구나.',cc:'어, 도현! 산책 중이야?',ines:'안녕. 여기서 보네.',david:'도현, 잘 지내니?',angelina:'어머, 도현아. 반가워.'}[id]||BETA_GREETINGS[id]):({cc:'안녕! 나는 루시아야. CC라고 불러도 돼.',ines:'안녕하세요… 이네스예요.',david:'반갑다. 나는 다비드다.',angelina:'안녕, 나는 앙헬리나야.'}[id]||BETA_GREETINGS[id]||'안녕!');
+ const choices=actor.busy?[{text:'인사만 하고 갈게요.',reply:'그래, 다음에 보자.',delta:0,socialAction:'respect'}]:[{text:betaById(id)?.kind==='staff'?'잠깐 이야기할 수 있을까요?':'잠깐 이야기할까?',reply:TOPICS[id][1],delta:2,...(betaById(id)?.kind==='staff'?{socialAction:'support'}:{})},{text:'반가워. 나중에 또 봐.',reply:'그래, 다음에 보자.',delta:0},{text:'나중에 만날까?',reply:'시간을 먼저 확인해 보자.',delta:0,appointment:true}];
  return {id:'street-'+id,npc:id,kind:'free',channel:'street',plan:responsePlan(s,id,'player',{group:'E',topic:'greeting',tags:['interest']}),title:'거리에서 만남',line:intro,choices:actor.busy?choices:addSocialChoices(s,id,choices)};
 }
 export function respond(s,d,index){
@@ -147,12 +149,36 @@ export function beginDialogue(s,id,phone=false,street=false,f=0){
  const greeted=street&&Number.isFinite(s.streetGreetings?.[id])&&s.minute-s.streetGreetings[id]<=2;
  return D.begin(s,legacy,{origin:greeted?'npc':'player',context:{known,place:s.inside,phase:scheduledStatus(s,id)?.phase,available:sessionAvailable(s,legacy)}});
 }
-export const dialogueChoices=D.choices,dialogueToken=D.token,closeDialogue=D.close;
+export const dialogueChoices=d=>d?.group?G.groupChoices(d):D.choices(d),dialogueToken=d=>d?.group?G.groupToken(d):D.token(d),closeDialogue=D.close;
+function groupPresent(s,street=false,f=0){
+ if(street)return nearbyStreet(s,f).filter(a=>!a.busy&&!exhausted(s,a.id));
+ return NPCS.filter(n=>s.inside&&sessionAvailable(s,{npc:n.id,channel:'in-person'})&&!exhausted(s,n.id)).map(n=>({id:n.id,venue:s.inside}));
+}
+export function availableGroup(s,street=false,f=0){
+ const actors=groupPresent(s,street,f),venues=street?[...new Set(actors.map(a=>a.venue).filter(Boolean))]:[s.inside];
+ for(const venue of venues){const g=G.groupCandidates(actors.filter(a=>a.venue===venue).map(a=>a.id),venue);if(g)return {...g,venue};}return null;
+}
+export function beginGroupDialogue(s,street=false,f=0){
+ if(s.dialogueSession)return null;
+ const g=availableGroup(s,street,f);if(!g)return null;
+ // Attendance is not acquaintance: remember only after an actual player reply.
+ return G.beginGroup(s,g,g.venue,street?'street':'in-person');
+}
+function groupAvailable(s,id,d){
+ return !exhausted(s,id)&&(d.channel==='street'?nearbyStreet(s).some(a=>a.id===id&&a.venue===d.venue&&!a.busy):s.inside===d.venue&&sessionAvailable(s,{npc:id,channel:'in-person'}));
+}
+function commitGroup(s,d,ids){
+ if(ids.some(id=>!groupAvailable(s,id,d)))return false;
+ // One ordinary slot per participating NPC; no story reward or additional affinity.
+ for(const id of ids){if(!s.met.includes(id))s.met.push(id);consumeAuthored(s,{npc:id},{next:'talk'});recordOutcome(s,'player',id,'chat',{source:'group-dialogue',key:'group:'+d.started+':'+id,scale:.15,affinityDelta:0,topic:'daily',detail:'함께 대화'});}
+ return true;
+}
 function consumeAuthored(s,d,ch){
  if(exhausted(s,d.npc))return false;
  // A greeting-only ending is not a substantive discussion and does not consume the slot.
  if(ch.next==='bye')return true;
  s.talkBudget??={};s.talkBudget[d.npc]={week:Math.floor(s.minute/10080),count:1};s.lastTalk[d.npc]=s.minute;return true;
 }
-export function stepDialogue(s,index,token){return D.step(s,index,{respond,available:sessionAvailable,advance,consume:consumeAuthored},token);}
+export function stepDialogue(s,index,token){if(s.dialogueSession?.group)return G.stepGroup(s,index,token,{available:(id,d)=>groupAvailable(s,id,d),commit:(d,ids)=>commitGroup(s,d,ids),advance});return D.step(s,index,{respond,available:sessionAvailable,advance,consume:consumeAuthored},token);}
+
 

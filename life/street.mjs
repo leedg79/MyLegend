@@ -1,9 +1,10 @@
-import {relation,mood,profile,decide} from './social.mjs?v=26';
+import {BETA_GREETINGS} from './beta-roster.mjs?v=30';
+import {relation,mood,profile,decide} from './social.mjs?v=30';
 // Deterministic street layer. The existing life schedule remains the authority.
-import {NPCS,PLACES,ROADS} from './data.mjs?v=26';
-import {npcStatus as scheduledStatus} from './life-schedule.mjs?v=26';
-import {walkable,dist} from './engine.mjs?v=26';
-import {routePosition} from './navigation.mjs?v=26';
+import {NPCS,PLACES,ROADS} from './data.mjs?v=30';
+import {npcStatus as scheduledStatus} from './life-schedule.mjs?v=30';
+import {walkable,dist} from './engine.mjs?v=30';
+import {routePosition} from './navigation.mjs?v=30';
 
 const DAY=1440, MAX_CITIZENS=20, TALK_RADIUS=14;
 const venues=new Map(PLACES.map(p=>[p.id,p]));
@@ -154,7 +155,7 @@ export function pollGreeting(s,f=0){
  // Only cooldown is saved. A greeting never changes affinity or forces a conversation.
  if(!s.streetGreetings||typeof s.streetGreetings!=='object'||Array.isArray(s.streetGreetings))s.streetGreetings={};
  s.streetGreetings[a.id]=s.minute;
- const lines={father:'도현아, 잠깐 이야기할래?',cc:'어, 안녕!',ines:'안녕… 여기서 만났네.',david:'도현, 반갑다!',angelina:'어머, 도현아!'};
+ const lines={...BETA_GREETINGS,father:'도현아, 잠깐 이야기할래?',cc:'어, 안녕!',ines:'안녕… 여기서 만났네.',david:'도현, 반갑다!',angelina:'어머, 도현아!'};
  return {id:a.id,text:a.n.name+' : '+lines[a.id]};
 }
 // Camera-local commuters use prevalidated short sidewalk runs, no persistence or A*.
@@ -174,3 +175,4 @@ export function citizens(s,f=0){
   return {id:'citizen-'+l.id,x:q[0],y:q[1],moving:raw>.1&&raw<.9,dx:(l.b[0]-l.a[0])*(forward?1:-1),dy:(l.b[1]-l.a[1])*(forward?1:-1),variant:seed%7};
  });
 }
+

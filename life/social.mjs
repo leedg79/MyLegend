@@ -1,13 +1,14 @@
 // Character causality: source personality -> appraisal -> emotion/memory -> decision -> result.
-import {DB,npcStatus as scheduled,canSchedule,syncLife} from './life-schedule.mjs?v=26';
-import {ensurePsychology,applyPsychology,setPersonal,coordinates} from './psychology.mjs?v=26';
-import {recall} from './memory.mjs?v=26';
-import {pairState,progress,signal,agreement,describe} from './relationship.mjs?v=26';
-import {planReaction,outcomeInput,memoryImpact,actionPlan,learn,chooseTopic} from './response.mjs?v=26';
-import {knowledge,receive,belief,exchange} from './knowledge.mjs?v=26';
-const source=new URL('./personality.json?v=24',import.meta.url);
+import {DB,npcStatus as scheduled,canSchedule,syncLife} from './life-schedule.mjs?v=30';
+import {ensurePsychology,applyPsychology,setPersonal,coordinates} from './psychology.mjs?v=30';
+import {recall} from './memory.mjs?v=30';
+import {pairState,progress,signal,agreement,describe} from './relationship.mjs?v=30';
+import {planReaction,outcomeInput,memoryImpact,actionPlan,learn,chooseTopic} from './response.mjs?v=30';
+import {knowledge,receive,belief,exchange} from './knowledge.mjs?v=30';
+const source=new URL('./personality.json?v=30',import.meta.url);
 export const PERSONALITY=source.protocol==='file:'?JSON.parse(await (await import('node:fs/promises')).readFile(source,'utf8')):await fetch(source).then(r=>{if(!r.ok)throw Error('Personality DB '+r.status);return r.json()});
-export const IDS=['player','father','cc','ines','david','angelina'];
+import {CORE_IDS,ALL_IDS,BETA_NPCS,betaById} from './beta-roster.mjs?v=30';
+export const IDS=ALL_IDS;
 const NPC=IDS.slice(1),people=new Map(DB.people.map(p=>[p.id,p])),DAY=1440,epoch=Date.parse(DB.referenceDate+'T00:00:00Z');
 const clamp=n=>Math.max(0,Math.min(100,Math.round(n*10)/10));
 const finite=(n,d=0)=>Number.isFinite(n)?n:d;
@@ -25,16 +26,17 @@ function age(id,t){
  return year-b.year-(!b.month||!b.day?1:Number(d.getUTCMonth()+1<b.month||(d.getUTCMonth()+1===b.month&&d.getUTCDate()<b.day)));
 }
 export function profile(id,t=0){
- const raw=PERSONALITY.profiles[PERSONALITY.active[id]]||{},type=raw.mbti||'',desc=raw.personality||'',values=raw.values||{};
+ const beta=betaById(id),sourceId=PERSONALITY.active[id]||beta?.source;
+ const raw=PERSONALITY.profiles[sourceId]||(id==='guillermo'?{mbti:'ESTJ',personality:'직설적, 다혈질, 선수 보호'}:{}),type=raw.mbti||'',desc=raw.personality||'',values=raw.values||{};
  const adult=age(id,t)>=18;
  // Non-romantic temperament defaults derived from MBTI/trait text, not claimed source measurements.
  const outgoing=type[0]==='E'?76:type[0]==='I'?30:45;
  const initiative=clamp(outgoing+(/장난|능청|솔직/.test(desc)?9:0)-(/수줍/.test(desc)?9:0));
  const empathy=finite(values['공감'],/배려|가족|섬세|의리/.test(desc)?76:type[2]==='F'?65:50);
  const independence=finite(values['자율'],/솔직|자존심/.test(desc)?70:55);
- return {sourceId:PERSONALITY.active[id],mbti:raw.mbti??null,traits:desc,initiative,empathy,independence,
+ return {sourceId,mbti:raw.mbti??null,traits:desc,initiative,empathy,independence,
   achievement:finite(values['성취'],/승부욕|꿈/.test(desc)?74:55),stability:finite(values['안정'],/현실|가족/.test(desc)?70:55),
-  adult,romance:adult&&age(id,t)>=(raw.adult_romance_min_age||18)&&raw.romance_enabled?raw.adult_personality_fixed||null:null};
+  adult,romance:!beta&&adult&&age(id,t)>=(raw.adult_romance_min_age||18)&&raw.romance_enabled?raw.adult_personality_fixed||null:null};
 }
 function initialRelation(s,a,b){
  const type=relationship(a,b),close=['parent','child','spouse','close_friend'].includes(type);
@@ -55,6 +57,10 @@ const checked=new WeakSet();
 export function ensureSocial(s){
  const x=s.social;
  if(!x||typeof x!=='object'||!checked.has(x)||x.cursor>s.minute){
+  if(x?.schema===1&&x.relations&&x.emotions){
+   for(const a of IDS)for(const b of IDS)if(a!==b&&(!CORE_IDS.includes(a)||!CORE_IDS.includes(b)))x.relations[key(a,b)]??=initialRelation(s,a,b);
+   for(const n of BETA_NPCS)x.emotions[n.id]??={...baseline,at:s.minute};
+  }
   if(!valid(x,s))s.social=empty(s);
   ensurePsychology(s,IDS,s.social.relations);knowledge(s);
   for(let i=0;i<IDS.length;i++)for(let j=i+1;j<IDS.length;j++)pairState(s.social.psyche,IDS[i],IDS[j],s.social.relations[key(IDS[i],IDS[j])]);
@@ -316,7 +322,7 @@ function dailyTick(s,t){
  const free=n=>statuses[n]&&!statuses[n].busy&&!statuses[n].transit;
  const day=Math.floor(t/DAY),slot=Math.floor(t%DAY/60);
  // Existing acquaintances only: co-location or established family/friend phone contact.
- for(let i=0;i<NPC.length;i++)for(let j=i+1;j<NPC.length;j++){
+ for(let i=0;i<CORE_IDS.length-1;i++)for(let j=i+1;j<CORE_IDS.length-1;j++){
   const a=NPC[i],b=NPC[j],ra=relation(s,a,b),rb=relation(s,b,a),sa=statuses[a],sb=statuses[b];
   if(!free(a)||!free(b))continue;
   const same=sa.city===sb.city&&sa.place&&sa.place===sb.place,known=ra.type!=='acquaintance'||rb.type!=='acquaintance';
@@ -331,12 +337,13 @@ function dailyTick(s,t){
   recordOutcome(s,initiator,target,result,{source:same?'npc-meeting':'npc-call',scale:factor,decision:d,key:'npc:'+a+':'+b+':'+t});
   if(d.accepted){
    exchange(s,a,b,(observer,other)=>psychology(s,observer,other,false), (observer,other,report)=>sourceContext(s,observer,other,report));
-   if(same)for(const w of NPC)if(w!==a&&w!==b&&statuses[w]?.city===sa.city&&statuses[w]?.place===sa.place&&!statuses[w]?.transit)recordWitness(s,w,a,b,sa.place);
+   if(same)for(const w of CORE_IDS.slice(1))if(w!==a&&w!==b&&statuses[w]?.city===sa.city&&statuses[w]?.place===sa.place&&!statuses[w]?.transit)recordWitness(s,w,a,b,sa.place);
   }
  }
  // Player is never autonomously signed up for a meeting. Offer only when known/free.
  if(slot!==20)return;
- for(let i=0;i<IDS.length;i++)for(let j=i+1;j<IDS.length;j++)refreshRoutes(s,IDS[i],IDS[j]);
+ for(let i=0;i<CORE_IDS.length;i++)for(let j=i+1;j<CORE_IDS.length;j++)refreshRoutes(s,CORE_IDS[i],CORE_IDS[j]);
+ for(const n of BETA_NPCS)if(s.met.includes(n.id))refreshRoutes(s,'player',n.id);
  for(const n of NPC){
   if(!s.met.includes(n)||!free(n)||l.inbox.some(i=>i.npc===n&&i.status==='pending'&&i.expires>=t))continue;
   const r=relation(s,n,'player'),p=profile(n,t);
@@ -367,3 +374,4 @@ export function advanceCausality(s,to,onTick=()=>{}){
  s.minute=to;syncLife(s);appraiseLife(s);onTick();l.cursor=to;
  for(const i of l.inbox)if(i.status==='pending'&&i.expires<to)i.status='expired';
 }
+

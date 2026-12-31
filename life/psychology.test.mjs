@@ -3,8 +3,8 @@ import * as E from './engine.mjs?v=26';
 import {recordOutcome,relation,psychology,recallMemory,knownFact,relationshipState,relationshipSignal,relationshipAgreement,setRelationshipWish} from './social.mjs?v=26';
 const D=1440,epoch=Date.UTC(2018,6,2),at=d=>(Date.parse(d+'T00:00:00Z')-epoch)/60000;
 const s=E.newState();
-assert.equal(Object.keys(s.social.psyche.edges).length,30);
-assert.equal(Object.keys(s.social.psyche.pairs).length,15);
+assert.equal(Object.keys(s.social.psyche.edges).length,132);
+assert.equal(Object.keys(s.social.psyche.pairs).length,66);
 assert.equal(relationshipState(s,'david','angelina').actual,'married');
 assert.equal(relationshipState(s,'cc','ines').actual,'close_friend');
 assert.equal(relationshipState(s,'father','player').actual,'family');
@@ -88,3 +88,4 @@ assert(fast.social.psyche.edges['cc>ines'].memory.total>100);
 assert.equal(relationshipState(fast,'player','cc').actual,'acquaintance');
 for(const e of Object.values(fast.social.psyche.edges)){assert(e.memory.recent.length<=48&&e.memory.milestones.length<=128);}
 console.log('PASS: four layers, independent mood, directed memories, facts, long recall, adult consent, refusal/cooldown/rejoin, partner/wish mismatch, withdrawal, v0.4 migration, 20-year deterministic NPC simulation; save bytes:',JSON.stringify(fast).length);
+

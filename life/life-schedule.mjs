@@ -1,11 +1,12 @@
 // The character JSON is the authoritative source; keep browser and Node tests on it.
-const url=new URL('./characters.json?v=22',import.meta.url);
+const url=new URL('./characters.json?v=30',import.meta.url);
 export const DB=url.protocol==='file:'
   ? JSON.parse(await (await import('node:fs/promises')).readFile(url,'utf8'))
   : await fetch(url).then(r=>{if(!r.ok)throw Error('Character DB '+r.status);return r.json()});
-import {PLACES} from './city.mjs?v=21';
+import {PLACES} from './city.mjs?v=30';
 const venueIds=new Set(PLACES.map(p=>p.id));
-const people=DB.people.filter(p=>p.kind!=='player_template');
+import {BETA_NPCS,betaById} from './beta-roster.mjs?v=30';
+const people=[...DB.people.filter(p=>p.kind!=='player_template'),...BETA_NPCS.map(n=>({id:n.id,kind:'npc',initial:{phase:'beta',city:'cadiz',home:'offstage'},profile:{birth:n.birth?{year:n.birth}:null},relationships:[],milestones:[],phases:[{id:'beta',role:n.role,city:'cadiz',locations:n.venues.map(v=>'cadiz:'+v)}]}))];
 const byId=new Map(people.map(p=>[p.id,p]));
 const milestones=people.flatMap(p=>p.milestones.map(m=>({...m,owner:p.id})));
 const DAY=1440, epoch=Date.parse(DB.referenceDate+'T00:00:00Z'), MS=60000;
@@ -61,6 +62,7 @@ function evaluate(l,t){
 }
 // Daily catch-up is deterministic across jumps, saves and repeated calls.
 export function syncLife(s){
+ if(s.life?.schema===1&&s.life.people)for(const n of BETA_NPCS)if(!Object.hasOwn(s.life.people,n.id))s.life.people[n.id]={phase:'beta',city:'cadiz',home:'offstage',since:0,employer:null,choice:null};
  if(!validLife(s.life,s.minute))s.life=empty();
  const l=s.life,end=dayOf(s.minute);
  for(let d=l.through+1;d<=end;d++)evaluate(l,d*DAY);
@@ -94,6 +96,14 @@ export function leisureVenue(id,t,fallback){
 }
 function routine(p,x,t){
  const c=calendar(t),week=c.weekend,home=x.home;let rows;
+ const beta=betaById(p.id);
+ if(beta){
+  if(dayOf(t)>=365)return [row(0,'베타 등장 기간 종료','offstage',true)];
+  const [a,b]=beta.venues;
+  if(beta.kind==='staff')return [row(0,'휴식','offstage',true),row(9,'훈련 지도',a,true),row(12,'훈련 휴식',a),row(14,'구단 업무',b,true),row(17,'훈련 정리',a),row(20,'퇴근','offstage',true)];
+  if(beta.kind==='school')return [row(0,'개인 시간','offstage',true),row(9,c.vacation||week?'자율활동':'수업',c.vacation||week?b:a,!c.vacation&&!week),row(13,'점심·휴식',a),row(15,'여가',b),row(19,'개인 시간','offstage',true)];
+  return [row(0,'개인 시간','offstage',true),row(10,'베타 방문',a),row(14,'휴식',b),row(18,'개인 시간','offstage',true)];
+ }
  const school=x.phase==='school',term=!c.vacation&&!week;
  const leisure=leisureVenue(p.id,t,p.id==='cc'?'park':'cafe');
  if(school)rows=[row(0,'수면',home,true),row(7,'아침 식사',home),row(9,term?'수업':week?'산책·휴식':'방학 자율활동',week?'park':'school',term),row(13,'점심·자율활동',week?'park':'school'),row(15,p.id==='cc'?'디자인·친구':'독서·기사 작성',dayOf(t)<21?(p.id==='cc'?'park':'cafe'):leisure),row(19,'가족·저녁 식사',home),row(23,'수면',home,true)];
@@ -114,7 +124,7 @@ function current(l,id,t){
  const rows=routine(p,x,t),h=t%DAY,i=rows.reduce((j,r,k)=>r[0]<=h?k:j,0),r=rows[i],prev=rows[i-1];
  const transit=!!prev&&prev[2]!==r[2]&&h-r[0]<10;
  const phase=p.phases.find(v=>v.id===x.phase);
- return {id,phase:x.phase,role:phase.role,city:x.city,employer:x.employer,activity:transit?'이동 중':r[1],place:transit?null:r[2],destination:r[2],busy:r[3],transit,from:transit?prev[2]:null,progress:transit?(h-r[0])/10:0};
+ return {id,phase:x.phase,role:phase.role,city:x.city,employer:x.employer,activity:transit?'이동 중':r[1],place:transit||r[2]==='offstage'?null:r[2],destination:r[2],busy:r[3],transit,from:transit?prev[2]:null,progress:transit?(h-r[0])/10:0};
 }
 function forecast(s,t){
  const l=syncLife(s);
@@ -155,3 +165,4 @@ export function addLifeCommitment(s,{id,npc,start,end,city='cadiz',place,activit
  for(const a of s.appointments||[])if(a.npc===npc&&a.status==='pending'&&start<=a.at+60&&end>a.at-60)a.status='cancelled';
  return true;
 }
+

@@ -42,3 +42,4 @@ export function pointHits(poly,x,y,radius=0){
 }
 export function doorFor(p){const g=geometry(p),a=g.polygon[1],b=g.polygon[2],f=[a[0]*.45+b[0]*.55,a[1]*.45+b[1]*.55],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);let x=f[0]-dy/len*5,y=f[1]+dx/len*5;if(pointHits(g.polygon,x,y,2.2)){x=f[0]+dy/len*5;y=f[1]-dx/len*5;}return [x,y];}
 export function frontDepth(o,x){if(x<=o.left[0])return o.left[1];if(x>=o.right[0])return o.right[1];const [a,b]=x<o.front[0]?[o.left,o.front]:[o.front,o.right];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);}
+

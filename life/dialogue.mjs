@@ -1,10 +1,10 @@
 // Serializable dialogue graph. Legacy scene rewards remain in engine.respond.
 // The graph only commits explicit opinion/decision input and never chooses it for the player.
-import {NPCS} from './data.mjs?v=27';
-import {SUBJECTS,APPRAISALS,PACK_WEIGHTS} from './situations.mjs?v=26';
-import {responsePlan,topicPlan,resolveInteraction,recallMemory,knownFact,knownInformation,relationshipState,moodLabel} from './social.mjs?v=26';
-import {moodExpression,reactionExpression,EXPRESSIONS} from './face-expression.mjs?v=29';
-const url=new URL('./dialogue-content.json?v=29',import.meta.url);
+import {NPCS} from './data.mjs?v=30';
+import {SUBJECTS,APPRAISALS,PACK_WEIGHTS} from './situations.mjs?v=30';
+import {responsePlan,topicPlan,resolveInteraction,recallMemory,knownFact,knownInformation,relationshipState,moodLabel} from './social.mjs?v=30';
+import {moodExpression,reactionExpression,EXPRESSIONS} from './face-expression.mjs?v=30';
+const url=new URL('./dialogue-content.json?v=30',import.meta.url);
 export const CONTENT=url.protocol==='file:'?JSON.parse(await (await import('node:fs/promises')).readFile(url,'utf8')):await fetch(url).then(r=>{if(!r.ok)throw Error('Dialogue DB '+r.status);return r.json();});
 const ids=new Set(NPCS.map(n=>n.id)),week=s=>Math.floor(s.minute/10080);
 const byId=new Map(CONTENT.topics.map(t=>[t.id,t]));
@@ -64,10 +64,12 @@ export function selectAuthored(s,legacy,context){
  if(!context||legacy.kind==='event'||legacy.channel!=='in-person'||!legacy.choices.length||!context.available)return null;
  const id=legacy.npc,rel=relationshipState(s,id,'player');
  if(!rel||!context.known||s.minute-(s.lastTalk[id]??-9999)<180)return null;
- return CONTENT.topics.find(t=>t.npc===id&&t.authored&&t.authored.places.includes(context.place)&&
+ if(CONTENT.topics.some(t=>t.npc===id&&t.memory&&candidate(s,t)&&s.dialogueLastUsed?.[id]?.[t.id]===undefined))return null;
+ const matches=CONTENT.topics.filter(t=>t.npc===id&&t.authored&&t.authored.places.includes(context.place)&&
   (!t.authored.phase||t.authored.phase===context.phase)&&t.authored.relations.includes(rel.actual)&&
-  s.dialogueLastUsed?.[id]?.[t.id]===undefined&&
-  !terminal.has(responsePlan(s,id,'player',{group:t.group,topic:t.topic,tags:['interest'],clarity:85}).pattern))||null;
+  (s.dialogueLastUsed?.[id]?.[t.id]===undefined||t.authored.repeat&&s.dialogueLastUsed[id][t.id]!==week(s))&&
+  !terminal.has(responsePlan(s,id,'player',{group:t.group,topic:t.topic,tags:['interest'],clarity:85}).pattern));
+ return matches.find(t=>!t.authored.fallback)||matches.find(t=>t.authored.fallback)||null;
 }
 export function begin(s,legacy,{origin='player',context=null}={}){
  if(s.dialogueSession||!legacy||!ids.has(legacy.npc))return null;
@@ -124,7 +126,7 @@ export function step(s,index,api,expected){
   if(!api.available(s,d)){append(d,'npc',CONTENT.closing[d.npc]);finish(d,'busy');return d;}
   // A direct authored scene consumes the ordinary weekly slot on the first meaningful response.
   // Opening or closing it without a response cannot farm affinity or memory.
-  if(d.direct&&ch.next==='bye'){append(d,'me',ch.text);d.node=ch.next;d.phase='auto';walk(s,d);return d;}
+  if(d.direct&&['bye','beta-bye'].includes(ch.next)){append(d,'me',ch.text);d.node=ch.next;d.phase='auto';walk(s,d);return d;}
   if(d.direct&&!d.appraisedTopics.length){
    if(!api.consume(s,d,ch)){finish(d,'exhausted');return d;}
    mark(s,d.npc,t);
@@ -164,4 +166,5 @@ export function restoreSession(s){
  if(!Number.isInteger(d.displayed)||d.displayed<1||d.displayed>d.transcript.length)delete d.displayed;
  return d;
 }
+
 

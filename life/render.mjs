@@ -1,12 +1,12 @@
-import {streetActors,citizens} from './street.mjs?v=26';
-import {LAND,ROADS,PLACES,BLOCKS,NPCS} from './data.mjs?v=27';
-import {MAP_BOUNDS,DISTRICTS,BEACHES,SCENERY,pointIn} from './city.mjs?v=28';
-import {npcLocation,npcStatus,place} from './engine.mjs?v=29';
+import {streetActors,citizens} from './street.mjs?v=30';
+import {LAND,ROADS,PLACES,BLOCKS,NPCS} from './data.mjs?v=30';
+import {MAP_BOUNDS,DISTRICTS,BEACHES,SCENERY,pointIn} from './city.mjs?v=30';
+import {npcLocation,npcStatus,place} from './engine.mjs?v=30';
 import {ATLAS as BASE} from './art-test/atlas.mjs?v=3';
-import {LANDMARKS} from './landmarks.mjs?v=21';
-import {AXIS,project as proj,geometry,frontDepth} from './projection.mjs?v=21';
-import {toGeo} from './geo.mjs?v=21';
-import {FACE_ATLASES,faceRect} from './face-expression.mjs?v=29';
+import {LANDMARKS} from './landmarks.mjs?v=30';
+import {AXIS,project as proj,geometry,frontDepth} from './projection.mjs?v=30';
+import {toGeo} from './geo.mjs?v=30';
+import {FACE_ATLASES,faceRect} from './face-expression.mjs?v=30';
 const ATLAS={...Object.fromEntries(Object.entries(BASE).map(([k,a])=>[k,{...a,file:'art-test/'+a.file}])),landmarks:LANDMARKS};
 const images={};for(const [key,a] of Object.entries(ATLAS)){if(key==='people'||key==='walk'||key==='buildings'||key==='props'||key==='rooms'||key==='landmarks'){const img=new Image();img.src=a.file;images[key]=img;}}
 const faceImages={};
@@ -47,11 +47,11 @@ function player(g,x,y,motion={}){shadow(g,x,y,12,4);const d=motion.dir||0;if(mot
 // procedural weight shift, bob and flip instead of reusing the player's art.
 function npcSprite(g,x,y,n,h=62*zoomFactor,motion=null,clock=0){
  shadow(g,x,y,11,4);
- if(!motion?.moving){spriteHeight(g,'people',npcIndex[n.id],x,y,h);return;}
+ if(!motion?.moving){spriteHeight(g,'people',(npcIndex[n.id]??n.sprite??0),x,y,h);return;}
  const phase=clock*11+hashPhase(n.id),bob=Math.abs(Math.sin(phase))*2*zoomFactor;
  const [sx]=proj(motion.dx,motion.dy);
  g.save();g.translate(x,y-bob);g.rotate(Math.sin(phase)*.035);
- spriteHeight(g,'people',npcIndex[n.id],0,0,h*(1+.018*Math.sin(phase)),sx<0);g.restore();
+ spriteHeight(g,'people',(npcIndex[n.id]??n.sprite??0),0,0,h*(1+.018*Math.sin(phase)),sx<0);g.restore();
 }
 const hashPhase=id=>[...id].reduce((a,c)=>a+c.charCodeAt(0),0)%12;
 // Anonymous civilian art: small neutral-color figures with independent foot cycles.
@@ -72,7 +72,7 @@ export function portrait(canvas,n,expression='neutral',phase=null,faceToFace=fal
  if(face&&im?.complete&&im.naturalWidth===1200&&im.naturalHeight===1100){
   const h=Math.min(r.height*.94,r.width*.94*550/400),w=h*400/550;
   g.save();g.beginPath();g.roundRect(r.width/2-w/2,r.height*.94-h,w,h,12);g.clip();g.drawImage(im,...face.rect,r.width/2-w/2,r.height*.94-h,w,h);g.restore();return;
- }const idx=npcIndex[n.id]??0,rect=ATLAS.people.rects[idx],h=Math.min(r.height*.94,r.width*.94*rect[3]/rect[2]);spriteHeight(g,'people',idx,r.width/2,r.height*.94,h);}
+ }const idx=npcIndex[n.id]??n.sprite??0,rect=ATLAS.people.rects[idx],h=Math.min(r.height*.94,r.width*.94*rect[3]/rect[2]);spriteHeight(g,'people',idx,r.width/2,r.height*.94,h);}
 function label(g,text,x,y,near=false){g.font=(near?'700 ':'600 ')+'11px system-ui';g.textAlign='center';const w=g.measureText(text).width+14;g.fillStyle=near?'#f4d998':'#223e44d9';g.beginPath();g.roundRect(x-w/2,y-18,w,18,5);g.fill();g.fillStyle=near?'#29464a':'#fff2dc';g.fillText(text,x,y-5);}
 let camera=null,zoomFactor=1;
 export function adjustZoom(delta){zoomFactor=Math.min(1.35,Math.max(.48,zoomFactor+delta));}
@@ -124,4 +124,5 @@ export function drawMap(canvas,s,route=[],selected=null){
  for(const id of important){const p=place(id),[x,y]=P(...p.door);g.font='600 '+font+'px system-ui';const tw=g.measureText(p.name).width;let side=['market','cathedral','gate','stadium'].includes(id)?1:-1;if(side===1&&x+8+tw>w-5)side=-1;if(side===-1&&x-8-tw<5)side=1;const endX=side===1?Math.min(x+8,w-tw-5):Math.max(x-8,tw+5);g.textAlign=side===1?'left':'right';g.strokeStyle='#163f48aa';g.lineWidth=2.8;g.strokeText(p.name,endX,y-2);g.fillStyle='#fff4df';g.fillText(p.name,endX,y-2);}
  const [x,y]=P(s.x,s.y);g.beginPath();g.arc(x,y,5.5,0,7);g.fillStyle='#c13533';g.fill();g.strokeStyle='#fff';g.lineWidth=1.7;g.stroke();
 }
+
 

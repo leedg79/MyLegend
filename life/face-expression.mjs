@@ -1,6 +1,10 @@
 // Visual presentation only. Does not change any psychological coordinate or relationship.
 export const EXPRESSIONS=['neutral','angry','sad','disappointed','surprised','shy','smile','worried'];
+const betaCells={neutral:0,angry:1,sad:2,disappointed:1,surprised:4,shy:0,smile:5,worried:3};
 export const FACE_ATLASES={
+ ariana:{phase:['beta'],cells:betaCells},valeria:{phase:['beta'],cells:betaCells},
+ schoolgirl:{phase:['beta'],cells:betaCells},schoolboy:{phase:['beta'],cells:betaCells},
+ guillermo:{phase:['beta'],cells:betaCells},coach:{phase:['beta'],cells:betaCells},
  cc:{phase:['school'],cells:{neutral:0,angry:1,sad:2,disappointed:3,surprised:4,shy:5,smile:0,worried:3}},
  ines:{phase:['school'],cells:{neutral:0,angry:1,sad:2,disappointed:2,surprised:4,shy:5,smile:0,worried:2}},
  father:{cells:{neutral:0,angry:1,sad:2,disappointed:3,surprised:4,shy:0,smile:5,worried:2}},
@@ -27,3 +31,4 @@ export function displayedExpression(transcript,count){
  for(let i=Math.min(count,transcript.length)-1;i>=0;i--)if(transcript[i].who==='npc')return EXPRESSIONS.includes(transcript[i].expression)?transcript[i].expression:'neutral';
  return 'neutral';
 }
+

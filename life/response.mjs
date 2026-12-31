@@ -1,4 +1,4 @@
-import {EMOTIONS,PATTERNS,APPRAISALS,DOMAIN,OUTCOME_INPUT,SUBJECTS,PACK_WEIGHTS} from './situations.mjs?v=26';
+import {EMOTIONS,PATTERNS,APPRAISALS,DOMAIN,OUTCOME_INPUT,SUBJECTS,PACK_WEIGHTS} from './situations.mjs?v=30';
 const clamp=(n,a=0,b=100)=>Math.max(a,Math.min(b,n));
 const round=n=>Math.round(n*10)/10, v=(x,k,d=0)=>Number.isFinite(x?.[k])?x[k]:d;
 export const stableHash=str=>{let h=2166136261;for(const c of String(str))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;};
@@ -104,3 +104,4 @@ export function chooseTopic(c,candidates,bank,now,mix={}){
  .sort((a,b)=>b.score-a.score||String(a.id).localeCompare(String(b.id)))[0]||null;
 }
 export const outcomeInput=outcome=>OUTCOME_INPUT[outcome]||OUTCOME_INPUT.chat;
+

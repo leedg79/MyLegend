@@ -6,3 +6,4 @@ export const toWorld=(x,y)=>[x-shiftAt(y),y];
 export const toGeo=(x,y)=>[x+shiftAt(y),y];
 export function transformLine(points){const out=[];for(let i=0;i<points.length-1;i++){const a=points[i],b=points[i+1];if(i===0)out.push(toWorld(...a));if(a[1]!==b[1]){const ys=spine.map(p=>p[0]).filter(y=>y>Math.min(a[1],b[1])&&y<Math.max(a[1],b[1])).sort((x,y)=>(b[1]>a[1]?1:-1)*(x-y));for(const y of ys){const t=(y-a[1])/(b[1]-a[1]);out.push(toWorld(a[0]+t*(b[0]-a[0]),y));}}out.push(toWorld(...b));}return out;}
 export function transformPolygon(p){return transformLine([...p,p[0]]).slice(0,-1);}
+
