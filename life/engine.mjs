@@ -47,8 +47,8 @@ function addSocialChoices(s,id,choices){
  if(profile('player',s.minute).adult&&profile(id,s.minute).romance)choices.push({text:'너에게 호감이 있어.',reply:'진심으로 말해 줘서 고마워.',delta:0,socialAction:'romantic_interest'});
  return choices;
 }
-const exhaustedLines={father:'나머지 이야기는 다음에 하자.',cc:'우리 오늘 할 얘기는 다 한 것 같은데?',ines:'음… 다음에 또 이야기하자.',david:'이제 각자 할 일 좀 하자.',angelina:'다른 이야기는 다음에 하자.'};
-function exhausted(s,id){const b=s.talkBudget?.[id];return b?.week===Math.floor(s.minute/(7*1440))&&b.count>=3;}
+const exhaustedLines={father:'또 왔구나. 무슨 일 있니?',cc:'어, 또 보네! 더 할 얘기 있었어?',ines:'안녕. 또 만났네.',david:'도현아, 또 보는구나. 잘 지내지?',angelina:'어머, 또 만났네. 무슨 일 있니?'};
+function exhausted(s,id){const b=s.talkBudget?.[id];return b?.week===Math.floor(s.minute/(7*1440))&&b.count>=1;}
 export function dialogue(s,id,phone=false){
  if(!npc(id)||(phone?!s.met.includes(id):!s.inside||npcLocation(s,id)!==s.inside))return null;
  if(phone){const r=scheduledStatus(s,id);if(!request(s,id,'call',{busy:!r||r.busy||r.transit}).accepted)return null;}
@@ -75,7 +75,7 @@ export function respond(s,d,index){
  // A free conversation budget is shared across calls and encounters. Story scenes bypass it.
  const week=Math.floor(s.minute/(7*1440));s.talkBudget??={};
  const budget=s.talkBudget[id]?.week===week?s.talkBudget[id]:{week,count:0};
- if(d.kind!=='event'&&budget.count>=3){
+ if(d.kind!=='event'&&budget.count>=1){
   return {...c,reply:exhaustedLines[id],appointment:false,delta:0,exhausted:true};
  }
  if(d.kind==='event'){
@@ -90,7 +90,7 @@ export function respond(s,d,index){
   }
   const result=recordOutcome(s,'player',id,outcome,{affinityDelta:outcome==='declined'?0:c.delta||0,source:'dialogue',decision,key:'talk:'+id+':'+s.minute});
   delta=result?.delta||0;plan=result?.plan||null;
-  if(result){budget.count++;s.talkBudget[id]=budget;}
+  if(result&&['support','chat'].includes(c.socialAction||(c.delta>0?'chat':'respect'))&&!d.choices.every(choice=>choice.text==='인사만 하고 갈게요.')){budget.count++;s.talkBudget[id]=budget;}
  }else if(c.socialAction==='romantic_interest'){reply='그 이야기는 시간을 두고 생각하고 싶어.';appointment=false;}
  if(d.channel==='in-person'&&s.inside&&npcLocation(s,id)===s.inside){
   for(const n of NPCS)if(n.id!==id&&npcLocation(s,n.id)===s.inside)recordWitness(s,n.id,'player',id,s.inside);
