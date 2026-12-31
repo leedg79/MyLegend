@@ -38,3 +38,19 @@ export function eligibleGeneral(scene,ctx){
  if(!scene||!ctx||!ctx.allowedTopics?.includes(scene.id)||ctx.seen?.includes(scene.id))return false;
  return Array.isArray(scene.routes)&&scene.routes.some(r=>Number.isInteger(r.min)&&r.min<=ctx.stageIndex&&Array.isArray(r.lines)&&r.lines.length);
 }
+
+ // Serializable standalone graph runner. No affinity or memory effects are inferred.
+export function startAuthored(t){
+ const n=authoredNode(t,t.start);if(!n)return null;
+ return {topic:t.id,node:t.start,transcript:structuredClone(n.lines),visited:[t.start],ended:n.type==='end'};
+}
+export function advanceAuthored(t,s,index){
+ if(!s||s.ended||s.topic!==t.id)return null;
+ const n=authoredNode(t,s.node);if(!n)return null;
+ const choice=n.type==='auto'?null:n.choices?.[index];
+ if(n.type!=='auto'&&(!Number.isInteger(index)||!choice))return null;
+ const next=n.type==='auto'?n.next:choice.next;
+ if(s.visited.includes(next)||s.visited.length>=64)return null;
+ const target=authoredNode(t,next);if(!target)return null;
+ return {...s,node:next,visited:[...s.visited,next],ended:target.type==='end',transcript:[...s.transcript,...(choice?[{who:'me',text:choice.text}]:[]),...target.lines]};
+}
