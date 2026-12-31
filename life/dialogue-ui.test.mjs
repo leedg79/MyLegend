@@ -20,7 +20,7 @@ class Elem{
  replaceChildren(...v){this._text='';this.children=v;}
  getContext(){return ctx;}
  getBoundingClientRect(){return {width:852,height:393,left:0,top:0};}
- addEventListener(){}
+ addEventListener(name,handler){this.listeners??={};this.listeners[name]=handler;}
  get options(){return this.children;}
 }
 const nodes=new Map();
@@ -36,7 +36,7 @@ get('loading').hidden=false;get('panel').hidden=true;get('dialog').hidden=true;
 
 function findButton(el,title){if(el.tagName==='BUTTON'&&el.textContent===title)return el;for(const c of el.children||[]){const result=findButton(c,title);if(result)return result;}return null;}
 const saved=()=>JSON.parse(storage.get(E.KEY));
-await import('./game.mjs?v=32');
+await import('./game.mjs?v=33');
 get('action').onclick();
 const father=get('panel').children.flatMap(c=>c.children||[]).find(c=>c.textContent.includes('아버지'));assert(father);findButton(father,'말 걸기').onclick();
 assert(!get('dialog').hidden);
@@ -45,10 +45,15 @@ const pending=saved();assert.equal(pending.dialogueSession.phase,'end');assert.m
 assert(findButton(get('choices'),'자동 진행 일시정지'));
 support.onclick();assert.equal(saved().dialogueSession.transcript.length,pending.dialogueSession.transcript.length);
 findButton(get('choices'),'자동 진행 일시정지').onclick();
+const beforeTap=saved().dialogueSession.displayed;
+get('dialog').listeners.click({target:get('transcript')});
+assert.equal(saved().dialogueSession.displayed,beforeTap+1);
+get('dialog').listeners.click({target:{tagName:'BUTTON'}});
+assert.equal(saved().dialogueSession.displayed,beforeTap+1);
 const transcript=get('transcript').textContent;
 // Fresh page, same storage: resumes the exact displayed dialogue turn.
 nodes.clear();get('loading').hidden=false;get('panel').hidden=true;get('dialog').hidden=true;
-await import('./game.mjs?v=32-reload');
+await import('./game.mjs?v=33-reload');
 assert(!get('dialog').hidden);assert.equal(get('transcript').textContent,transcript);
 while(findButton(get('choices'),'계속 ▶'))findButton(get('choices'),'계속 ▶').onclick();
 findButton(get('choices'),'대화 종료 · 친밀도 +2').onclick();
@@ -61,7 +66,7 @@ const legacy=E.beginDialogue(old,'cc',true);assert(legacy);
 assert(E.stepDialogue(old,0,E.dialogueToken(legacy)));assert.equal(old.dialogueSession.phase,'choice');
 storage.set(E.KEY,JSON.stringify(old));
 nodes.clear();get('loading').hidden=false;get('panel').hidden=true;get('dialog').hidden=true;
-await import('./game.mjs?v=32-legacy');
+await import('./game.mjs?v=33-legacy');
 assert(!get('dialog').hidden);assert.match(get('transcript').textContent,/처음 보는 옷/);
 findButton(get('choices'),'색이 먼저 보여.').onclick();
 assert.match(get('transcript').textContent,/같이 스케치 구경할래/);
@@ -71,3 +76,4 @@ findButton(get('choices'),'장소와 시간 선택').onclick();
 assert(get('dialog').hidden);assert.equal(saved().dialogueSession,undefined);
 assert.match(get('panel').textContent,/약속/);assert.equal(saved().relations.cc,12);
 console.log('PASS: restored legacy phone graph, explicit appointment handoff preserved');
+

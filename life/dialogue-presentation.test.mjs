@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {PLACES} from './city.mjs';
+import {dialogueBackground,VENUE_BACKGROUNDS,mattePortrait,portraitPlacement,canAdvanceOnTap,isPortrait} from './dialogue-presentation.mjs';
+test('every current venue resolves to a scene, phone has no scene',()=>{
+ for(const p of PLACES){assert(VENUE_BACKGROUNDS[p.id],p.id);const file=dialogueBackground('face',p.id);assert.match(file,/\.webp$/);const bytes=readFileSync(new URL('./assets/backgrounds/'+file,import.meta.url));assert.equal(bytes.toString('ascii',8,12),'WEBP',file);}
+ assert.equal(dialogueBackground('street','home'),'BG014_city_street.webp');
+ assert.equal(dialogueBackground('phone','home'),null);
+});
+test('perimeter matte is transparent, enclosed white clothing stays opaque',()=>{
+ const w=20,h=20,a=new Uint8ClampedArray(w*h*4).fill(255);
+ for(let y=4;y<18;y++)for(let x=5;x<15;x++){const p=(y*w+x)*4;a[p]=a[p+1]=a[p+2]=60;}
+ for(let y=8;y<14;y++)for(let x=7;x<13;x++){const p=(y*w+x)*4;a[p]=a[p+1]=a[p+2]=255;}
+ assert.deepEqual(mattePortrait(a,w,h),[5,4,10,14]);
+ assert.equal(a[3],0);assert.equal(a[(10*w+10)*4+3],255);
+ const native=new Uint8ClampedArray(16);native.set([255,255,255,255],4);
+ assert.deepEqual(mattePortrait(native,2,2),[1,0,1,1]);assert.equal(native[7],255);
+});
+test('landscape sprite height fills scene even on small landscape phones',()=>{
+ for(const [w,h] of [[852,393],[1366,768],[740,360]]){const [x,y,dw,dh]=portraitPlacement(w,h,[80,125,245,299]);assert(dh>=h*.98);assert(y>=0&&x>=0&&x+dw<=w);}
+});
+test('tap advances pending line only, never selects choice or advances in portrait',()=>{
+ const d={channel:'face',transcript:[{},{}]};const tap={target:{tagName:'DIV'}};
+ assert(canAdvanceOnTap(tap,d,1));assert(!canAdvanceOnTap(tap,d,2));assert(!canAdvanceOnTap(tap,d,1,true));
+ assert(!canAdvanceOnTap({target:{tagName:'BUTTON'}},d,1));assert(!canAdvanceOnTap({target:{closest:()=>({})}},d,1));
+ assert(!canAdvanceOnTap(tap,{...d,channel:'phone'},1));assert(canAdvanceOnTap(tap,{...d,channel:'phone',policy:true},1));
+ globalThis.matchMedia=()=>({matches:true});assert(isPortrait());delete globalThis.matchMedia;
+});

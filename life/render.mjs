@@ -7,6 +7,14 @@ import {LANDMARKS} from './landmarks.mjs?v=30';
 import {AXIS,project as proj,geometry,frontDepth} from './projection.mjs?v=30';
 import {toGeo} from './geo.mjs?v=30';
 import {FACE_ATLASES,faceRect} from './face-expression.mjs?v=30';
+import {mattePortrait,portraitPlacement} from './dialogue-presentation.mjs?v=33';
+const cutoutCache=new Map();
+function portraitCutout(im,face){
+ const key=face.file+':'+face.rect.join(',');if(cutoutCache.has(key))return cutoutCache.get(key);
+ const c=document.createElement('canvas');c.width=face.rect[2];c.height=face.rect[3];const g=c.getContext('2d',{willReadFrequently:true});
+ g.drawImage(im,...face.rect,0,0,c.width,c.height);const data=g.getImageData(0,0,c.width,c.height);if(!data?.data)return null;
+ const bounds=mattePortrait(data.data,c.width,c.height);g.putImageData(data,0,0);const result=bounds?{c,bounds}:null;cutoutCache.set(key,result);return result;
+}
 const ATLAS={...Object.fromEntries(Object.entries(BASE).map(([k,a])=>[k,{...a,file:'art-test/'+a.file}])),landmarks:LANDMARKS};
 const images={};for(const [key,a] of Object.entries(ATLAS)){if(key==='people'||key==='walk'||key==='buildings'||key==='props'||key==='rooms'||key==='landmarks'){const img=new Image();img.src=a.file;images[key]=img;}}
 const faceImages={};
@@ -70,9 +78,8 @@ function civilianSprite(g,x,y,a,clock){
 }
 export function portrait(canvas,n,expression='neutral',phase=null,faceToFace=false){const g=canvas.getContext('2d'),r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=Math.max(1,r.width*d);canvas.height=Math.max(1,r.height*d);g.scale(d,d);const face=faceToFace?faceRect(n.id,phase,expression):null,im=faceImages[n.id];
  if(face&&im?.complete&&im.naturalWidth===1200&&im.naturalHeight===1100){
-  const h=Math.min(r.height*.94,r.width*.94*550/400),w=h*400/550;
-  g.save();g.beginPath();g.roundRect(r.width/2-w/2,r.height*.94-h,w,h,12);g.clip();g.drawImage(im,...face.rect,r.width/2-w/2,r.height*.94-h,w,h);g.restore();return;
- }const idx=npcIndex[n.id]??n.sprite??0,rect=ATLAS.people.rects[idx],h=Math.min(r.height*.94,r.width*.94*rect[3]/rect[2]);spriteHeight(g,'people',idx,r.width/2,r.height*.94,h);}
+  const cut=portraitCutout(im,face);if(cut){g.drawImage(cut.c,...cut.bounds,...portraitPlacement(r.width,r.height,cut.bounds));return;}
+ }const idx=npcIndex[n.id]??n.sprite??0,rect=ATLAS.people.rects[idx],h=Math.min(r.height*(faceToFace ? .995 : .94),r.width*.94*rect[3]/rect[2]);spriteHeight(g,'people',idx,r.width*(faceToFace ? .60 : .5),r.height*(faceToFace ? 1 : .94),h);}
 function label(g,text,x,y,near=false){g.font=(near?'700 ':'600 ')+'11px system-ui';g.textAlign='center';const w=g.measureText(text).width+14;g.fillStyle=near?'#f4d998':'#223e44d9';g.beginPath();g.roundRect(x-w/2,y-18,w,18,5);g.fill();g.fillStyle=near?'#29464a':'#fff2dc';g.fillText(text,x,y-5);}
 let camera=null,zoomFactor=1;
 export function adjustZoom(delta){zoomFactor=Math.min(1.35,Math.max(.48,zoomFactor+delta));}
@@ -124,5 +131,6 @@ export function drawMap(canvas,s,route=[],selected=null){
  for(const id of important){const p=place(id),[x,y]=P(...p.door);g.font='600 '+font+'px system-ui';const tw=g.measureText(p.name).width;let side=['market','cathedral','gate','stadium'].includes(id)?1:-1;if(side===1&&x+8+tw>w-5)side=-1;if(side===-1&&x-8-tw<5)side=1;const endX=side===1?Math.min(x+8,w-tw-5):Math.max(x-8,tw+5);g.textAlign=side===1?'left':'right';g.strokeStyle='#163f48aa';g.lineWidth=2.8;g.strokeText(p.name,endX,y-2);g.fillStyle='#fff4df';g.fillText(p.name,endX,y-2);}
  const [x,y]=P(s.x,s.y);g.beginPath();g.arc(x,y,5.5,0,7);g.fillStyle='#c13533';g.fill();g.strokeStyle='#fff';g.lineWidth=1.7;g.stroke();
 }
+
 
 
