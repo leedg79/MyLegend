@@ -7,7 +7,7 @@ import {sk} from '../core/attr.mjs';
 // - body orientation, settle/scan time after control, real-time press/mark/cover tracking
 import {Match39} from './match39.mjs';
 import {P} from '../config.mjs';
-import {keeperSpot} from '../tactics/tactical48.mjs';
+import {keeperSpot,backLine} from '../tactics/tactical48.mjs';
 import {tempoOf,freeAhead} from '../decision/decision48.mjs';
 import {predict as trajectory} from '../physics/physics.mjs';
 import {local,point,d,predict,clamp} from '../core/common35.mjs';
@@ -56,7 +56,12 @@ export class Match41 extends Match39{
    if(o&&o.team!==t){const dg=d(o,G),u=local(o,1-t);
     const covered=this.p.some(e=>e.team===t&&e.role!=='GK'&&d(e,G)<dg-.5&&(()=>{const vx=G.x-o.x,vy=G.y-o.y,L=Math.hypot(vx,vy)||1,s=((e.x-o.x)*vx+(e.y-o.y)*vy)/L;if(s<0||s>L)return false;return Math.abs((e.x-o.x)*vy-(e.y-o.y)*vx)/L<2.5;})());
     if(dg<(this.f48?.gk5?P.gk5.rushD:20)&&u.x>83&&!covered&&(!this.f48?.gk5||d(g,b)<P.gk5.rushBall)){const q=dg<12?predict(o,.25):{x:G.x+(o.x-G.x)*.6,y:G.y+(o.y-G.y)*.6};g.target={x:q.x,y:q.y,task:'rush',speedCap:7.2};continue;}}
-   if(!['receive','looseRecover'].includes(g.target?.task)&&!(this.f48?.gk3&&g.target?.task==='claim'&&this.t<(g.target.until??0)))g.target={...keeperSpot(o??b,t),task:'keeper',speedCap:5};
+   if(this.f48?.gksweep&&!o&&Math.hypot(b.vx,b.vy)>5&&b.z<2.5){const S=P.gksweep,ub=local(b,t),line=backLine(this,t);
+    // ball played in behind the line, rolling toward our goal
+    const dirIn=(G.x-b.x)*b.vx>0;if(dirIn&&ub.x>S.minX&&ub.x<line+S.reach&&ub.x>S.minX){const tt=S.lead,q={x:b.x+b.vx*tt,y:clamp(b.y+b.vy*tt,2,66)},uq=local(q,t);
+     const eg=d(g,q)/7.2,ea=Math.min(...this.p.filter(e=>e.team!==t&&e.role!=='GK').map(e=>d(e,q)/8.6));
+     if(uq.x>S.minX&&eg<ea+S.edge&&eg<S.maxEta){g.target={x:q.x,y:q.y,task:'sweep',speedCap:8};this.gkSweepN=(this.gkSweepN??0)+1;continue;}}}
+   if(!['receive','looseRecover'].includes(g.target?.task)&&!(this.f48?.gk3&&g.target?.task==='claim'&&this.t<(g.target.until??0)))g.target={...keeperSpot(o??b,t,this.f48?.gksweep?backLine(this,t):null),task:'keeper',speedCap:5};
   }}
  // ball-first tackle contest: same attributes on both sides, shielding by body orientation
  pokeWin41(e,o){const dx=e.x-o.x,dy=e.y-o.y,L=Math.hypot(dx,dy)||1,front=o.face==null?0:(Math.cos(o.face)*dx+Math.sin(o.face)*dy)/L;
