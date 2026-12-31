@@ -1,6 +1,6 @@
-import * as G from './group-dialogue.mjs?v=30';
+import * as G from './group-dialogue.mjs?v=31';
 import {BETA_GREETINGS,betaById,CORE_IDS} from './beta-roster.mjs?v=30';
-import * as D from './dialogue.mjs?v=30';
+import * as D from './dialogue.mjs?v=31';
 import {npcStatus as scheduledStatus} from './life-schedule.mjs?v=30';
 import {responsePlan,recordWitness,ensureSocial,advanceCausality,appraiseLife,recordOutcome,request,decide,profile,relation,moodLabel,pendingSocial,finishSocial,lastDecision,rememberDecision} from './social.mjs?v=30';
 export {profile,relation,moodLabel,pendingSocial,lastDecision};
@@ -149,6 +149,31 @@ export function beginDialogue(s,id,phone=false,street=false,f=0){
  const greeted=street&&Number.isFinite(s.streetGreetings?.[id])&&s.minute-s.streetGreetings[id]<=2;
  return D.begin(s,legacy,{origin:greeted?'npc':'player',context:{known,place:s.inside,phase:scheduledStatus(s,id)?.phase,available:sessionAvailable(s,legacy)}});
 }
+// Primary UI path: select conversational intent before any actual utterance.
+export function beginConversation(s,id,phone=false,street=false,f=0){
+ if(s.dialogueSession||!npc(id))return null;
+ const actor=street?nearbyStreet(s,f).find(a=>a.id===id):null;
+ if(street&&!actor||!phone&&!street&&(!s.inside||npcLocation(s,id)!==s.inside)||phone&&!s.met.includes(id))return null;
+ if(phone){const r=scheduledStatus(s,id);if(!request(s,id,'call',{busy:!r||r.busy||r.transit}).accepted)return null;}
+ const known=s.met.includes(id),channel=phone?'phone':street?'street':'in-person',venue=street?actor.venue:s.inside;
+ const appointment=!phone&&!street&&s.appointments.some(a=>a.npc===id&&a.place===venue&&a.status==='pending'&&Math.abs(s.minute-a.at)<=60);
+ const last=s.lastEncounter?.[id],greeted=street&&Number.isFinite(s.streetGreetings?.[id])&&s.minute-s.streetGreetings[id]<=2;
+ const scheduled=!street&&!phone&&['school','training','stadium','dojo','home'].includes(venue);
+ const meeting=appointment?'appointment':known&&Number.isFinite(last)&&s.minute-last>=14*1440?'reunion':scheduled?'scheduled':'chance';
+ const event=!street&&!phone?available(s,id)[0]:null;
+ return D.beginPolicy(s,id,channel,{known,venue,meeting,origin:greeted?'npc':'player',phase:scheduledStatus(s,id)?.phase,available:sessionAvailable(s,{npc:id,channel}),exhausted:exhausted(s,id)||s.minute-(s.lastTalk[id]??-9999)<180,repeat:Number.isFinite(last)&&s.minute-last<180},event?{...event,kind:'event',channel}:null);
+}
+function policyPresent(s,d){
+ if(d.channel==='phone')return sessionAvailable(s,d);
+ if(d.channel==='street')return nearbyStreet(s).some(a=>a.id===d.npc);
+ return !!s.inside&&s.inside===d.venue&&npcLocation(s,d.npc)===s.inside;
+}
+function policyEncounter(s,d){
+ const id=d.npc;if(!s.met.includes(id))s.met.push(id);
+ s.lastEncounter??={};s.lastEncounter[id]=s.minute;
+ if(d.channel==='in-person'){meet(s,id);for(const n of NPCS)if(n.id!==id&&npcLocation(s,n.id)===d.venue)recordWitness(s,n.id,'player',id,d.venue);}
+ else if(d.channel==='street')for(const n of nearbyStreet(s,0,18))if(n.id!==id)recordWitness(s,n.id,'player',id,'street');
+}
 export const dialogueChoices=d=>d?.group?G.groupChoices(d):D.choices(d),dialogueToken=d=>d?.group?G.groupToken(d):D.token(d),closeDialogue=D.close;
 function groupPresent(s,street=false,f=0){
  if(street)return nearbyStreet(s,f).filter(a=>!a.busy&&!exhausted(s,a.id));
@@ -179,6 +204,6 @@ function consumeAuthored(s,d,ch){
  if(ch.next==='bye')return true;
  s.talkBudget??={};s.talkBudget[d.npc]={week:Math.floor(s.minute/10080),count:1};s.lastTalk[d.npc]=s.minute;return true;
 }
-export function stepDialogue(s,index,token){if(s.dialogueSession?.group)return G.stepGroup(s,index,token,{available:(id,d)=>groupAvailable(s,id,d),commit:(d,ids)=>commitGroup(s,d,ids),advance});return D.step(s,index,{respond,available:sessionAvailable,advance,consume:consumeAuthored},token);}
+export function stepDialogue(s,index,token){if(s.dialogueSession?.group)return G.stepGroup(s,index,token,{available:(id,d)=>groupAvailable(s,id,d),commit:(d,ids)=>commitGroup(s,d,ids),advance});return D.step(s,index,{respond,available:sessionAvailable,present:policyPresent,encounter:policyEncounter,accept:(s,d)=>decide(s,'player',d.npc,'chat').accepted,advance,consume:consumeAuthored},token);}
 
 

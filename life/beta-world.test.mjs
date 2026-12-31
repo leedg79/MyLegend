@@ -18,10 +18,10 @@ for(const n of BETA_NPCS){
 // A real 3-way encounter at training during the staff break.
 const s=E.newState();E.advance(s,12*60+15-s.minute);s.inside='training';[s.x,s.y]=E.place('training').door;
 const g=E.availableGroup(s);assert(g&&g.ids.length>=2);const d=E.beginGroupDialogue(s);assert(d.group&&d.participants.length>=2);
-assert.equal(new Set(d.transcript.map(l=>l.speaker)).size,d.participants.length);
+assert.equal(d.transcript[0].who,'system');
 let r=save(s);assert.deepEqual(r.dialogueSession,d);
 const before=structuredClone(r.relations),stamp=E.dialogueToken(r.dialogueSession);
-assert.equal(E.stepDialogue(r,0,stamp).phase,'end');assert.deepEqual(r.relations,before);
+assert.equal(E.stepDialogue(r,0,stamp).phase,'end');assert.deepEqual(r.relations,before);assert.equal(new Set(r.dialogueSession.transcript.filter(l=>l.who==='npc').map(l=>l.speaker)).size,d.participants.length);
 for(const id of d.participants)assert.equal(r.talkBudget[id].count,1);
 assert.equal(E.stepDialogue(r,0,stamp),null);E.closeDialogue(r);assert.equal(E.availableGroup(r),null);
 r=save(s);r.inside='home';assert.equal(E.stepDialogue(r,0,E.dialogueToken(r.dialogueSession)).reason,'unavailable');assert.equal(r.talkBudget,undefined);
