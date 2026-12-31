@@ -27,8 +27,9 @@ export class Tactical48{
   const busy=new Set();if(!o){for(const p of m.p)if(['receive','looseRecover','combo','claim'].includes(p.target?.task))busy.add(p.id);if(m.intent?.receiver)busy.add(m.intent.receiver);}
   for(const side of [0,1]){const trig=!!(F.trig&&m.trig46&&m.trig46.team===side&&m.t<m.trig46.until);const own=m.p.filter(p=>p.team===side&&p.role!=='GK'),es=m.p.filter(p=>p.team!==side),att=side===team,bx=local(source,side).x,by=local(source,side).y,stats=shapeStats[clamp(Math.floor(local(source,team).x/17.5),0,5)];
    if(m.f48?.defr&&att){if(m.t<(m.attNext??0))continue;m.attNext=m.t+P.reflex.plan;}
-   const rs=realShape(local(source,team).x),wScale=att?1:.7+.4*tac(m,side,'width',.75),width=(att?rs.aw:rs.dw)*wScale*(m.f48?.set?1+(att?P.settings.gain.buildWidth*sTeam(m,side,'buildWidth'):P.settings.gain.defWidth*sTeam(m,side,'defWidth')):1),depth=(att?stats.a_widthx:rs.dd)*(trig?.9:1);
-   const lineDef=clamp(rs.dl+(tac(m,side,'line',.5)-.5)*P.tactics.lineTacRange,5,75);
+   const sg=m.f48?.sdef&&!att?clamp((m.oppGap?.[side]??0)/P.sdef.span,0,1):0,sdW=m.f48?.sdef&&!att?1-P.sdef.narrow-P.sdef.narrowG*sg:1;
+   const rs=realShape(local(source,team).x),wScale=(att?1:.7+.4*tac(m,side,'width',.75))*sdW,width=(att?rs.aw:rs.dw)*wScale*(m.f48?.set?1+(att?P.settings.gain.buildWidth*sTeam(m,side,'buildWidth'):P.settings.gain.defWidth*sTeam(m,side,'defWidth')):1),depth=(att?stats.a_widthx:rs.dd)*(trig?.9:1);
+   const lineDef=clamp(rs.dl+(tac(m,side,'line',.5)-.5)*P.tactics.lineTacRange-P.sdef.dropM*sg,5,75);
    const lf=m.f48?.lift&&att?P.lift.m*clamp((bx-P.lift.from)/P.lift.ramp,0,1)+clamp((side?-m.ball.vx:m.ball.vx)*P.lift.lead,0,P.lift.leadMax):0;
    const center=att?clamp(bx+5+lf,depth/2+3,105-depth/2-3):clamp(lineDef+.48*depth,depth/2+3,105-depth/2-3);
    const anchors=new Map(own.map(p=>{const h=local(p.home,side);return [p.id,point(center+(h.x-41)/44*depth,34+(h.y-34)/51*width+(att?.15:.32)*(by-34),side)];}));
@@ -43,10 +44,10 @@ export class Tactical48{
    // drop (flag `drop`): when the ball (carrier or loose) runs at / is behind our back line, the whole line drops 5-10 m at full speed (the engaging player delays, the others turn and sprint back)
    let dropMode=false;
    if(!att&&m.f48?.drop){const DR=P.drop,vx=side?-source.vx:source.vx,vg=clamp(-(vx??0)/DR.vref,0,1),ahead=bx-line;
-    if(bx>=3&&(ahead<0||(ahead<DR.range&&vg>=DR.vmin))){const th=ahead<0?1:clamp(1-ahead/DR.range,0,1)*clamp(.4+.6*vg,0,1),dr=DR.min+(DR.max-DR.min)*th;line=Math.max(5.5,line-dr);dropMode=true;}}
+    if(bx>=3&&(ahead<0||(ahead<DR.range&&vg>=DR.vmin))){const th=ahead<0?1:clamp(1-ahead/DR.range,0,1)*clamp(.4+.6*vg,0,1),dr=(DR.min+(DR.max-DR.min)*th)*(1+P.sdef.dropK*sg);line=Math.max(5.5,line-dr);dropMode=true;}}
    // dl8: while an opposing midfielder/forward has the ball the back line (everybody but the presser) drops P.dl8.drop m below its usual reference, the opponent's most advanced outfield player
    const lineRef=line,dropBall=dropMode;
-   if(!att&&m.f48?.dl8&&o&&o.team!==side&&!['CB','FB','GK'].includes(o.role)){const hi=Math.min(...es.filter(e=>e.role!=='GK').map(e=>local(e,side).x)),tg=Math.max(5.5,hi-1.2-P.dl8.drop);if(tg<line){line=tg;dropMode=true;m.dl8N=(m.dl8N??0)+1;}}
+   if(!att&&m.f48?.dl8&&o&&o.team!==side&&!['CB','FB','GK'].includes(o.role)){const hi=Math.min(...es.filter(e=>e.role!=='GK').map(e=>local(e,side).x)),tg=Math.max(5.5,hi-1.2-P.dl8.drop*(1+P.sdef.dropK*sg));if(tg<line){line=tg;dropMode=true;m.dl8N=(m.dl8N??0)+1;}}
    if(!att&&m.f48?.cbcap){const hi2=Math.min(...es.filter(e=>e.role!=='GK').map(e=>local(e,side).x)),tg2=Math.max(5.5,hi2-P.cbcap.margin);if(tg2<line){line=tg2;dropMode=true;m.cbcapN=(m.cbcapN??0)+1;}}
    if(!att&&m.f48?.lineup&&!dropBall&&bx>=P.lineup.ballX&&dropMode&&line<lineRef){const hi3=Math.min(...es.filter(e=>e.role!=='GK').map(e=>local(e,side).x));line=Math.max(line,Math.min(lineRef,hi3-P.lineup.margin,bx-5));dropMode=false;m.lineupN=(m.lineupN??0)+1;}
    let lineV=0;
