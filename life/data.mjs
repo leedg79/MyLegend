@@ -1,5 +1,5 @@
 export const VERSION='0.5.2';
-export {LAND, ROADS, PLACES, BLOCKS} from './city.mjs?v=21';
+export {LAND, ROADS, PLACES, BLOCKS} from './city.mjs?v=28';
 export const NPCS=[
 {id:'father',name:'아버지',es:'Padre',color:'#385569',hair:'#29282c',role:'태권도장 관장',start:65,week:['home','dojo','dojo','home']},
 {id:'cc',name:'루시아 (CC)',es:'Lucía',color:'#c97c66',hair:'#71513a',role:'학생 · 패션 디자인',start:10,week:['ccHome','school','park','ccHome']},
