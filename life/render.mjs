@@ -88,7 +88,7 @@ export function drawWorld(g,w,h,s,motion={},route=[],fraction=0,clock=0){
  }
  const playerPlane=proj(s.x,s.y);
  for(let i=0;i<slots.length;i++){
-  slots[i].sort((a,b)=>proj(a.x,a.y)[1]-proj(b.x,b.y)[1]).forEach(a=>{if(a.type==='player')player(g,a.sx,a.sy,motion);else if(a.type==='npc'){npcSprite(g,a.sx,a.sy,a.n,62*zoomFactor,a,clock);if(Math.hypot(a.x-s.x,a.y-s.y)<25){label(g,a.n.name+(a.companion&&a.mode==='pause'?' · 대화 중':''),a.sx,a.sy-66*zoomFactor);if(a.saying&&Math.floor(clock/3)%2===(hashPhase(a.id)%2))label(g,a.saying,a.sx,a.sy-66*zoomFactor-21);}}else if(a.type==='citizen'){civilianSprite(g,a.sx,a.sy,a,clock);}else{const sizes=[23,8,18,14,18,20,22,7],sw=sizes[a.sprite]*zoom;shadow(g,a.sx,a.sy,sw*.32,4);sprite(g,'props',a.sprite,a.sx,a.sy,sw);}});
+  slots[i].sort((a,b)=>proj(a.x,a.y)[1]-proj(b.x,b.y)[1]).forEach(a=>{if(a.type==='player')player(g,a.sx,a.sy,motion);else if(a.type==='npc'){npcSprite(g,a.sx,a.sy,a.n,62*zoomFactor,a,clock);if(Math.hypot(a.x-s.x,a.y-s.y)<25){label(g,'··· '+a.n.name+(a.companion&&a.mode==='pause'?' · 대화 중':''),a.sx,a.sy-66*zoomFactor);if(a.saying&&Math.floor(clock/3)%2===(hashPhase(a.id)%2))label(g,a.saying,a.sx,a.sy-66*zoomFactor-21);}}else if(a.type==='citizen'){civilianSprite(g,a.sx,a.sy,a,clock);}else{const sizes=[23,8,18,14,18,20,22,7],sw=sizes[a.sprite]*zoom;shadow(g,a.sx,a.sy,sw*.32,4);sprite(g,'props',a.sprite,a.sx,a.sy,sw);}});
   const o=visible[i];if(!o)continue;const [x,y]=P(o.cx,o.baseY);poly(g,o.screen.map(v=>P(v[0]+1.4,v[1]+1.5)),'#6157442c');
   const [px,py]=playerPlane,behind=px>=o.cx-o.width/2-3&&px<=o.cx+o.width/2+3&&py<frontDepth(o,px)-.1&&py>=o.baseY-o.height&&py-pH/zoom<o.baseY;
   g.save();if(behind)g.globalAlpha=.42;sprite(g,o.set,o.i,x,y,o.width*zoom,o.height*zoom);g.restore();
