@@ -2,13 +2,44 @@
 // Backgrounds are project Drive CGs plus newly generated game scenes.
 const street='BG014_city_street.webp';
 export const VENUE_BACKGROUNDS=Object.freeze({
- home:'BG_home_living.webp',ccHome:'BG_home_living.webp',inesHome:'BG_home_living.webp',davidHome:'BG_home_dining.webp',
+ home:'BG_HIO_LIVING.webp',ccHome:'BG_home_living.webp',inesHome:'BG_INES_LIVING.webp',davidHome:'BG_DAVID_LIVING.webp',
  dojo:'BG_dojo.webp',school:'BG_school_classroom.webp',cafe:'BG001_cafe.webp',market:'BG_market.webp',
  park:'BG005_park.webp',alameda:'BG005_park.webp',beach:'BG006_beach.webp',santaBeach:'BG006_beach.webp',
  victoriaBeach:'BG006_beach.webp',cortadura:'BG006_beach.webp',training:'BG015_football_training_ground.webp',
  stadium:'BG020_stadium_stands.webp',cathedral:'BG_cathedral.webp',plaza:'BG_plaza.webp',gate:'BG_gate.webp',port:'BG_port.webp',sanAntonio:'BG_san_antonio.webp',flower:'BG_flower.webp'
 });
-export function dialogueBackground(channel,venue){return channel==='phone'?null:channel==='street'?street:VENUE_BACKGROUNDS[venue]||street;}
+// A subscene changes presentation, not the engine venue, NPC availability or rewards.
+const scene=(id,label,file)=>Object.freeze({id,label,file});
+const clubRooms=Object.freeze([scene('manager','감독실','BG_CLUB_MANAGER.webp'),scene('coach','코치실','BG_CLUB_COACH.webp'),scene('lounge','선수 휴게실','BG_CLUB_LOUNGE.webp'),scene('locker','라커룸','BG_CLUB_LOCKER.webp')]);
+const SCENES=Object.freeze({
+ home:Object.freeze([scene('living','거실',VENUE_BACKGROUNDS.home),scene('kitchen','주방 · 식당','BG_HIO_KITCHEN.webp'),scene('bedroom','도현의 방','BG_HIO_BEDROOM.webp')]),
+ davidHome:Object.freeze([scene('living','거실',VENUE_BACKGROUNDS.davidHome)]),
+ inesHome:Object.freeze([scene('living','거실',VENUE_BACKGROUNDS.inesHome)]),
+ school:Object.freeze([scene('classroom','교실',VENUE_BACKGROUNDS.school),scene('hallway','복도','BG_SCHOOL_HALLWAY.webp'),scene('yard','운동장','BG_SCHOOL_YARD.webp'),scene('gate','정문','BG_SCHOOL_GATE.webp')]),
+ training:Object.freeze([scene('field','연습장',VENUE_BACKGROUNDS.training),...clubRooms]),
+ stadium:Object.freeze([scene('stands','경기장',VENUE_BACKGROUNDS.stadium),...clubRooms])
+});
+export const TRANSIT_SCENES=Object.freeze([
+ scene('bus','버스정류장','BG_BUS_STOP.webp'),scene('train','카디스 기차역','BG_TRAIN_STATION.webp'),scene('airport','지역공항','BG_AIRPORT.webp')
+]);
+export function venueScenes(venue){return SCENES[venue]|| (Object.hasOwn(VENUE_BACKGROUNDS,venue)?[scene('default','',VENUE_BACKGROUNDS[venue])]:[]);}
+export function resolveVenueScene(venue,selected,context={}){
+ const scenes=venueScenes(venue);if(!scenes.length)return null;
+ const requested=scenes.find(x=>x.id===selected);if(requested)return requested;
+ const activity=String(context.activity||''),npc=context.npc;
+ let preferred;
+ if(venue==='home'&&/식사|점심/.test(activity))preferred='kitchen';
+ else if(venue==='school'&&/점심|자율활동/.test(activity))preferred='hallway';
+ else if(['training','stadium'].includes(venue)){
+  if(/구단 업무/.test(activity))preferred=npc==='guillermo'?'manager':'coach';
+  else if(/훈련 휴식|점심|회복/.test(activity))preferred='lounge';
+  else if(/훈련 정리/.test(activity))preferred='locker';
+ }
+ return scenes.find(x=>x.id===preferred)||scenes[0];
+}
+export function dialogueBackground(channel,venue,selected,context={}){
+ return channel==='phone'?null:channel==='street'?street:resolveVenueScene(venue,selected,context)?.file||street;
+}
 export const isPortrait=()=>globalThis.matchMedia?.('(orientation: portrait)')?.matches===true;
 export function canAdvanceOnTap(event,active,displayed,portrait=false){
  return !!active&&!portrait&&(active.channel!=='phone'||!!active.policy)&&displayed<active.transcript.length

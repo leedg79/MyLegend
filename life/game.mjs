@@ -5,58 +5,82 @@ import {districtAt,DISTRICTS} from './city.mjs?v=30';
 import {findRoute} from './navigation.mjs?v=30';
 import {project,screenDelta} from './projection.mjs?v=30';
 import {displayedExpression} from './face-expression.mjs?v=30';
-import {dialogueBackground,isPortrait,canAdvanceOnTap} from './dialogue-presentation.mjs?v=34';
+import {dialogueBackground,isPortrait,canAdvanceOnTap,venueScenes,resolveVenueScene,TRANSIT_SCENES} from './dialogue-presentation.mjs?v=35';
 const $=id=>document.getElementById(id), world=$('world'),g=world.getContext('2d');
-let s=E.restore(localStorage),active=null, panelType='',destination=null,toastTimer=0,moveTime=0,acc=0,streetClock=0;
+let s=E.restore(localStorage),active=null, panelType='',transitScene='bus',destination=null,toastTimer=0,moveTime=0,acc=0,streetClock=0;
 const keys=new Set();let joy=[0,0],pid=null,route=[],autoWalk=false,dir=0,motionClock=0,motion={};
 function notify(t){$('toast').textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').textContent='',2700);}
 function persist(){if(!E.save(s,localStorage))notify('저장 공간을 사용할 수 없습니다.');}
 function button(t,fn,disabled=false){const b=document.createElement('button');b.textContent=t;b.disabled=disabled;b.onclick=fn;return b;}
 function node(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
+function currentRoom(){return s.presentationRoom?.venue===s.inside?s.presentationRoom.id:null;}
+function roomScene(){return resolveVenueScene(s.inside,currentRoom());}
+const sceneImage=file=>file?'url("'+BG+file+'")':'';
+function syncScene(){
+ const layer=$('venueScene'),room=panelType==='transit'?TRANSIT_SCENES.find(x=>x.id===transitScene):roomScene();
+ layer.hidden=!room;layer.style.backgroundImage=sceneImage(room?.file);
+ $('joystick').hidden=!!s.inside||panelType==='transit';
+}
 function update(){
+ syncScene();
  const near=E.near(s),p=E.place(s.inside)||near.p,people=s.inside?[]:E.nearbyStreet(s,acc);
  $('zoomControls').hidden=!!s.inside;const pending=E.pendingSocial(s).length;$('phoneBtn').textContent='연락처'+(pending?' · '+pending:'');$('date').textContent=E.date(s)+' · '+E.clock(s);
- $('location').replaceChildren(node('strong',s.inside?p.name:districtAt(s.x,s.y).name),node('small',s.inside?p.es:destination?'목적지: '+E.place(destination).name:'Cádiz · '+districtAt(s.x,s.y).es));
+ $('location').replaceChildren(node('strong',s.inside?p.name:districtAt(s.x,s.y).name),node('small',s.inside?(roomScene()?.label||p.es):destination?'목적지: '+E.place(destination).name:'Cádiz · '+districtAt(s.x,s.y).es));
  $('action').textContent=s.inside?'활동 / 대화':people.length?(near.d<14||people.length>1?'주변 상호작용':((Number.isFinite(s.streetGreetings?.[people[0].id])&&s.minute-s.streetGreetings[people[0].id]<=2)?'답하기 · ':'대화 · ')+people[0].n.name):near.d<14?'들어가기 · '+p.name:'가까이 이동';
  $('action').disabled=!s.inside&&!people.length&&near.d>=14&&!busOrigin();
  $('hint').textContent=s.inside?'활동 버튼에서 대화하거나 밖으로 나갈 수 있어요':people.length?'근처 인물과 대화할 수 있습니다':busOrigin()?'버스정류장 · 지도에서 목적지 선택':autoWalk?'목적지로 이동 중 · 조이스틱으로 중단':'조이스틱 / WASD · E 상호작용';
 }
-function panel(title,type){autoWalk=false;panelType=type;keys.clear();joy=[0,0];$('stick').style.transform='';const el=$('panel');el.hidden=false;const head=node('div',undefined,'panelHead');head.append(node('h2',title),button('닫기 ×',closePanel));el.replaceChildren(head);return el;}
+function panel(title,type){autoWalk=false;panelType=type;keys.clear();joy=[0,0];$('stick').style.transform='';const el=$('panel');el.hidden=false;el.dataset.kind=type;syncScene();const head=node('div',undefined,'panelHead');head.append(node('h2',title),button('닫기 ×',closePanel));el.replaceChildren(head);return el;}
 function closePanel(){$('panel').hidden=true;panelType='';update();}
 function enterVenue(id){
  if(!E.enter(s,id)){notify('개인 주거지는 약속 후 방문할 수 있습니다.');return;}
- persist();update();interior();
+ delete s.presentationRoom;persist();update();interior();
 }
 function action(){
  if(active||panelType)return;autoWalk=false;
  if(s.inside){interior();return;}
  const {p,d}=E.near(s),people=E.nearbyStreet(s,acc);
- if(busOrigin()&&!people.length&&d>=14){map();return;}
+ if(busOrigin()&&!people.length&&d>=14){transit('bus');return;}
  if(people.length===1&&d>=14){startTalk(people[0].id,false,true);return;}
  if(people.length){
   const el=panel('주변 상호작용','street'),grid=node('div',undefined,'cards');
   for(const a of people){const t=node('div',undefined,'tile');t.append(node('strong',a.n.name),node('small',a.activity),button(Number.isFinite(s.streetGreetings?.[a.id])&&s.minute-s.streetGreetings[a.id]<=2?'인사에 답하기':'말 걸기',()=>startTalk(a.id,false,true)));grid.append(t);}
   if(E.availableGroup(s,true,acc))grid.append(button('함께 이야기하기',()=>startGroup(true)));
+  if(busOrigin())grid.append(button('버스정류장',()=>transit('bus')));
   if(d<14){const t=node('div',undefined,'tile');t.append(node('strong',p.name),button('들어가기',()=>enterVenue(p.id)));grid.append(t);}
   el.append(grid);return;
  }
  if(d<14)enterVenue(p.id);
 }
-function interior(){const p=E.place(s.inside);if(!p)return;const el=panel(p.name,'interior'),grid=node('div',undefined,'cards');const present=NPCS.filter(n=>E.npcLocation(s,n.id)===p.id);for(const n of present){const t=node('div',undefined,'tile');t.append(node('strong',n.name),node('small',E.npcStatus(s,n.id).role+' · '+E.npcStatus(s,n.id).activity),button('말 걸기',()=>startTalk(n.id)));grid.append(t);}if(E.availableGroup(s))grid.append(button('함께 이야기하기',()=>startGroup(false)));if(!present.length)grid.append(node('div','현재 만날 수 있는 사람이 없습니다.','tile'));const t=node('div',undefined,'tile');if(p.id==='training'||p.id==='dojo')t.append(button('기본 훈련 · 1시간',()=>{s.training++;E.advance(s,60);persist();update();notify('기본 훈련 완료');interior();}));if(p.id==='home')t.append(button('다음 날 아침까지 쉬기',()=>{E.advance(s,1440-(s.minute%1440)+480);persist();update();interior();}));t.append(button('30분 기다리기',()=>{E.advance(s,30);persist();update();interior();}),button('밖으로 나가기',()=>{E.exit(s);persist();closePanel();}));grid.append(t);el.append(grid);}
+function interior(){const p=E.place(s.inside);if(!p)return;const el=panel(p.name,'interior'),grid=node('div',undefined,'cards');
+ const scenes=venueScenes(p.id);
+ if(scenes.length>1){const rooms=node('div',undefined,'roomChoices');rooms.append(node('small','대화 공간'));
+ for(const room of scenes){const b=button(room.label,()=>{s.presentationRoom={venue:p.id,id:room.id};persist();update();interior();});b.dataset.selected=String(roomScene()?.id===room.id);b.setAttribute?.('aria-pressed',b.dataset.selected);rooms.append(b);}
+ el.append(rooms);}
+ const present=NPCS.filter(n=>E.npcLocation(s,n.id)===p.id);for(const n of present){const t=node('div',undefined,'tile');t.append(node('strong',n.name),node('small',E.npcStatus(s,n.id).role+' · '+E.npcStatus(s,n.id).activity),button('말 걸기',()=>startTalk(n.id)));grid.append(t);}if(E.availableGroup(s))grid.append(button('함께 이야기하기',()=>startGroup(false)));if(!present.length)grid.append(node('div','현재 만날 수 있는 사람이 없습니다.','tile'));const t=node('div',undefined,'tile');if(p.id==='training'||p.id==='dojo')t.append(button('기본 훈련 · 1시간',()=>{s.training++;E.advance(s,60);persist();update();notify('기본 훈련 완료');interior();}));if(p.id==='home')t.append(button('다음 날 아침까지 쉬기',()=>{E.advance(s,1440-(s.minute%1440)+480);persist();update();interior();}));t.append(button('30분 기다리기',()=>{E.advance(s,30);persist();update();interior();}),button('밖으로 나가기',()=>{E.exit(s);delete s.presentationRoom;persist();closePanel();}));grid.append(t);el.append(grid);}
 function setDestination(id){const p=E.place(id);if(!p)return;destination=id;const start=s.inside?E.place(s.inside).door:[s.x,s.y];route=findRoute(start,p.door);autoWalk=false;}
-function startRoute(){if(!destination)return;if(s.inside)E.exit(s);setDestination(destination);if(!route.length){notify('이동 가능한 경로를 찾지 못했습니다.');return;}autoWalk=true;closePanel();persist();}
+function startRoute(){if(!destination)return;if(s.inside){E.exit(s);delete s.presentationRoom;}setDestination(destination);if(!route.length){notify('이동 가능한 경로를 찾지 못했습니다.');return;}autoWalk=true;closePanel();persist();}
 // Stops share existing verified venue entrances; no private-home teleport.
 const BUS_STOPS=['school','market','park','beach','training','stadium','victoriaBeach','plaza','gate'];
 function busOrigin(){return !s.inside&&BUS_STOPS.map(id=>E.place(id)).find(p=>p&&E.dist([s.x,s.y],p.door)<18);}
 function busTravel(id){const from=busOrigin(),to=E.place(id);if(!from||!to||!BUS_STOPS.includes(id)||id===from.id||!E.walkable(...to.door))return false;
  const minutes=Math.max(5,Math.ceil(E.dist(from.door,to.door)/25));if(!E.advance(s,minutes))return false;
  [s.x,s.y]=to.door;destination=null;route=[];autoWalk=false;persist();closePanel();notify('버스 이동 · '+minutes+'분');return true;}
+function transit(id='bus'){
+ transitScene=TRANSIT_SCENES.some(x=>x.id===id)?id:'bus';
+ const selected=TRANSIT_SCENES.find(x=>x.id===transitScene),el=panel(selected.label,'transit'),tabs=node('div',undefined,'roomChoices');
+ for(const t of TRANSIT_SCENES){const b=button(t.label,()=>transit(t.id));b.dataset.selected=String(t.id===transitScene);b.setAttribute?.('aria-pressed',b.dataset.selected);tabs.append(b);}el.append(tabs);
+ const tile=node('div',undefined,'tile');
+ if(transitScene==='bus'){const from=busOrigin();tile.append(node('strong',from?from.name+' 정류장':'시내 버스'),node('small',from?'지도에서 다른 정류장으로 이동할 수 있습니다.':'버스 이동은 정류장 근처에서 가능합니다.'),button('카디스 지도',map));}
+ else tile.append(node('strong','교통시설 미리보기'),node('small','도시 간 이동은 향후 확장됩니다. 지금은 이동할 수 없습니다.'),button('카디스 지도',map));
+ el.append(tile);
+}
 function map(){
  const el=panel('카디스 지도 · 2018','map'),layout=node('div',undefined,'mapLayout'),c=node('canvas');c.id='mapCanvas';layout.append(c);
  const side=node('div',undefined,'mapSide'),selected=node('div',undefined,'mapSelected'),list=node('div',undefined,'mapList');
  function refresh(){selected.replaceChildren();if(destination){const p=E.place(destination);const pts=[[s.x,s.y],...route],length=pts.slice(1).reduce((sum,q,i)=>sum+E.dist(pts[i],q),0);selected.append(node('strong',p.name),node('small',p.es+(p.fictional?' · 창작 장소':'')+' · '+(route.length?Math.ceil(length/46)+'초 내외':'경로 없음')),button('길 따라 이동',startRoute,route.length===0),...(busOrigin()&&BUS_STOPS.includes(p.id)&&busOrigin().id!==p.id?[button('버스 이동',()=>busTravel(p.id))]:[]),button('직접 이동',()=>{closePanel();notify('목적지: '+p.name);}),button('경로 해제',()=>{destination=null;autoWalk=false;route=[];refresh();}));}else{selected.append(node('strong','목적지 선택'),node('small','지도 핀이나 장소 목록에서 선택'));}for(const btn of list.querySelectorAll('button'))btn.classList.toggle('selected',btn.dataset.place===destination);drawMap(c,s,route,destination);}
  for(const district of DISTRICTS){const items=PLACES.filter(p=>districtAt(...p.door).id===district.id);if(!items.length)continue;list.append(node('div',district.name,'districtTitle'));for(const p of items){const btn=button(p.name,()=>{setDestination(p.id);refresh();});btn.dataset.place=p.id;list.append(btn);}}
- side.append(selected,list,node('small','실제 지형을 참고한 축약 도시 · 주거지·학교·도심 연습장은 창작 위치','mapNote'));layout.append(side);el.append(layout);
+ side.append(selected,list,button('교통시설',()=>transit('bus')),node('small','실제 지형을 참고한 축약 도시 · 주거지·학교·도심 연습장은 창작 위치','mapNote'));layout.append(side);el.append(layout);
  c.addEventListener('click',e=>{const r=c.getBoundingClientRect(),id=mapHit(e.clientX-r.left,e.clientY-r.top);if(id){setDestination(id);refresh();}});
  if(destination&&!autoWalk)setDestination(destination);requestAnimationFrame(refresh);
 }
@@ -76,9 +100,12 @@ function appointment(id){const el=panel(E.npc(id).name+' · 약속','appointment
 function bubble(who,line,speaker){const b=node('div',undefined,'bubble '+who);b.append(node('small',who==='npc'?E.npc(speaker||active.npc).name:who==='system'?'대화 방침':'도현'),document.createTextNode(line));$('transcript').append(b);$('transcript').scrollTop=$('transcript').scrollHeight;}
 function showDialogue(d){
  active=d;$('dialog').hidden=false;$('dialog').classList.toggle('vn',d.channel!=='phone');
- const venue=s.inside||d.venue;
- const bg=dialogueBackground(d.channel,venue);
- $('dialog').style.backgroundImage=bg?'linear-gradient(90deg,#102b3426,#102b3408), url('+BG+bg+')':'';
+ const venue=d.venue||s.inside;
+ const room=resolveVenueScene(venue,d.presentationScene||(s.inside===venue?currentRoom():null),d.group?{}:{npc:d.npc,activity:E.npcStatus(s,d.npc)?.activity});
+ if(d.channel==='in-person'&&room)d.presentationScene=room.id;
+ const bg=dialogueBackground(d.channel,venue,d.presentationScene);
+ $('dialog').style.backgroundImage=bg?'linear-gradient(90deg,#102b3426,#102b3408), '+sceneImage(bg):'';
+ $('sceneLabel').textContent=d.channel==='phone'?'전화':(E.place(venue)?.name||'카디스 거리')+(d.channel==='in-person'&&room?.label?' · '+room.label:'');
  $('speaker').textContent=E.npc(d.npc).name;$('topic').textContent=d.title;
  renderDialogue();
 }
@@ -140,7 +167,7 @@ function loop(now){
  }
  if(!active&&!panelType){streetClock+=dt;if(!motion.moving)acc+=dt/5;if(acc>=1){E.advance(s,1);acc-=1;update();if(E.day(s)!==savedDay||s.minute-lastSavedMinute>=10){persist();savedDay=E.day(s);lastSavedMinute=s.minute;}}}
  if(!active&&!panelType&&!s.inside&&now-streetChecked>250){streetChecked=now;update();const greeting=E.pollGreeting(s,acc);if(greeting){notify(greeting.text);persist();}}
- g.setTransform(ratio,0,0,ratio,0,0);if(s.inside){drawInterior(g,width,height,s);}else drawWorld(g,width,height,s,motion,route,acc,streetClock);requestAnimationFrame(loop);
+ g.setTransform(ratio,0,0,ratio,0,0);if(s.inside){if($('venueScene').hidden)drawInterior(g,width,height,s);}else if(panelType!=='transit')drawWorld(g,width,height,s,motion,route,acc,streetClock);requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 

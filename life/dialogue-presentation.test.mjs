@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {PLACES} from './city.mjs';
-import {dialogueBackground,VENUE_BACKGROUNDS,mattePortrait,portraitPlacement,canAdvanceOnTap,isPortrait} from './dialogue-presentation.mjs';
+import {dialogueBackground,VENUE_BACKGROUNDS,mattePortrait,portraitPlacement,canAdvanceOnTap,isPortrait,venueScenes,resolveVenueScene,TRANSIT_SCENES} from './dialogue-presentation.mjs';
 test('every current venue resolves to a scene, phone has no scene',()=>{
  for(const p of PLACES){assert(VENUE_BACKGROUNDS[p.id],p.id);const file=dialogueBackground('face',p.id);assert.match(file,/\.webp$/);const bytes=readFileSync(new URL('./assets/backgrounds/'+file,import.meta.url));assert.equal(bytes.toString('ascii',8,12),'WEBP',file);}
  assert.equal(dialogueBackground('street','home'),'BG014_city_street.webp');
@@ -30,4 +30,18 @@ test('tap advances pending line only, never selects choice or advances in portra
  assert(!canAdvanceOnTap({target:{tagName:'BUTTON'}},d,1));assert(!canAdvanceOnTap({target:{closest:()=>({})}},d,1));
  assert(!canAdvanceOnTap(tap,{...d,channel:'phone'},1));assert(canAdvanceOnTap(tap,{...d,channel:'phone',policy:true},1));
  globalThis.matchMedia=()=>({matches:true});assert(isPortrait());delete globalThis.matchMedia;
+});
+
+test('all 15 supplied backgrounds are mapped to valid room or transit scenes',()=>{
+ const supplied=['BG_HIO_LIVING','BG_HIO_KITCHEN','BG_HIO_BEDROOM','BG_DAVID_LIVING','BG_INES_LIVING','BG_SCHOOL_HALLWAY','BG_SCHOOL_YARD','BG_SCHOOL_GATE','BG_CLUB_MANAGER','BG_CLUB_COACH','BG_CLUB_LOUNGE','BG_CLUB_LOCKER','BG_BUS_STOP','BG_TRAIN_STATION','BG_AIRPORT'];
+ const linked=new Set([...PLACES.flatMap(p=>venueScenes(p.id)),...TRANSIT_SCENES].map(x=>x.file));
+ for(const id of supplied){const file=id+'.webp';assert(linked.has(file),file);const b=readFileSync(new URL('./assets/backgrounds/'+file,import.meta.url));assert.equal(b.toString('ascii',8,12),'WEBP');}
+ assert.equal(resolveVenueScene('home','bedroom').file,'BG_HIO_BEDROOM.webp');
+ assert.equal(resolveVenueScene('home','bogus',{activity:'아침 식사'}).file,'BG_HIO_KITCHEN.webp');
+ assert.equal(resolveVenueScene('stadium',null,{npc:'guillermo',activity:'구단 업무'}).id,'manager');
+ assert.equal(resolveVenueScene('training',null,{npc:'coach',activity:'구단 업무'}).id,'coach');
+ assert.equal(resolveVenueScene('training',null,{activity:'훈련 휴식'}).id,'lounge');
+ assert.equal(resolveVenueScene('training',null,{activity:'훈련 정리'}).id,'locker');
+ assert.equal(dialogueBackground('street','home','bedroom'),'BG014_city_street.webp');
+ assert.equal(dialogueBackground('phone','home','bedroom'),null);
 });
