@@ -177,6 +177,7 @@ P.corner={sd0:.09,sdG:.004,sdP:.05,hsd0:.25,hsdG:.03,hsdP:.1,low:.45,high:1.85,m
 P.rtrap={vMin:3,cone:.7,look:10,minAhead:3,minD:1,maxD:3.5,vFull:7,pressD:3.5,wait:.1}; // rtrap: reception on the run: keep the speed and carry on 1-3.5 m ahead in the running direction when nobody is ahead (cone rad, look m); no decision delay (wait s) unless an opponent is within pressD m
 P.run={leadD:5,chase:['press','mark','block','looseRecover','cover','penetrate','support','screen'],lead:7,boost:1.1,look:9,cone:.9}; // run: carrier with no opponent in the cone (rad) ahead within look m: dribbling speed cap x boost (max .95 vmax); carry target treated lead m further away (no braking to the near carry point)
 P.mrange={val:.25,wcm:.8,err:.43}; // mrange: shots beyond 14 m: value x val at 25 m (exp decay; W/CM extra x wcm), kick error x(1+err) at 25 m (accuracy -30%)
+P.gkdef={hand:.02,dv:.5,rf:.5,oo:.15,pos:.35,hole:.5}; // gkdef: keeper attributes drive the save roll — handling lifts the base catch/hold prob, diving shrinks the depth penalty, reflexes shrink the shot-speed penalty, (rushing+gkPositioning)/2 lifts the 1v1 factor, gkPositioning/rushing shrink body-gap holes (all saturating, 75 neutral)
 P.gkprob={p0:.99,pd:.3,ps:.1,v0:14,oo:.75}; // gkprob: a ball inside the keeper's reach is saved with probability p0 - pd*depth^2 - ps*speed factor (depth 0 = on the keeper, 1 = edge of reach), x oo in 1v1
 P.cbcap={margin:5}; // cbcap: when not attacking the back line stays at least margin m behind the most advanced opposing outfield player
 P.safe2={thr:.8,bonus:.012,pen:.03,mid:[10,20],midBonus:.006,l2:[20,30],l2Cost:.02,l3Cost:.06,loftCost:.03,loftMin:22,switchDy:20,thruCost:.05,thruMin:12,pmRoles:['DLP','Regista','BPD','AM','CAM','CM'],thruSure:.9}; // safe2: safe-pass preference (bonus above thr, penalty below), 10-20 m ground passes favoured, 20-30 m and >30 m ground passes costlier, through balls (behind the line) only for playmaker roles
@@ -357,6 +358,7 @@ export const FLAGS={
  rtrap:{on:false,domain:'execution',desc:'running first touch: speed kept, carry on in the running direction (1-3.5 m), decision delay 0.1 s when unpressed (requires trap)'},
  run:{on:false,domain:'execution',desc:'running with the ball: no braking to near carry points, faster dribbling pace when nobody is ahead'},
  mrange:{on:false,domain:'decision',desc:'mid-range shots (14-25 m) are valued less and kicked less accurately (-30% at 25 m)'},
+ gkdef:{on:false,domain:'execution',desc:'keeper attributes (handling, diving, reflexes, rushing, positioning) drive save probability and body-gap holes'},
  gkprob:{on:false,domain:'execution',desc:'keeper save is probabilistic inside the reach envelope (deep = near certain, edge = unlikely), not a wall'},
  cbcap:{on:false,domain:'tactics',desc:'back line never higher than (most advanced opposing outfield player - P.cbcap.margin)'},
  safe2:{on:false,domain:'decision',desc:'safer pass choice: success bonus/penalty, 10-20 m ground passes favoured, 20-30 m (and >30 m) ground passes costlier, through balls only for playmakers'},
