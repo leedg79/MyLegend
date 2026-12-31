@@ -19,11 +19,11 @@ export function canAdvanceOnTap(event,active,displayed,portrait=false){
 // collage border. Remove light neutral pixels connected to the perimeter only;
 // keep enclosed whites (shirts, eyes). Isolate the largest visible component
 // to reject detached collage borders. Native alpha images are left intact.
-export function mattePortrait(pixels,w,h){
+export function mattePortrait(pixels,w,h,{threshold=235}={}){
  const n=w*h,seen=new Uint8Array(n),queue=new Int32Array(n);
  let hasAlpha=false;for(let p=0;p<n;p++)if(pixels[p*4+3]<240){hasAlpha=true;break;}
  let tail=0,head=0;
- const pale=p=>{const i=p*4,r=pixels[i],g=pixels[i+1],b=pixels[i+2];return Math.min(r,g,b)>=235&&Math.max(r,g,b)-Math.min(r,g,b)<=13;};
+ const pale=p=>{const i=p*4,r=pixels[i],g=pixels[i+1],b=pixels[i+2];return Math.min(r,g,b)>=threshold&&Math.max(r,g,b)-Math.min(r,g,b)<=13;};
  function enqueue(p){if(!seen[p]&&pale(p)){seen[p]=1;queue[tail++]=p;}}
  function adjacent(p,fn){const x=p%w,y=Math.floor(p/w);if(x)fn(p-1);if(x+1<w)fn(p+1);if(y)fn(p-w);if(y+1<h)fn(p+w);}
  if(!hasAlpha){
@@ -47,6 +47,16 @@ export function mattePortrait(pixels,w,h){
    const dense=Math.max(2,Math.ceil(h*.025));let lo=0,hi=w-1;
    while(lo<hi&&cols[lo]<dense)lo++;while(hi>lo&&cols[hi]<dense)hi--;
    if(hi-lo>w*.1)for(const p of best)if(p%w<lo-2||p%w>hi+2)pixels[p*4+3]=0;
+  }
+  // Suppress bright fringe left by white-backed JPEG/WebP antialiasing.
+  // Evaluate against a snapshot so only the first two silhouette pixels change.
+  for(let p=0;p<n;p++)seen[p]=pixels[p*4+3]>0?1:0;
+  for(let p=0;p<n;p++){
+   if(!seen[p])continue;const i=p*4,r=pixels[i],g=pixels[i+1],b=pixels[i+2],light=Math.min(r,g,b);
+   if(light<185||Math.max(r,g,b)-light>20)continue;
+   let edge=0;adjacent(p,q=>{if(!seen[q])edge=1;});
+   if(!edge)adjacent(p,q=>{adjacent(q,j=>{if(!seen[j])edge=2;});});
+   if(edge){const strength=edge===1?1:.55;pixels[i+3]=Math.round(255*(1-strength*Math.min(1,(light-185)/50)));}
   }
  }
  let left=w,top=h,right=-1,bottom=-1;

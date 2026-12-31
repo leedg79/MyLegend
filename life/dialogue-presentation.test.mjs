@@ -14,6 +14,10 @@ test('perimeter matte is transparent, enclosed white clothing stays opaque',()=>
  for(let y=8;y<14;y++)for(let x=7;x<13;x++){const p=(y*w+x)*4;a[p]=a[p+1]=a[p+2]=255;}
  assert.deepEqual(mattePortrait(a,w,h),[5,4,10,14]);
  assert.equal(a[3],0);assert.equal(a[(10*w+10)*4+3],255);
+ // A very light gi sleeve is not background; the father neutral cell uses a stricter matte.
+ const sleeve=new Uint8ClampedArray(w*h*4).fill(255);for(let y=4;y<18;y++)for(let x=5;x<15;x++){const p=(y*w+x)*4;sleeve[p]=sleeve[p+1]=sleeve[p+2]=60;}
+ for(let x=10;x<15;x++){const p=(10*w+x)*4;sleeve[p]=sleeve[p+1]=sleeve[p+2]=240;}
+ mattePortrait(sleeve,w,h,{threshold:245});assert.equal(sleeve[(10*w+11)*4+3],255);
  const native=new Uint8ClampedArray(16);native.set([255,255,255,255],4);
  assert.deepEqual(mattePortrait(native,2,2),[1,0,1,1]);assert.equal(native[7],255);
 });

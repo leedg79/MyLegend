@@ -7,13 +7,13 @@ import {LANDMARKS} from './landmarks.mjs?v=30';
 import {AXIS,project as proj,geometry,frontDepth} from './projection.mjs?v=30';
 import {toGeo} from './geo.mjs?v=30';
 import {FACE_ATLASES,faceRect} from './face-expression.mjs?v=30';
-import {mattePortrait,portraitPlacement} from './dialogue-presentation.mjs?v=33';
+import {mattePortrait,portraitPlacement} from './dialogue-presentation.mjs?v=34';
 const cutoutCache=new Map();
 function portraitCutout(im,face){
  const key=face.file+':'+face.rect.join(',');if(cutoutCache.has(key))return cutoutCache.get(key);
  const c=document.createElement('canvas');c.width=face.rect[2];c.height=face.rect[3];const g=c.getContext('2d',{willReadFrequently:true});
  g.drawImage(im,...face.rect,0,0,c.width,c.height);const data=g.getImageData(0,0,c.width,c.height);if(!data?.data)return null;
- const bounds=mattePortrait(data.data,c.width,c.height);g.putImageData(data,0,0);const result=bounds?{c,bounds}:null;cutoutCache.set(key,result);return result;
+ const bounds=mattePortrait(data.data,c.width,c.height,{threshold:face.file.endsWith('/father.webp')&&face.rect[0]===0&&face.rect[1]===0?245:235});g.putImageData(data,0,0);const result=bounds?{c,bounds}:null;cutoutCache.set(key,result);return result;
 }
 const ATLAS={...Object.fromEntries(Object.entries(BASE).map(([k,a])=>[k,{...a,file:'art-test/'+a.file}])),landmarks:LANDMARKS};
 const images={};for(const [key,a] of Object.entries(ATLAS)){if(key==='people'||key==='walk'||key==='buildings'||key==='props'||key==='rooms'||key==='landmarks'){const img=new Image();img.src=a.file;images[key]=img;}}

@@ -1,11 +1,11 @@
 import {VERSION,PLACES,NPCS,BG} from './data.mjs?v=30';
 import * as E from './engine.mjs?v=32';
-import {drawWorld,drawInterior,drawMap,portrait,ready,mapHit,adjustZoom} from './render.mjs?v=33';
+import {drawWorld,drawInterior,drawMap,portrait,ready,mapHit,adjustZoom} from './render.mjs?v=34';
 import {districtAt,DISTRICTS} from './city.mjs?v=30';
 import {findRoute} from './navigation.mjs?v=30';
 import {project,screenDelta} from './projection.mjs?v=30';
 import {displayedExpression} from './face-expression.mjs?v=30';
-import {dialogueBackground,isPortrait,canAdvanceOnTap} from './dialogue-presentation.mjs?v=33';
+import {dialogueBackground,isPortrait,canAdvanceOnTap} from './dialogue-presentation.mjs?v=34';
 const $=id=>document.getElementById(id), world=$('world'),g=world.getContext('2d');
 let s=E.restore(localStorage),active=null, panelType='',destination=null,toastTimer=0,moveTime=0,acc=0,streetClock=0;
 const keys=new Set();let joy=[0,0],pid=null,route=[],autoWalk=false,dir=0,motionClock=0,motion={};
