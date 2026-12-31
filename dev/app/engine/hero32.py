@@ -59,8 +59,17 @@ def threshold(v):
     return 45. + 1.1 * v
 
 
+# 주인공 나이별 성장 상한(스킬로 더해지는 능력치는 제외한 기본 능력치 기준). 25세 이상은 100.
+AGE_CAP = {16: 85, 17: 88, 18: 91, 19: 93, 20: 95, 21: 96, 22: 97, 23: 98, 24: 99}
+
+
+def age_cap(age):
+    return AGE_CAP.get(int(age), 100 if int(age) >= 25 else 85)
+
+
 def override(c, g, potential, talent, minutes_list, tier_level):
     """growth_core 결과 g를 32능력치 성장으로 바꿔 돌려준다. g['earned']는 20능력치별 이번 주 AXP."""
+    potential = min(float(potential), float(age_cap(c.age)))
     st = state(c)
     a, axp = st['attrs'], st['axp']
     old20 = to20(a)
