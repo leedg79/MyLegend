@@ -15,10 +15,15 @@ export function eligibleLucia(t,ctx){
  if(t.relations.length&&!t.relations.includes(ctx.relation))return false;
  if(t.stages.length&&!t.stages.includes(ctx.stage))return false;
  if(ctx.seen?.includes(t.id))return false;
+ if(!Number.isFinite(ctx.age)||ctx.age<(t.minAge??0))return false;
  // Explicit authorization by the context resolver is required even for ordinary scenes.
  if(!ctx.allowedTopics?.includes(t.id))return false;
  if(t.fact!=null&&(typeof t.fact!=='string'||!ctx.facts?.includes(t.fact)))return false;
- if(t.event!=null&&(typeof t.event!=='string'||!ctx.events?.includes(t.event)))return false;
+ if(t.event!=null){
+  // Object triggers require explicit upstream validation of the complete predicate.
+  if(typeof t.event==='string'){if(!ctx.events?.includes(t.event))return false;}
+  else if(!ctx.verifiedEventTopics?.includes(t.id))return false;
+ }
  return true;
 }
 export function authoredNode(t,id){
