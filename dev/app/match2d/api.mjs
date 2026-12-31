@@ -7,8 +7,8 @@ import { player } from './engine/engine.mjs';
 import { lineup } from './engine/tactics.mjs';
 import { applyAttrs } from './engine/core/attr.mjs';
 import { setTactic } from './engine/core/settings.mjs';
-import { ROLES, roleFor } from './roles.mjs?v=m2d69';
-import { pickRoles } from './roles-ai.mjs?v=m2d69';
+import { ROLES, roleFor } from './roles.mjs?v=m2d70';
+import { pickRoles } from './roles-ai.mjs?v=m2d70';
 import { physique43 } from './engine/match/match43.mjs';
 import { AICoach } from './coach.mjs';
 import { choosePreset, PRESETS } from './presets.mjs';
@@ -24,6 +24,13 @@ export const FORM_SLOTS = {
   '433': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'DM', 'LCM', 'RCM', 'LW', 'ST', 'RW'],
   '4231': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'LDM', 'RDM', 'LW', 'AM', 'RW', 'ST'],
   '442': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'LM', 'LCM', 'RCM', 'RM', 'LST', 'RST'],
+  '352': ['GK', 'LCB', 'CB', 'RCB', 'LWB', 'LCM', 'DM', 'RCM', 'RWB', 'LST', 'RST'],
+  '532': ['GK', 'LWB', 'LCB', 'CB', 'RCB', 'RWB', 'LCM', 'DM', 'RCM', 'LST', 'RST'],
+  '442d': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'DM', 'LCM', 'RCM', 'AM', 'LST', 'RST'],
+  '4411': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'LM', 'LCM', 'RCM', 'RM', 'AM', 'ST'],
+  '433d': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'LDM', 'RDM', 'CM', 'LW', 'ST', 'RW'],
+  '4231d': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'LDM', 'RDM', 'LW', 'AM', 'RW', 'ST'],
+  '424': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'LCM', 'RCM', 'LW', 'LST', 'RST', 'RW'],
 };
 
 // 지침(1~5, 3 = 역할 기본) → 엔진의 개인 성향(traits, -1..+1 가산)
@@ -117,7 +124,7 @@ export class Match2D {
         const hy = t ? 68 - z.home.y : z.home.y;
         return { engineRole: z.role, side: Math.abs(hy - 34) < 5 ? 'C' : hy < 34 ? 'L' : 'R', foot: z.person?.foot ?? 'right', attrs: z.person?.attrs, fixedId: z.person?.hero || z.person?.role ? z.roleId : null };
       });
-      const ids = pickRoles(slots, 4, this.preset[t]?.rolePrefs);
+      const ids = pickRoles(slots, ['352', '532'].includes(this.cfg.teams[t].formation) ? 3 : 4, this.preset[t]?.rolePrefs);
       zs.forEach((z, i) => { if (!slots[i].fixedId && z.role !== 'GK') this._applyRole(z, ids[i]); });
     }
   }

@@ -1,8 +1,8 @@
 /* 주인공 출전 경기 2D 화면: 워커가 계산한 프레임을 재생한다. window.legendMatch2D(payload) → 결과 data */
 (() => {
  const BASE = 3.35;               // 1배속 = 실제 1초에 경기 3.35초(90분 ≈ 27분), 2배속 6.7초, 4배속 13.4초
- const POS = { '433': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'DM', 'LCM', 'RCM', 'LW', 'ST', 'RW'], '4231': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'LDM', 'RDM', 'LW', 'AM', 'RW', 'ST'], '442': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'LM', 'LCM', 'RCM', 'RM', 'LST', 'RST'] };
- const POS2 = { LCB: 'CB', RCB: 'CB', LDM: 'DM', RDM: 'DM', LCM: 'CM', RCM: 'CM', LST: 'ST', RST: 'ST' };
+ const POS = { '433': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'DM', 'LCM', 'RCM', 'LW', 'ST', 'RW'], '4231': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'LDM', 'RDM', 'LW', 'AM', 'RW', 'ST'], '442': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'LM', 'LCM', 'RCM', 'RM', 'LST', 'RST'], '352': ['GK', 'LCB', 'CB', 'RCB', 'LWB', 'LCM', 'DM', 'RCM', 'RWB', 'LST', 'RST'], '532': ['GK', 'LWB', 'LCB', 'CB', 'RCB', 'RWB', 'LCM', 'DM', 'RCM', 'LST', 'RST'], '442d': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'DM', 'LCM', 'RCM', 'AM', 'LST', 'RST'], '4411': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'LM', 'LCM', 'RCM', 'RM', 'AM', 'ST'], '433d': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'LDM', 'RDM', 'CM', 'LW', 'ST', 'RW'], '4231d': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'LDM', 'RDM', 'LW', 'AM', 'RW', 'ST'], '424': ['GK', 'LB', 'LCB', 'RCB', 'RB', 'LCM', 'RCM', 'LW', 'LST', 'RST', 'RW'] };
+ const POS2 = { LCB: 'CB', RCB: 'CB', LDM: 'DM', RDM: 'DM', LCM: 'CM', RCM: 'CM', LST: 'ST', RST: 'ST', LWB: 'WB', RWB: 'WB' };
  const KITS = [['#f2d02e', '#2a5bd7'], ['#d93a3a', '#ffffff'], ['#2a5bd7', '#ffffff'], ['#ffffff', '#1f3a8a'], ['#2e9e59', '#ffffff'], ['#7b4fb8', '#ffffff'], ['#f08a24', '#222222'], ['#16a5b8', '#ffffff'], ['#2b2b2b', '#d93a3a'], ['#ec6fa5', '#ffffff']];
  const FR = 52, NP = 22;
  const MODES = [['text', '중계만'], ['vimp', '매우 중요'], ['main', '주요'], ['all', '전체']];
@@ -13,7 +13,7 @@
  const fmt = m => Math.floor(m) + '′';
 
  window.legendMatch2D = payload => new Promise((resolve, reject) => {
-  const worker = new Worker('app/match2d/worker.mjs?v=m2d69', { type: 'module' });
+  const worker = new Worker('app/match2d/worker.mjs?v=m2d70', { type: 'module' });
   const S = {
    frames: [], t0: null, playT: 0, speed: 1, mode: 'all', paused: true, ended: false, summary: null,
    people: [], ev: [], log: [], snaps: [], emitted: 0, h2t: null, instr: { attack: 3, width: 2, shot: 3, dribble: 3, press: 3 }, heroRoles: [], heroRole: null,
@@ -71,7 +71,7 @@
   renderSides();
   function i2code(s, slot) {
    const f = payload.formation;
-   const a = { 433: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'CM', 'CM', 'LW', 'ST', 'RW'], 4231: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'LW', 'AM', 'RW', 'ST'], 442: ['GK', 'LB', 'CB', 'CB', 'RB', 'LM', 'CM', 'CM', 'RM', 'ST', 'ST'] }[f] ?? [];
+   const a = { 433: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'CM', 'CM', 'LW', 'ST', 'RW'], 4231: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'LW', 'AM', 'RW', 'ST'], 442: ['GK', 'LB', 'CB', 'CB', 'RB', 'LM', 'CM', 'CM', 'RM', 'ST', 'ST'], 352: ['GK', 'CB', 'CB', 'CB', 'LWB', 'CM', 'DM', 'CM', 'RWB', 'ST', 'ST'], 532: ['GK', 'LWB', 'CB', 'CB', 'CB', 'RWB', 'CM', 'DM', 'CM', 'ST', 'ST'], '442d': ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'CM', 'CM', 'AM', 'ST', 'ST'], 4411: ['GK', 'LB', 'CB', 'CB', 'RB', 'LM', 'CM', 'CM', 'RM', 'AM', 'ST'], '433d': ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'CM', 'LW', 'ST', 'RW'], '4231d': ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'LW', 'AM', 'RW', 'ST'], 424: ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CM', 'LW', 'ST', 'ST', 'RW'] }[f] ?? [];
    return a[slot] ?? '';
   }
   // 유니폼 색: 데이터에 kit({shirt, shorts})가 있으면 사용, 없으면 구단명으로 정한 기본 조합

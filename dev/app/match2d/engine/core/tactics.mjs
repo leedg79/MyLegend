@@ -5,8 +5,17 @@ export const defaults = {
 const layouts = {
   '433': [['GK'],['FB','CB','CB','FB'],['DLP','CM','CM'],['W','ST','W']],
   '442': [['GK'],['FB','CB','CB','FB'],['W','CM','CM','W'],['ST','ST']],
-  '4231': [['GK'],['FB','CB','CB','FB'],['DLP','DM'],['W','AM','W'],['ST']]
+  '4231': [['GK'],['FB','CB','CB','FB'],['DLP','DM'],['W','AM','W'],['ST']],
+  '352': [['GK'],['CB','CB','CB'],['FB','CM','DLP','CM','FB'],['ST','ST']],              // 윙백 2 + 중앙 MF 3
+  '532': [['GK'],['FB','CB','CB','CB','FB'],['CM','DLP','CM'],['ST','ST']],               // 5백(윙백이 수비 라인에 섬)
+  '442d': [['GK'],['FB','CB','CB','FB'],['DM'],['CM','CM'],['AM'],['ST','ST']],           // 4-4-2 다이아몬드(DM · CM 2 · AM)
+  '4411': [['GK'],['FB','CB','CB','FB'],['W','CM','CM','W'],['AM'],['ST']],               // 4-4-1-1(AM 이 세컨드 스트라이커)
+  '433d': [['GK'],['FB','CB','CB','FB'],['DM','DM','CM'],['W','ST','W']],                 // 4-3-3 투 볼란치(정삼각형: 수비 강화) — 기본 '433' 은 원 볼란치(역삼각형: 점유·공격)
+  '4231d': [['GK'],['FB','CB','CB','FB'],['DM','DM'],['W','AM','W'],['ST']],              // 4-2-3-1 더블 피벗(수비형 MF 둘, 윙어는 옆)
+  '424': [['GK'],['FB','CB','CB','FB'],['CM','CM'],['W','ST','ST','W']]                   // 4-2-4(중앙 MF 둘, 윙어를 위로 올림)
 };
+// 한 줄에 4~5명이 서는 줄의 가로(y) 위치
+const ROWY = { '352:2': [6,20,34,48,62], '532:1': [6,20,34,48,62], '4411:2': [9,26,42,59], '442:2': [9,26,42,59], '442d:3': [22,46], '424:3': [8,26,42,60] };
 // 4-4-2 role instructions (individual traits, scale -1..+1 added on top of the position base): target-man ST (stays forward, holds the line, fewer risks/dribbles), shadow ST (drops, riskier passes, dribbles),
 // classic wingers on the wide midfield spots (dribble, cross, hug the side line, defend at medium+ level); everything else = the 4-3-3 position defaults
 const ROLES442=(role,i,row)=>{
@@ -21,13 +30,16 @@ export function lineup(team, formation, make) {
   rows.forEach((roles,row) => roles.forEach((role,i) => {
     let y = 34 + (i-(roles.length-1)/2) * (roles.length===2?16:17);
     let x = row===0?4:19+(row-1)*44/(rows.length-2);
-    if(formation==='442' && row===2) y=[9,26,42,59][i];
+    if(ROWY[formation+':'+row]) y=ROWY[formation+':'+row][i];
+    if(formation==='352' && row===2 && (role==='FB')) x+=6;   // 윙백은 중앙 MF 보다 조금 앞
+    if(formation==='433d' && row===2){y=[22,46,34][i];x+=i<2?-6:7;}
     if(formation==='433' && row===2) {
       y=[34,18,50][i];
       if(role==='DLP') x-=8;
     }
     const pl=make(team+'-'+result.length,team,team?105-x:x,y,role);
     if(formation==='442') Object.assign(pl,ROLES442(role,i,row));
+    else if(formation==='4411' && role==='W') Object.assign(pl,ROLES442(role,i,row));
     result.push(pl);
   }));
   return result;
