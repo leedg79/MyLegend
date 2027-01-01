@@ -83,7 +83,7 @@ export class Match48 extends Match47{
   if(this.owner||this.restart)return;
   const i=this.intent,b=this.ball,last=this.p.find(p=>p.id===b.last);if(!last)return;
   const off=this.offside;
-  const eligible=this.p.filter(p=>!p.air&&!p.slideState&&this.t>=(p.recoverUntil??0)&&!(p===last&&this.t-(this.kickedAt??0)<.25)&&!(F.offr&&off&&off.team===p.team&&off.ids.has(p.id)));
+  const eligible=this.p.filter(p=>!p.air&&!p.slideState&&this.t>=(p.recoverUntil??0)&&!(p.sw41?.on&&p.sw41.k===this.kickedAt)&&!(p===last&&this.t-(this.kickedAt??0)<.25)&&!(F.offr&&off&&off.team===p.team&&off.ids.has(p.id)));
   const rows=eligible.map(p=>({p,q:this.intercept(p,.45,this.observe(p))})).filter(({p,q})=>q.margin===undefined&&q.t<5&&(p.role!=='GK'||((p.team?105-q.x:q.x)<=16.5&&Math.abs(q.y-34)<=20.16)));
   for(const side of [0,1]){
    const a=rows.filter(z=>z.p.team===side).sort((u,v)=>u.q.t-v.q.t);if(!a.length)continue;
@@ -154,6 +154,7 @@ export class Match48 extends Match47{
   for(const g of this.p.filter(p=>p.role==='GK')){
    const D=g.team,last=this.p.find(e=>e.id===b.last);if(last&&last.team===D&&b.deliberate)continue;
    if(g.air||this.t<(g.recoverUntil??0))continue;
+   if(g.sw41?.on&&g.sw41.k===this.kickedAt)continue;
    if(sp<P.gk3.minSpeed&&(b.z??0)<1)continue;
    let best=null,contested=false;const opp=this.f48?.gk6?this.p.filter(e=>e.team!==D&&e.role!=='GK'):[];
    for(let t=.1;t<=P.gk3.horizon;t+=.1){const s=trajectory(b,t);if(!s)break;const u=local(s,D);if(u.x<-1||s.y<-1||s.y>69)break;if(u.x>P.gk3.depth||Math.abs(u.y-34)>P.gk3.half)continue;if((s.z??0)>P.gk3.maxZ)continue;

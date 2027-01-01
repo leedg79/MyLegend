@@ -3,7 +3,7 @@
 import {P} from '../config.mjs';
 import {sOf} from '../core/settings.mjs';
 import {clamp,d,local,point,eta,predict} from '../core/common35.mjs';
-import {ROLES} from '../../roles.mjs?v=m2d73';
+import {ROLES} from '../../roles.mjs?v=m2d74';
 const BUSY=['receive','looseRecover','restart','claim','turn','press','cover'];
 const free=p=>!p.air&&!p.slideState&&!BUSY.includes(p.target?.task)&&p.role!=='GK';
 const setL=(p,T,lx,ly,task,cap)=>{const q=local({x:lx,y:ly},T);p.target={x:clamp(q.x,.5,104.5),y:clamp(q.y,.5,67.5),task,speedCap:cap};};
