@@ -17,7 +17,7 @@ export const speedRule=dist=>clamp(P.tactics.speedRule.base+P.tactics.speedRule.
 const behindBall=(p,o,side)=>o&&local(p,side).x>local(o,side).x+3;
 export function backLine(m,side){const bk=m.p.filter(p=>p.team===side&&['CB','FB'].includes(p.role));return bk.length?bk.reduce((s,p)=>s+local(p,side).x,0)/bk.length:30;}
 // gksweep: the keeper steps up with the back line (about k*(line-base) m, to max m) while the ball is still far from goal, to sweep balls played in behind
-export function keeperSpot(src,side,line=null){const u=local(src,side);let adv=clamp(3+u.x*.065,3,9);if(line!=null){const S=P.gksweep;adv=Math.max(adv,clamp(S.k*(line-S.base),0,S.max)*clamp((u.x-S.ballFrom)/S.ballRange,0,1));}const y=34+(u.y-34)*adv/Math.max(u.x,adv);return point(adv,clamp(y,30.3,37.7),side);}
+export function keeperSpot(src,side,line=null){const u=local(src,side);let adv=clamp(3+u.x*.065,3,9);if(line!=null){const S=P.gksweep;adv=Math.max(adv,clamp(S.k*(line-S.base),0,S.max)*clamp((u.x-S.ballFrom)/S.ballRange,0,1));}const y=34+(u.y-34)*adv/Math.max(u.x,adv);const lt=line!=null?P.gksweep.lat:3.7;return point(adv,clamp(y,34-lt,34+lt),side);}
 export class Tactical48{
  plan(m){return this.plan0(m);}
  plan0(m){const F=m.f46??{},F7=m.f47??{};const o=m.owner,b=m.ball,holder=o??m.p.find(p=>p.id===m.intent?.receiver),team=holder?.team??m.p.find(p=>p.id===b.last)?.team??0,source0=o??(holder?m.intent?.q??b:b);const gkUp=!!(m.f48?.gkup&&o&&o.role==='GK'),source=gkUp?point(P.gkup.x,local(o,o.team).y,o.team):source0;

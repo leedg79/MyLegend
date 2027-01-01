@@ -37,6 +37,7 @@ export class Match41 extends Match39{
    const gt=g?this.intercept(g,1.1,b).t:Infinity;if(rival>=8||gt+.1<rival)ok=false;}
   c.set(p.id,ok);if(!ok)this.log('leaveIt',{by:p.id});return ok;}
  keeperTrack41(){const b=this.ball;if(Math.hypot(b.vx,b.vy)<(this.v42?1.5:4))return;for(const g of this.p.filter(p=>p.role==='GK')){const gx=g.team?105:0;if((gx-b.x)*b.vx<=0)continue;const tt=(gx-b.x)/b.vx;if(tt<=0||tt>2)continue;const y=b.y+b.vy*tt;if(Math.abs(y-34)>5.5)continue;if(!this.v42&&b.deliberate&&this.p.find(e=>e.id===b.last)?.team===g.team)continue;if(this.f48?.gkfix&&Math.abs(g.x-gx)>P.gkfix.far){const sx=gx+(g.team?-1:1)*P.gkfix.stand,ty=clamp(b.y+b.vy*(sx-b.x)/b.vx,30.34-P.gkfix.wide,37.66+P.gkfix.wide);g.target={x:sx,y:ty,task:'save',speedCap:7.2};this.gkfixN=(this.gkfixN??0)+1;continue;}g.target={x:g.x,y:clamp(y,30.34,37.66),task:'save',speedCap:7.2};}}
+ swFree(g,o){const S=P.gksweep;if(!o||o.team===g.team||o.role==='GK')return false;const G=ownGoal(g.team),a=Math.atan2(G.y-o.y,G.x-o.x),f=o.face==null?Math.atan2(o.vy,o.vx):o.face;if(Math.cos(f-a)<S.faceCos)return false;return Math.min(...this.p.filter(e=>e.team===g.team&&e.role!=='GK').map(e=>d(e,o)))>S.free;}
  keeper41(){const b=this.ball,o=this.owner;
   for(const g of this.p.filter(p=>p.role==='GK')){if(g===o||g.air)continue;const t=g.team,G=ownGoal(t);
    if(this.t<(g.recoverUntil??0))continue;
@@ -59,7 +60,7 @@ export class Match41 extends Match39{
    if(this.f48?.gksweep){const S=P.gksweep;
     if(g.sw41?.on&&g.sw41.k!==this.kickedAt){g.sw41.on=false;}
     // decided at the moment the pass is played: where does the ball come down / pass, who gets there first?
-    if(!o&&g.sw41?.k!==this.kickedAt&&this.intent?.type==='pass'&&this.t-this.kickedAt<.15&&Math.hypot(b.vx,b.vy)>5){g.sw41={k:this.kickedAt,on:false};
+    if(!o&&g.sw41?.k!==this.kickedAt&&this.intent?.type==='pass'&&this.t-this.kickedAt<.15&&Math.hypot(b.vx,b.vy)>5&&b.vz>S.minVz){g.sw41={k:this.kickedAt,on:false};
      const last=this.p.find(e=>e.id===b.last);if(last&&last.team!==t&&(G.x-b.x)*b.vx>0){const q=this.intercept(g,1.0,b),ub=local(q,t);
       if(q.margin===undefined&&ub.x>S.minX&&ub.x<S.maxX&&q.t<S.maxT){const ea=Math.min(...this.p.filter(e=>e.team!==t&&e.role!=='GK'&&e.id!==b.last).map(e=>(r=>r.margin===undefined?r.t:99)(this.intercept(e,1.0,b))));
        if(q.t*S.k1+S.k0<ea+S.edge){g.sw41={k:this.kickedAt,on:true,x:q.x,y:q.y,t:q.t};this.gkSweepN=(this.gkSweepN??0)+1;}}}}
@@ -71,7 +72,7 @@ export class Match41 extends Match39{
       else{Object.assign(b,{vx:-dir*0+dir*S.clrV,vy:ys*S.clrV*.7,vz:b.z>.6?2.5:1.5,last:g.id,deliberate:false});b.vx=dir*S.clrV;g.recoverUntil=this.t+.7;this.kickedAt=this.t;this.intent=null;this.next=this.t+.5;this.log('sweepClear',{by:g.id,head:b.z>.6});this.gkSweepClearN=(this.gkSweepClearN??0)+1;}
       continue;}
      if(this.t-this.kickedAt>3.5){W.on=false}else{g.target={x:W.x,y:W.y,task:'sweep',speedCap:S.v};continue;}}}
-   if(!['receive','looseRecover'].includes(g.target?.task)&&!(this.f48?.gk3&&g.target?.task==='claim'&&this.t<(g.target.until??0)))g.target={...keeperSpot(o??b,t,this.f48?.gksweep?backLine(this,t):null),task:'keeper',speedCap:5};
+   if(!['receive','looseRecover'].includes(g.target?.task)&&!(this.f48?.gk3&&g.target?.task==='claim'&&this.t<(g.target.until??0)))g.target={...keeperSpot(o??b,t,this.f48?.gksweep&&this.swFree(g,o)?backLine(this,t):null),task:'keeper',speedCap:5};
   }}
  // ball-first tackle contest: same attributes on both sides, shielding by body orientation
  pokeWin41(e,o){const dx=e.x-o.x,dy=e.y-o.y,L=Math.hypot(dx,dy)||1,front=o.face==null?0:(Math.cos(o.face)*dx+Math.sin(o.face)*dy)/L;
