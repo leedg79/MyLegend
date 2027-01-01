@@ -62,7 +62,7 @@ export class Match41 extends Match39{
     // decided at the moment the pass is played: where does the ball come down / pass, who gets there first?
     if(!o&&g.sw41?.k!==this.kickedAt&&this.intent?.type==='pass'&&this.t-this.kickedAt<.15&&Math.hypot(b.vx,b.vy)>5&&b.vz>S.minVz){g.sw41={k:this.kickedAt,on:false};
      const last=this.p.find(e=>e.id===b.last);if(last&&last.team!==t&&(G.x-b.x)*b.vx>0){const q=this.intercept(g,1.0,b),ub=local(q,t);
-      if(q.margin===undefined&&ub.x>S.minX&&ub.x<S.maxX&&q.t<S.maxT){const ea=Math.min(...this.p.filter(e=>e.team!==t&&e.role!=='GK'&&e.id!==b.last).map(e=>(r=>r.margin===undefined?r.t:99)(this.intercept(e,1.0,b))));
+      if(q.margin===undefined&&ub.x>S.minX&&ub.x<S.maxX&&q.t<S.maxT){const ea=Math.min(...this.p.filter(e=>e.team!==t&&e.role!=='GK'&&e.id!==b.last).map(e=>(r=>{if(r.margin!==undefined)return 99;const gr=this.f48?.grip?this.grip(e):null;return gr?(gr.mult<=.05?99:r.t/gr.mult):r.t;})(this.intercept(e,1.0,b))));
        if(q.t*S.k1+S.k0<ea+S.edge){g.sw41={k:this.kickedAt,on:true,x:q.x,y:q.y,t:q.t};this.gkSweepN=(this.gkSweepN??0)+1;}}}}
     const W=g.sw41;
     if(W?.on&&W.k===this.kickedAt&&!o){

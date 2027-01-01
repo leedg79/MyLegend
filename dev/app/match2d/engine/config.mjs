@@ -178,6 +178,7 @@ P.rtrap={vMin:3,cone:.7,look:10,minAhead:3,minD:1,maxD:3.5,vFull:7,pressD:3.5,wa
 P.run={leadD:5,chase:['press','mark','block','looseRecover','cover','penetrate','support','screen'],lead:7,boost:1.1,look:9,cone:.9}; // run: carrier with no opponent in the cone (rad) ahead within look m: dribbling speed cap x boost (max .95 vmax); carry target treated lead m further away (no braking to the near carry point)
 P.mrange={val:.25,wcm:.8,err:.43}; // mrange: shots beyond 14 m: value x val at 25 m (exp decay; W/CM extra x wcm), kick error x(1+err) at 25 m (accuracy -30%)
 P.fdrop={from:3.5,range:5,m:9,tight:3.5}; // fdrop: nearest defender to the carrier further than from m -> back line drops up to m m (full at from+range); the CB nearest the striker stays tight (tight m goal-side of him)
+P.grip={range:2.2,align:.5,vmin:2,floor:-1,tol:.2}; // grip: body contact in a chase (see match44.grip)
 P.gksweep={faceCos:.5,free:3.5,minVz:3,lat:11,k1:1.1,k0:.15,k:.55,base:15,max:21,ballFrom:22,ballRange:20,minX:7,maxX:60,maxT:6,edge:.1,headR:1.8,footR:2.2,maxZ:2.4,clrV:14,v:9}; // gksweep: keeper stands k*(line-base) m out (max m) and rushes onto balls played in behind the line when he reaches them before the attackers
 P.cover2={engage:18,reach:26,depth:7,inside:.35,maxLat:30}; // cover2: ball carrier within reach m of the back line and a defender within engage m -> the nearest other defender (lateral gap < maxLat) stands depth m behind him, inside*(toward the centre)
 P.sdef={span:15,narrow:.08,narrowG:.1,dropM:0,dropK:0}; // sdef: defending shape — width x(1-narrow-narrowG*g), back line dropM*g m deeper, drop/dl8 retreat distance x(1+dropK*g); g=clamp((opponent rating - own rating)/span,0,1)
@@ -363,6 +364,7 @@ export const FLAGS={
  run:{on:false,domain:'execution',desc:'running with the ball: no braking to near carry points, faster dribbling pace when nobody is ahead'},
  mrange:{on:false,domain:'decision',desc:'mid-range shots (14-25 m) are valued less and kicked less accurately (-30% at 25 m)'},
  fdrop:{on:false,domain:'tactics',desc:'free ball carrier: back line drops, one CB stays tight on the striker'},
+ grip:{on:false,domain:'physics',desc:'attacker chased by a defender alongside: acceleration x (strength diff)/strength; stronger defender only matches the attacker speed'},
  gksweep:{on:false,domain:'tactics',desc:'keeper steps up with the back line and sweeps balls played in behind'},
  cover2:{on:false,domain:'tactics',desc:'back-line cover: when one defender engages the attacker the neighbour drops behind him (no flat line)'},
  sdef:{on:false,domain:'tactics',desc:'defending: narrower shape; vs a stronger opponent the back line sits deeper and retreats further'},
